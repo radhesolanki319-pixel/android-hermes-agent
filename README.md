@@ -11,7 +11,7 @@ App khud Hermes hogi, seedha phone ke system par chalegi.
 - Hermes reverse engineering ka plan: `HERMES_RE_PLAN.md`
   - Phase 0 — version milaan
   - Phase 1 — poora naksha (kaun sa hissa kya karta hai)
-  - Phase 2 — phone-fit jaanch
+  - Phase 2 — phone-fit jaanch ✅ (2026-12-07 — `HERMES_PHONE_FIT.md`)
   - Phase 3 — hissa-dar-hissa gehri padhai
   - Phase 4 — Android (Kotlin) me native dobara banana
   - Phase 5 — saboot ke test
