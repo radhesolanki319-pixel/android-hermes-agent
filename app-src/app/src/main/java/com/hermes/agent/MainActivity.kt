@@ -1,6 +1,9 @@
 package com.hermes.agent
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
@@ -30,18 +33,38 @@ class MainActivity : Activity() {
             text = "Dobara jaancho"
             setOnClickListener { checkHealth() }
         }
+        // Server key clipboard me — bina iske /v1/* raaste 401 denge.
+        // Screen par sirf pehle 6 akshar dikhte hain, poori key sirf
+        // clipboard me jati hai (user ki apni key, uske apne phone par).
+        val copyKeyButton = Button(this).apply {
+            text = "Server key copy karo"
+            setOnClickListener { copyServerKey() }
+        }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 48, 48, 48)
             addView(statusView)
             addView(refreshButton)
+            addView(copyKeyButton)
         }
         setContentView(layout)
 
         // Server chalao aur halat dikhao.
         HermesService.start(this)
         checkHealth()
+    }
+
+    /** Server key clipboard me copy karo; screen par sirf pehle 6 akshar. */
+    private fun copyServerKey() {
+        val key = HermesApp.from(this).serverKeyStore.getOrCreateKey()
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Hermes API key", key))
+        runOnUiThread {
+            statusView.text = "Server key copy ho gayi ✅\n" +
+                "Key shuru hoti hai: ${key.take(6)}…\n" +
+                "Ise `Authorization: Bearer <key>` me bhej kar /v1/* bulao."
+        }
     }
 
     /** localhost:8642/health ko asal me bula kar jawab dikhata hai. */

@@ -1,14 +1,18 @@
 package com.hermes.agent.gateway
 
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.ApplicationEngine
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.header
+import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -26,14 +30,17 @@ import kotlinx.serialization.Serializable
  * Kadam 1 ka saboot sirf itna hai: server khada ho + GET /health jawab de.
  * Baaki routes ke handler apne-apne kadam par bhare jayenge.
  *
- * TODO (Kadam 1 ka baaki hissa): API_SERVER_KEY ki jaanch — key Android
- * Keystore se aayegi (FINAL_PLAN §3b), config file se nahi. Galat key par
- * server saaf mana karega. Tab tak server sirf 127.0.0.1 par bandha hai,
- * taaki bina key ke bhi woh phone ke bahar se na khule.
+ * Key ki jaanch (FINAL_PLAN §3b): har `/v1/*` request par
+ * `Authorization: Bearer <key>` chahiye — key Android Keystore se aati hai
+ * (ServerKeyStore), config file se nahi. Galat ya missing key par server
+ * 401 se saaf mana karta hai. `/health` khula hai — woh sirf zinda hone
+ * ki jaanch hai, usme koi data nahi jata. Tab tak server sirf 127.0.0.1
+ * par bandha hai, taaki phone ke bahar se na khule.
  */
 class HermesApiServer(
     val port: Int = DEFAULT_PORT,
-    private val host: String = "127.0.0.1"
+    private val host: String = "127.0.0.1",
+    private val keyVerifier: ServerKeyVerifier
 ) {
     private var engine: ApplicationEngine? = null
 
@@ -42,8 +49,10 @@ class HermesApiServer(
 
     fun start() {
         if (engine != null) return
+        // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
+        keyVerifier.ensureKeyExists()
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule()
+            hermesModule(keyVerifier)
         }.start(wait = false)
     }
 
@@ -86,8 +95,31 @@ data class ErrorResponse(val error: ErrorBody)
 // (notes/gateway §2). Kadam 1 me sirf /health asal hai.
 // ---------------------------------------------------------------------------
 
-fun Application.hermesModule() {
+fun Application.hermesModule(keyVerifier: ServerKeyVerifier) {
     install(ContentNegotiation) { json() }
+
+    // Key ki jaanch — routing se pehle, sirf /v1/* raasto par.
+    // Asal api_server.py ki tarah: header me `Authorization: Bearer <key>`.
+    intercept(ApplicationCallPipeline.Call) {
+        if (call.request.path().startsWith("/v1/")) {
+            val provided = call.request.header(HttpHeaders.Authorization)
+                ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
+                ?.substring(7)
+            if (!keyVerifier.verify(provided)) {
+                call.respond(
+                    HttpStatusCode.Unauthorized,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Galat ya missing API key — sahi Bearer key ke saath dobara bulao.",
+                            type = "invalid_api_key"
+                        )
+                    )
+                )
+                finish()
+            }
+        }
+    }
+
     routing {
         /** Kadam 1 — asal handler. Server zinda hai toh yahi saboot hai. */
         get("/health") {
@@ -112,7 +144,7 @@ fun Application.hermesModule() {
         /**
          * TODO Kadam 3: agent loop se asal chat round-trip hoga
          * (turn context → model call → tool round → finalize).
-         * TODO Kadam 1 (baaki): Keystore wali key jaanch isse pehle lagegi.
+         * Key ki jaanch is route par pehle se lagi hai (upar intercept).
          * Abhi saaf 501 — jhootha jawab dene se behtar hai.
          */
         post("/v1/chat/completions") {
