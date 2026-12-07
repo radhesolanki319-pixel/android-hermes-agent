@@ -67,7 +67,23 @@ data class ChatCompletionRequest(
     @SerialName("max_tokens") val maxTokens: Int? = null,
     /** Profile se aaya top-level reasoning_effort (FreeLLMAPI wagairah). */
     @SerialName("reasoning_effort") val reasoningEffort: String? = null,
-    @SerialName("extra_body") val extraBody: JsonObject? = null
+    @SerialName("extra_body") val extraBody: JsonObject? = null,
+    /** Model ko dikhane wale auzaar (Kadam 3 — ToolRegistry se). */
+    val tools: List<ToolDefinitionDto>? = null
+)
+
+/** Model ko bheja jane wala ek tool — OpenAI function-calling roop. */
+@Serializable
+data class ToolDefinitionDto(
+    val type: String = "function",
+    val function: FunctionDefinitionDto
+)
+
+@Serializable
+data class FunctionDefinitionDto(
+    val name: String,
+    val description: String? = null,
+    val parameters: JsonObject? = null
 )
 
 @Serializable

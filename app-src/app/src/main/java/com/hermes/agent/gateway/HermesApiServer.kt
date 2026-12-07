@@ -13,15 +13,27 @@ import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.request.header
 import io.ktor.server.request.path
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import com.hermes.agent.agent.HermesAgent
+import com.hermes.agent.agent.TurnRequest
+import com.hermes.agent.agent.TurnStatus
+import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Port 8642 wala OpenAI-compatible HTTP server — FINAL_PLAN Kadam 1.
@@ -48,7 +60,9 @@ class HermesApiServer(
     /** Kadam 2 — /v1/models ke liye (na ho toh khaali list hi milegi). */
     private val providerKeyStore: ProviderKeyStore? = null,
     private val providerConfigStore: ProviderConfigStore? = null,
-    private val openAiClient: OpenAiClient? = null
+    private val openAiClient: OpenAiClient? = null,
+    /** Kadam 3 — /v1/chat/completions ke liye (na ho toh 501). */
+    private val agent: HermesAgent? = null
 ) {
     private var engine: ApplicationEngine? = null
 
@@ -60,7 +74,7 @@ class HermesApiServer(
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent)
         }.start(wait = false)
     }
 
@@ -98,6 +112,31 @@ data class ErrorBody(val message: String, val type: String)
 @Serializable
 data class ErrorResponse(val error: ErrorBody)
 
+/** /v1/chat/completions ka OpenAI-andaaz jawab (Kadam 3). */
+@Serializable
+data class ChatCompletionsResponse(
+    val id: String,
+    val `object`: String = "chat.completion",
+    val created: Long,
+    val model: String,
+    val choices: List<ChatChoiceResponse>,
+    val usage: ChatUsageResponse? = null
+)
+
+@Serializable
+data class ChatChoiceResponse(
+    val index: Int = 0,
+    val message: ChatMessageDto,
+    @SerialName("finish_reason") val finishReason: String
+)
+
+@Serializable
+data class ChatUsageResponse(
+    @SerialName("prompt_tokens") val promptTokens: Long,
+    @SerialName("completion_tokens") val completionTokens: Long,
+    @SerialName("total_tokens") val totalTokens: Long
+)
+
 // ---------------------------------------------------------------------------
 // Routes — list asal api_server.py ke _CAPABILITY_ENDPOINTS se pakki hai
 // (notes/gateway §2). Kadam 1 me sirf /health asal hai.
@@ -107,7 +146,8 @@ fun Application.hermesModule(
     keyVerifier: ServerKeyVerifier,
     providerKeyStore: ProviderKeyStore? = null,
     providerConfigStore: ProviderConfigStore? = null,
-    openAiClient: OpenAiClient? = null
+    openAiClient: OpenAiClient? = null,
+    agent: HermesAgent? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -158,21 +198,127 @@ fun Application.hermesModule(
         }
 
         /**
-         * TODO Kadam 3: agent loop se asal chat round-trip hoga
+         * Kadam 3 — agent loop se asal chat round-trip
          * (turn context → model call → tool round → finalize).
          * Key ki jaanch is route par pehle se lagi hai (upar intercept).
-         * Abhi saaf 501 — jhootha jawab dene se behtar hai.
+         *
+         * Body: OpenAI-andaaz — `model` (optional, precedence me sabse
+         * upar), `messages` (aakhri user message liya jata hai; purani
+         * baat SessionDB se aati hai), `session_id` (optional — na ho
+         * toh naya session; header `X-Hermes-Session-Id` bhi chalega),
+         * `stream` (abhi sirf false — streaming BAAD ME).
          */
         post("/v1/chat/completions") {
-            call.respond(
-                HttpStatusCode.NotImplemented,
-                ErrorResponse(
-                    ErrorBody(
-                        message = "Chat abhi nahi bana — FINAL_PLAN Kadam 3 me aayega.",
-                        type = "not_implemented"
+            if (agent == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Chat abhi nahi bana — agent nahi juda.",
+                            type = "not_implemented"
+                        )
                     )
                 )
+                return@post
+            }
+            val body = try {
+                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+            } catch (e: Exception) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
+                            type = "invalid_request_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            val stream = body["stream"]?.jsonPrimitive?.booleanOrNull ?: false
+            if (stream) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "streaming abhi nahi bana — stream:false ke saath dobara bulao.",
+                            type = "not_supported"
+                        )
+                    )
+                )
+                return@post
+            }
+            val userText = body["messages"]?.jsonArray
+                ?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
+                ?.lastOrNull { it["role"]?.jsonPrimitive?.content == "user" }
+                ?.let { it["content"]?.jsonPrimitive?.content }
+                ?.takeIf { it.isNotBlank() }
+            if (userText == null) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "messages me koi user message nahi mila.",
+                            type = "invalid_request_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            val sessionId = body["session_id"]?.jsonPrimitive?.content
+                ?.takeIf { it.isNotBlank() }
+                ?: call.request.header("X-Hermes-Session-Id")?.takeIf { it.isNotBlank() }
+                ?: java.util.UUID.randomUUID().toString()
+            val model = body["model"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+
+            val result = agent.runConversation(
+                TurnRequest(
+                    sessionId = sessionId,
+                    userText = userText,
+                    requestModel = model
+                )
             )
+            when (result.status) {
+                TurnStatus.Failed -> {
+                    val message = result.error ?: "turn fail ho gaya"
+                    // Chunav ki kami (provider/model/base URL) = caller ki
+                    // galti (400); baaki (auth/network) = 502.
+                    val isClientError = message.startsWith("koi provider") ||
+                        message.startsWith("koi model") ||
+                        message.startsWith("anjaana provider") ||
+                        message.contains("base URL")
+                    call.respond(
+                        if (isClientError) HttpStatusCode.BadRequest else HttpStatusCode.BadGateway,
+                        ErrorResponse(
+                            ErrorBody(
+                                message = message,
+                                type = if (isClientError) "invalid_request_error" else "agent_error"
+                            )
+                        )
+                    )
+                }
+                else -> {
+                    val content = result.finalMessage?.content ?: ""
+                    call.respond(
+                        ChatCompletionsResponse(
+                            id = "chatcmpl-$sessionId-${result.iterations}",
+                            created = System.currentTimeMillis() / 1000,
+                            model = model ?: "",
+                            choices = listOf(
+                                ChatChoiceResponse(
+                                    message = ChatMessageDto(role = "assistant", content = content),
+                                    finishReason = if (result.truncated) "length" else "stop"
+                                )
+                            ),
+                            usage = ChatUsageResponse(
+                                promptTokens = result.inputTokens,
+                                completionTokens = result.outputTokens,
+                                totalTokens = result.inputTokens + result.outputTokens
+                            )
+                        )
+                    )
+                }
+            }
         }
     }
 }
@@ -182,6 +328,8 @@ fun Application.hermesModule(
  * Provider chuna ho toh live list (na mile toh uski fallback); koi
  * provider chuna na ho toh saare profiles ki fallback lists, dedup karke.
  */
+private val lenientJson = Json { ignoreUnknownKeys = true }
+
 private suspend fun resolveModelIds(
     providerKeyStore: ProviderKeyStore?,
     providerConfigStore: ProviderConfigStore?,

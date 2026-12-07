@@ -1,12 +1,14 @@
 package com.hermes.agent
 
 import android.app.Application
+import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.gateway.ServerKeyStore
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
+import com.hermes.agent.tools.ToolRegistry
 
 /**
  * App ki neev — poori app me ek hi SessionDB aur ek hi API server.
@@ -32,13 +34,28 @@ class HermesApp : Application() {
     /** OpenAI-compatible client — provider calls ke liye (Kadam 2). */
     val openAiClient: OpenAiClient by lazy { OpenAiClient() }
 
+    /** Tool registry — Kadam 5 me asal tools judenge; abhi khaali. */
+    val toolRegistry: ToolRegistry by lazy { ToolRegistry() }
+
+    /** Agent loop (dimag) — FINAL_PLAN Kadam 3. */
+    val hermesAgent: HermesAgent by lazy {
+        HermesAgent(
+            sessionDao = sessionDb.sessionDao(),
+            openAiClient = openAiClient,
+            providerKeyStore = providerKeyStore,
+            providerConfigStore = providerConfigStore,
+            toolRegistry = toolRegistry
+        )
+    }
+
     /** Port 8642 wala Ktor server (FINAL_PLAN Kadam 1) — HermesService chalata hai. */
     val apiServer: HermesApiServer by lazy {
         HermesApiServer(
             keyVerifier = serverKeyStore,
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
-            openAiClient = openAiClient
+            openAiClient = openAiClient,
+            agent = hermesAgent
         )
     }
 

@@ -1,5 +1,10 @@
 package com.hermes.agent.tools
 
+import com.hermes.agent.providers.FunctionDefinitionDto
+import com.hermes.agent.providers.ToolDefinitionDto
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+
 /**
  * Tool registry — FINAL_PLAN Kadam 5 me banega.
  *
@@ -19,6 +24,10 @@ package com.hermes.agent.tools
 interface ToolHandler {
     /** Model ko dikhne wala naam. */
     val name: String
+
+    /** Model ko dikhane wala chhota bayan (na ho toh khaali). */
+    val description: String
+        get() = ""
 
     /** Tool ke arguments ka JSON schema (model ko bhejne ke liye). */
     val schemaJson: String
@@ -41,4 +50,24 @@ class ToolRegistry {
     fun find(name: String): ToolHandler? = tools[name]
 
     fun available(): List<ToolHandler> = tools.values.filter { it.isAvailable() }
+
+    /**
+     * Model ko bhejne wale tool definitions (OpenAI function-calling
+     * roop) — Kadam 3 ka agent loop yahi bhejta hai. Khaali ho toh
+     * khaali list (loop phir `tools` field hi nahi bhejta).
+     */
+    fun definitions(): List<ToolDefinitionDto> = available().map { handler ->
+        val params = try {
+            Json.Default.parseToJsonElement(handler.schemaJson).jsonObject
+        } catch (e: Exception) {
+            null
+        }
+        ToolDefinitionDto(
+            function = FunctionDefinitionDto(
+                name = handler.name,
+                description = handler.description.takeIf { it.isNotBlank() },
+                parameters = params
+            )
+        )
+    }
 }
