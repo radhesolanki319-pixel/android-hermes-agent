@@ -5,7 +5,70 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~02:00 IST)
+## Haal (2026-12-08 ~03:55 IST)
+
+- **Chal raha kadam: Kadam 4** — Memory + Session poora roop — code poora, phone-saboot baaki.
+- **Is run (2026-12-08 ~03:55 IST) — Kadam 4 poora (code):**
+  - ⭐ **Khula sawal #2 PAKKA (memory file ya DB):** `tools/memory_tool_store.py`
+    poora padha — built-in memory store **file-backed hai, DB nahi**:
+    `MEMORY.md` / `USER.md` files (hermes home ke memory dir me),
+    entries `\n§\n` delimiter se judi, budgets memory 2200 / user 1375
+    chars, snapshot load-time par freeze, block headers "MEMORY (your
+    personal notes)" / "USER PROFILE (who the user is)". **Isse FINAL_PLAN
+    §2 ka "Room table" wala andaza sudhra** — Kotlin me bhi file-wala
+    store bana hai, Room table nahi (migration bhi isi se seedha hai).
+  - ⭐ **Khula sawal #5 PAKKA (phone par kaun sa memory provider):**
+    default config me `memory.provider` khaali hai — **"Empty = built-in
+    only"** (`hermes_cli/config_defaults.py`). Bahari providers
+    (holographic/byterover/retaindb) ke liye saaf config chahiye hoti
+    hai; default haalat me phone par built-in hi chalta hai. Phone ki
+    asal config ka bridge se verify Kadam 9 me hoga — blocker nahi.
+  - `memory/MemoryStore.kt` (naya): file-backed store hu-ba-hu —
+    add/replace/remove/batch (all-or-nothing, aakhri-haalat budget),
+    exact-match pehle phir typography-folded substring match, ambiguous
+    galti, drift guard (.bak snapshot), per-turn consolidation-failure
+    cap 3 (TERMINAL natija), frozen snapshot, halka threat scan
+    (prompt-injection markers; poori list BAAD ME), atomic write,
+    Mutex lock (ek-process app).
+  - `memory/MemoryGuidance.kt` (naya): `build_memory_guidance` ka text
+    akshar-dar-akshar (skill_manage_available=false — skill likhna
+    BAAD ME, Kadam 6).
+  - `memory/MemoryManager.kt` (naya): turn-chakkar — beginTurn
+    (snapshot taaza + failure budget reset + nudge counter), prompt ke
+    volatile hisse me guidance + memory/user blocks, commitTurn, har
+    10ve user turn par nudge (asal `_tick_memory_nudge`, interval 10).
+  - `memory/MemoryTool.kt` (naya): `memory` tool — add/replace/remove/
+    batch/resolve_batch (dry-run), JSON string natija. Write-approval
+    default off hai (asal config), isliye seedha likhta hai; staged
+    path Kadam 5 ke ApprovalGate se judenge.
+  - `memory/MemoryMigration.kt` (naya): purani MEMORY.md/USER.md import
+    (InputStream se — Android par dusri app ki private files seedha
+    nahi milti, user share/export karke dega; UI Kadam 7 settings me).
+    Kabhi reset nahi, dedupe, over-budget entries chhodi jati hain.
+  - `core/SessionDB.kt`: FTS5 `messagesFts` (contentEntity=messages;
+    tokenizer unicode61 — asal trigram se farak note hai), WAL mode,
+    DAO me updateTitle/deleteSession/countMessages/searchMessages/
+    searchMessagesInSession. **Schema version abhi bhi 1** — v1 DB kisi
+    phone par bana hi nahi (koi APK release nahi), isliye v1 me hi FTS
+    joda; pehli release ke baad Migration zaroori hoga.
+  - `core/SessionManager.kt` (naya): fork/branch (messages copy,
+    parentSessionId), rename, end, delete, FTS5 search (saare sessions
+    + ek session me).
+  - `agent/HermesAgent.kt`: turn me memory wiring — beginTurn, memory
+    blocks + guidance + nudge effective system prompt me (session hash
+    sirf base prompt par), commitTurn finalize me. Memory ki gadbad turn
+    ko kabhi nahi rokti (try/catch → base prompt).
+  - `HermesApp.kt`: memoryStore + memoryManager + sessionManager lazy;
+    `memory` tool registry me registered; agent ko memoryManager diya.
+  - Khud jaanch: saari nayi/badli files dobara padhi — MemoryStore ki
+    pehli draft me do galti pakdi aur file dobara saaf likhi (Pair/
+    Triple wala mutate natija, edit ka galat return type); braces
+    balanced; grep se pakka kiya code me koi baked key nahi hai, aur
+    Kadam 4 ka koi TODO baaki nahi. **Local compile nahi ho sakta (VM
+    par Gradle daemon nahi chalta — pakki baat); compile ki jaanch CI
+    par hogi jab workflow lagega.**
+  - Raat ka run — user ko update nahi bheja (21:30–06:30 chup); subah
+    wala run raat ki pragati ek saath batayega.
 
 - **Chal raha kadam: Kadam 3** — Agent loop (dimag) — code poora, phone-saboot baaki.
 - **Is run (2026-12-08 ~02:00 IST) — Kadam 3 poora (code):**
@@ -122,8 +185,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 1 — Dhaancha + 8642 server + pehla chat round-trip | 🔶 Chal raha | Dhaancha + Room schema + Ktor server + Keystore auth — **code poora**. Bacha: **phone par asal saboot** (`/health` + key ke saath `/v1/models` + galat key par 401) — CI build ke baad. `/v1/chat/completions` ka asal handler Kadam 3 me aayega (abhi saaf 501). |
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build + key entry UI (Kadam 7 settings) ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
-| 4 — Memory + Session poora roop | ⬜ Shuru nahi | Session jeevan, FTS5 search, memory store + tool, `memory_guidance` hu-ba-hu. Pehle khula sawal #2/#5 (memory file ya DB, kaun sa provider tha) pakka karna hoga. **Agli baari ka kaam.** |
-| 5 — Tools (auzaar) | ⬜ Shuru nahi | ToolRegistry + 6 Android tools (CameraManager torch — PowerManager NAHI), ApprovalGate, InterruptBus. Display tool NAHI banega. |
+| 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. **Agli baari ka kaam Kadam 5 hai.** |
+| 5 — Tools (auzaar) | ⬜ Shuru nahi | ToolRegistry + 6 Android tools (CameraManager torch — PowerManager NAHI), ApprovalGate, InterruptBus. Display tool NAHI banega. **Agli baari ka kaam.** |
 | 6 — Skills (sirf padhna) | ⬜ Shuru nahi | Skill reader + frontmatter + `skill_view` tool. |
 | 7 — Persona | ⬜ Shuru nahi | Settings + `persona.yaml`/SOUL.md import + Gemini-3-only saaf on/off config. |
 | 8 — Background kaam | ⬜ Shuru nahi | WorkManager/AlarmManager cron badlav. |
@@ -142,15 +205,15 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- Kadam 4 shuru karo: pehle khula sawal #2/#5 pakka karo (memory file
-  ya DB — `tools/memory_tool_store.py` padho; phone par kaun sa memory
-  provider tha — config jaancho). Phir session jeevan (banana, branch/
-  fork, FTS5 search, usage hisaab), built-in memory store (Room table)
-  + memory tool, turn-chakkar (prefetch → prompt → commit),
-  `memory_guidance` hu-ba-hu.
-- Kadam 3 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
-  uska intezaar kiye bina Kadam 4 aage badhega.
-- Kadam 1–2 ka phone-saboot bhi wahi atka hai (upar dekho).
+- Kadam 5 shuru karo: ToolRegistry + toolsets wali chhaant; file wala
+  tool; Android ke 6 tools seedhe APIs se (torch → CameraManager,
+  PowerManager NAHI; display tool NAHI banega); ApprovalGate ka Android
+  roop (memory tool ki staged writes yahi se judengi); InterruptBus
+  (chal rahe turn ko rokna — HermesAgent me `cancelTurn` ka chhota roop
+  pehle se hai).
+- Kadam 1–4 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
+  uska intezaar kiye bina Kadam 5 aage badhega.
+- Kadam 4 ka phone-saboot bhi wahi atka hai (upar dekho).
 
 ## Run log (chhota)
 
@@ -166,3 +229,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   → retry wali model call → tool round → compression Tier 1 → finalize)
   + precedence jaali + `/v1/chat/completions` asal handler (is run).
   Raat ka run — user ko update nahi bheja; subah wala run batayega.
+- 2026-12-08 ~03:55 IST — Kadam 4 code poora: khula sawal #2/#5 pakke
+  (memory file-backed MEMORY.md/USER.md hai; default provider built-in
+  only) + file-backed MemoryStore + memory_guidance hu-ba-hu + turn-
+  chakkar + `memory` tool + migration + FTS5 search/WAL + session
+  fork/rename/search (is run). Raat ka run — user ko update nahi bheja;
+  subah wala run batayega.

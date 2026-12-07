@@ -1,10 +1,12 @@
 package com.hermes.agent.core
 
 import android.content.Context
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Fts5
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -109,6 +111,26 @@ data class MessageEntity(
 )
 
 // ---------------------------------------------------------------------------
+// FTS5 — Kadam 4. Asal schema me fts_messages virtual table thi
+// (trigram tokenizer ke saath). Room ka @Fts5 default tokenizer
+// unicode61 istemal karta hai — Hinglish/English ke liye kaafi hai
+// (FINAL_PLAN §7: C wala CJK extension nahi chahiye). Trigram se
+// farak: chhote tukdo (substring) ki search kamzor hogi; poore
+// shabdo ki search waisi hi rahegi.
+// ---------------------------------------------------------------------------
+
+/**
+ * Messages ka FTS5 index — content table `messages` se juda hai.
+ * Room insert/update/delete par triggers se is table ko khud
+ * sync rakhta hai (contentEntity).
+ */
+@Fts5(contentEntity = MessageEntity::class)
+@Entity(tableName = "messagesFts")
+data class MessageFts(
+    @ColumnInfo(name = "content") val content: String?
+)
+
+// ---------------------------------------------------------------------------
 // DAO — session_db.py ke saaf API ka Kotlin roop (signatures)
 // ---------------------------------------------------------------------------
 
@@ -159,9 +181,38 @@ interface SessionDao {
     @Query("UPDATE sessions SET endedAt = :endedAt, endReason = :reason WHERE id = :sessionId")
     suspend fun endSession(sessionId: String, endedAt: Double, reason: String)
 
-    // TODO Kadam 4: FTS5 search — asal schema me fts_messages virtual table
-    // trigram tokenizer ke saath hai. Room me @Fts5 entity + migration se
-    // aayega; tab tak search ka kaam getMessages par chalega.
+    // --- Kadam 4: session jeevan poora roop ---
+
+    @Query("UPDATE sessions SET title = :title WHERE id = :sessionId")
+    suspend fun updateTitle(sessionId: String, title: String?)
+
+    /** Session hatao — messages FK cascade se, FTS rows trigger se hatenge. */
+    @Query("DELETE FROM sessions WHERE id = :sessionId")
+    suspend fun deleteSession(sessionId: String)
+
+    @Query("SELECT COUNT(*) FROM messages WHERE sessionId = :sessionId")
+    suspend fun countMessages(sessionId: String): Int
+
+    /**
+     * FTS5 search — saare sessions me. Query FTS5 MATCH andaaz me
+     * honi chahiye (jaise "budget OR kharcha" ya "\"exact phrase\"").
+     * rank se kram — sabse relevant pehle.
+     */
+    @Query(
+        "SELECT messages.* FROM messages JOIN messagesFts " +
+            "ON messages.id = messagesFts.rowid " +
+            "WHERE messagesFts MATCH :query ORDER BY rank LIMIT :limit"
+    )
+    suspend fun searchMessages(query: String, limit: Int = 20): List<MessageEntity>
+
+    /** Ek session ke andar FTS5 search. */
+    @Query(
+        "SELECT messages.* FROM messages JOIN messagesFts " +
+            "ON messages.id = messagesFts.rowid " +
+            "WHERE messages.sessionId = :sessionId AND messagesFts MATCH :query " +
+            "ORDER BY rank LIMIT :limit"
+    )
+    suspend fun searchMessagesInSession(sessionId: String, query: String, limit: Int = 20): List<MessageEntity>
 }
 
 // ---------------------------------------------------------------------------
@@ -169,7 +220,7 @@ interface SessionDao {
 // ---------------------------------------------------------------------------
 
 @Database(
-    entities = [SystemPromptEntity::class, SessionEntity::class, MessageEntity::class],
+    entities = [SystemPromptEntity::class, SessionEntity::class, MessageEntity::class, MessageFts::class],
     version = 1,
     exportSchema = false
 )
@@ -182,10 +233,17 @@ abstract class SessionDB : RoomDatabase() {
 
         fun create(context: Context): SessionDB =
             Room.databaseBuilder(context.applicationContext, SessionDB::class.java, DB_NAME)
-                // TODO Kadam 4: WAL mode asal Python roop me tha
-                // (hermes_core/persistence/wal.py) — Room ka journal mode
-                // yaha pakka karke test ke saath jodna hai.
+                // WAL mode — asal Python roop (hermes_core/persistence/wal.py)
+                // ki tarah; ek-process app me bhi reader/writer takraar
+                // kam hoti hai.
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
+
+        // NOTE — schema version abhi bhi 1 hai, FTS entity ke saath:
+        // v1 wala DB abhi kisi phone par bana hi nahi (koi APK release
+        // nahi hua, CI build bhi nahi), isliye v1 schema me hi FTS
+        // jodna surakshit hai. Pehli release ke BAAD se schema badlav
+        // par Migration likhna zaroori hoga — kabhi destructive nahi.
 
         /** session_db.py ke _hash_system_prompt ka hu-ba-hu roop (SHA-256, trim ke baad). */
         fun hashSystemPrompt(prompt: String): String {

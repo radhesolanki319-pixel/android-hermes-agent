@@ -3,8 +3,12 @@ package com.hermes.agent
 import android.app.Application
 import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.core.SessionDB
+import com.hermes.agent.core.SessionManager
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.gateway.ServerKeyStore
+import com.hermes.agent.memory.MemoryManager
+import com.hermes.agent.memory.MemoryStore
+import com.hermes.agent.memory.MemoryTool
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
@@ -34,17 +38,31 @@ class HermesApp : Application() {
     /** OpenAI-compatible client — provider calls ke liye (Kadam 2). */
     val openAiClient: OpenAiClient by lazy { OpenAiClient() }
 
-    /** Tool registry — Kadam 5 me asal tools judenge; abhi khaali. */
-    val toolRegistry: ToolRegistry by lazy { ToolRegistry() }
+    /** Tool registry — `memory` tool Kadam 4 se; baaki Kadam 5 me. */
+    val toolRegistry: ToolRegistry by lazy {
+        ToolRegistry().also { registry ->
+            registry.register(MemoryTool(memoryManager))
+        }
+    }
 
-    /** Agent loop (dimag) — FINAL_PLAN Kadam 3. */
+    /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). */
+    val memoryStore: MemoryStore by lazy { MemoryStore(this) }
+
+    /** Memory ka turn-chakkar — prefetch → prompt → commit (Kadam 4). */
+    val memoryManager: MemoryManager by lazy { MemoryManager(memoryStore) }
+
+    /** Session jeevan — fork/rename/search (Kadam 4). */
+    val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao()) }
+
+    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
             sessionDao = sessionDb.sessionDao(),
             openAiClient = openAiClient,
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
-            toolRegistry = toolRegistry
+            toolRegistry = toolRegistry,
+            memoryManager = memoryManager
         )
     }
 

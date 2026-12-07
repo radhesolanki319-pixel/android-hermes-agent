@@ -4,6 +4,7 @@ import com.hermes.agent.core.MessageEntity
 import com.hermes.agent.core.SessionDao
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionEntity
+import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.OpenAiClient
@@ -99,7 +100,9 @@ class HermesAgent(
     private val providerConfigStore: ProviderConfigStore,
     private val toolRegistry: ToolRegistry,
     /** Kadam 7 (persona) tak ka default prompt — pehchan wahi se aayegi. */
-    private val defaultSystemPrompt: String = DEFAULT_SYSTEM_PROMPT
+    private val defaultSystemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    /** Kadam 4 (memory) — na ho toh turn bina memory ke chalta hai. */
+    private val memoryManager: MemoryManager? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -204,9 +207,35 @@ class HermesAgent(
         sessionDao.incrementCounts(sessionId, toolIncrement = 0)
 
         // 4) Turn context — system prompt + DB wali history.
+        // Kadam 4: memory ka chakkar — turn shuru par snapshot taaza
+        // (beginTurn), memory blocks + guidance prompt ke VOLATILE
+        // hisse me (stable prefix se alag). Session ka hash sirf
+        // base prompt par banta hai — memory se dedupe nahi badalta.
+        // Memory ki gadbad turn ko kabhi nahi rokti (asal niyam:
+        // failed memory side effect must never block the reply).
+        val effectiveSystemPrompt = try {
+            val memoryNudge = memoryManager?.beginTurn(sessionId) ?: false
+            buildString {
+                append(systemPrompt)
+                memoryManager?.let { manager ->
+                    for (part in manager.buildSystemPromptParts()) {
+                        append("\n\n")
+                        append(part)
+                    }
+                    // Nudge sirf tab jab memory tool asal me uplabdh ho
+                    // (turn_context.py `_tick_memory_nudge` ki shart).
+                    if (memoryNudge && toolRegistry.find("memory") != null) {
+                        append("\n\n")
+                        append(MemoryManager.NUDGE_TEXT)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            systemPrompt
+        }
         val history = sessionDao.getMessages(sessionId).map { it.toDto(json) }
         val messages = ArrayList<ChatMessageDto>(history.size + 1)
-        messages += ChatMessageDto(role = "system", content = systemPrompt)
+        messages += ChatMessageDto(role = "system", content = effectiveSystemPrompt)
         messages += history
 
         val toolDefinitions = toolRegistry.definitions()
@@ -312,6 +341,9 @@ class HermesAgent(
             cacheWrite = 0,
             reasoning = 0
         )
+        // Kadam 4: turn khatm — memory commit (likhai pehle hi
+        // persist hai; yaha sirf chakkar poora hota hai).
+        memoryManager?.commitTurn(sessionId)
         return when {
             finalMessage != null -> TurnResult(
                 sessionId = sessionId,
