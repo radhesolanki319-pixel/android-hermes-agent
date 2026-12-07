@@ -12,7 +12,9 @@ App khud Hermes hogi, seedha phone ke system par chalegi.
   - Phase 0 — version milaan
   - Phase 1 — poora naksha (kaun sa hissa kya karta hai)
   - Phase 2 — phone-fit jaanch ✅ (2026-12-07 — `HERMES_PHONE_FIT.md`)
-  - Phase 3 — hissa-dar-hissa gehri padhai
+  - Phase 3 — hissa-dar-hissa gehri padhai ✅ (2026-12-07 — `notes/`, 7 modules)
+  - Claude Code ki doosri rai ✅ (2026-12-07 — `CLAUDE_CODE_PLAN.md`, jaanch ke saath)
+  - **FINAL_PLAN ✅ (2026-12-08 — `FINAL_PLAN.md`) — dono plans mila kar ek pakka antim plan; agla kadam build (Phase 4)**
   - Phase 4 — Android (Kotlin) me native dobara banana
   - Phase 5 — saboot ke test
 
