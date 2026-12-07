@@ -1,0 +1,84 @@
+package com.hermes.agent.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import com.hermes.agent.HermesApp
+
+/**
+ * Foreground service — 8642 wale server ko app ke peeche bhi zinda rakhta hai.
+ *
+ * FINAL_PLAN Kadam 1: purane Python roop me gateway Android par design se
+ * band ho jata tha (zero-daemon guard). Native app me woh guard hai hi nahi —
+ * server app ka apna hissa hai, aur usey zinda rakhna Android ke apne niyam
+ * (foreground service) se hota hai.
+ */
+class HermesService : Service() {
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildNotification())
+        // Server ko main thread se hat kar chalao.
+        Thread {
+            HermesApp.from(this).apiServer.start()
+        }.start()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // System mare toh dobara uth jao — server chalta rehna chahiye.
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        HermesApp.from(this).apiServer.stop()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun buildNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("Hermes Agent")
+            .setContentText("Server chal raha hai — port ${HermesApp.from(this).apiServer.port}")
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .build()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Hermes Server",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "hermes_server"
+        private const val NOTIFICATION_ID = 8642
+
+        fun start(context: Context) {
+            val intent = Intent(context, HermesService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+    }
+}
