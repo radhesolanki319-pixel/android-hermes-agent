@@ -4,6 +4,9 @@ import android.app.Application
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.gateway.ServerKeyStore
+import com.hermes.agent.providers.OpenAiClient
+import com.hermes.agent.providers.ProviderConfigStore
+import com.hermes.agent.providers.ProviderKeyStore
 
 /**
  * App ki neev — poori app me ek hi SessionDB aur ek hi API server.
@@ -20,8 +23,24 @@ class HermesApp : Application() {
     /** Server ki key — Android Keystore me (FINAL_PLAN §3b, Kadam 1). */
     val serverKeyStore: ServerKeyStore by lazy { ServerKeyStore(this) }
 
+    /** Provider API keys — Android Keystore me (FINAL_PLAN §3b, Kadam 2). */
+    val providerKeyStore: ProviderKeyStore by lazy { ProviderKeyStore(this) }
+
+    /** Provider/model/baseUrl ka chunav — koi default nahi (Kadam 2). */
+    val providerConfigStore: ProviderConfigStore by lazy { ProviderConfigStore(this) }
+
+    /** OpenAI-compatible client — provider calls ke liye (Kadam 2). */
+    val openAiClient: OpenAiClient by lazy { OpenAiClient() }
+
     /** Port 8642 wala Ktor server (FINAL_PLAN Kadam 1) — HermesService chalata hai. */
-    val apiServer: HermesApiServer by lazy { HermesApiServer(keyVerifier = serverKeyStore) }
+    val apiServer: HermesApiServer by lazy {
+        HermesApiServer(
+            keyVerifier = serverKeyStore,
+            providerKeyStore = providerKeyStore,
+            providerConfigStore = providerConfigStore,
+            openAiClient = openAiClient
+        )
+    }
 
     companion object {
         fun from(context: android.content.Context): HermesApp =

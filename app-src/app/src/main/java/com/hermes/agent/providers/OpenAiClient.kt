@@ -1,0 +1,245 @@
+package com.hermes.agent.providers
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+/**
+ * OpenAI-compatible HTTP client — FINAL_PLAN Kadam 2.
+ *
+ * Asal roop: Hermes me model ko bulana (openai SDK + httpx) — Kotlin me
+ * ek hi client: OkHttp + kotlinx-serialization (FINAL_PLAN §2).
+ * Pehle sirf chat_completions rasta; Codex/Anthropic-native raaste BAAD ME.
+ *
+ * - `fetchModels`: GET `{base}/models` (asal `fetch_models`, timeout 8s);
+ *   koi bhi gadbad par null — caller phir profile ki fallback list lega.
+ * - `chatCompletion`: POST `{base}/chat/completions` (non-streaming).
+ * - `chatCompletionStream`: wahi call, SSE se content ke tukde Flow me.
+ *
+ * Key yaha nahi rakhi jati — caller `ProviderKeyStore` se la kar deta hai.
+ * Key khaali ho toh header hi nahi lagta (server mana karega; chupchaap
+ * baked key kabhi nahi).
+ */
+
+// ------------------------------------------------------------------
+// OpenAI wire shapes (sirf wahi fields jo hume chahiye; baaki ignore)
+// ------------------------------------------------------------------
+
+@Serializable
+data class ToolCallDto(
+    val id: String,
+    val type: String = "function",
+    val function: FunctionCallDto
+)
+
+@Serializable
+data class FunctionCallDto(
+    val name: String,
+    val arguments: String
+)
+
+@Serializable
+data class ChatMessageDto(
+    val role: String,
+    val content: String? = null,
+    @SerialName("tool_calls") val toolCalls: List<ToolCallDto>? = null,
+    @SerialName("tool_call_id") val toolCallId: String? = null,
+    val name: String? = null
+)
+
+@Serializable
+data class ChatCompletionRequest(
+    val model: String,
+    val messages: List<ChatMessageDto>,
+    val stream: Boolean = false,
+    val temperature: Double? = null,
+    @SerialName("max_tokens") val maxTokens: Int? = null,
+    /** Profile se aaya top-level reasoning_effort (FreeLLMAPI wagairah). */
+    @SerialName("reasoning_effort") val reasoningEffort: String? = null,
+    @SerialName("extra_body") val extraBody: JsonObject? = null
+)
+
+@Serializable
+data class ChoiceDto(
+    val index: Int = 0,
+    val message: ChatMessageDto? = null,
+    /** Streaming chunk me message ki jagah delta aata hai. */
+    val delta: ChatMessageDto? = null,
+    @SerialName("finish_reason") val finishReason: String? = null
+)
+
+@Serializable
+data class UsageDto(
+    @SerialName("prompt_tokens") val promptTokens: Int? = null,
+    @SerialName("completion_tokens") val completionTokens: Int? = null,
+    @SerialName("total_tokens") val totalTokens: Int? = null
+)
+
+@Serializable
+data class ChatCompletionResponse(
+    val id: String? = null,
+    val choices: List<ChoiceDto> = emptyList(),
+    val usage: UsageDto? = null
+) {
+    /** Pehle choice ka text — aam taur par yahi jawab hota hai. */
+    fun firstContent(): String? = choices.firstOrNull()?.message?.content
+}
+
+@Serializable
+data class ModelDto(val id: String)
+
+@Serializable
+data class ModelListResponse(val data: List<ModelDto> = emptyList())
+
+/** HTTP ya network ki gadbad — status code ke saath (retry neeti Kadam 3 me). */
+class OpenAiClientException(
+    val statusCode: Int,
+    message: String
+) : Exception(message)
+
+class OpenAiClient(
+    private val okHttp: OkHttpClient = defaultHttpClient(),
+    private val json: Json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+        explicitNulls = false
+    }
+) {
+    /**
+     * Model list lao. Koi bhi gadbad (network, timeout, HTTP error,
+     * kharab JSON) par null — caller fallback list istemal karega.
+     * Asal `fetch_models` ka timeout: 8 second.
+     */
+    suspend fun fetchModels(
+        baseUrl: String,
+        apiKey: String?,
+        timeoutSeconds: Long = FETCH_MODELS_TIMEOUT_SECONDS
+    ): List<String>? = withContext(Dispatchers.IO) {
+        val url = baseUrl.trimEnd('/') + "/models"
+        val client = okHttp.newBuilder()
+            .callTimeout(timeoutSeconds, TimeUnit.SECONDS)
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .applyBearer(apiKey)
+            .get()
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext null
+                val body = response.body?.string() ?: return@withContext null
+                val parsed = try {
+                    json.decodeFromString<ModelListResponse>(body)
+                } catch (e: Exception) {
+                    return@withContext null
+                }
+                val ids = parsed.data.map { it.id }.filter { it.isNotBlank() }
+                if (ids.isEmpty()) null else ids
+            }
+        } catch (e: Exception) {
+            // Network/timeout — caller fallback lega; yaha exception nahi.
+            null
+        }
+    }
+
+    /** Ek poora (non-streaming) chat completion — HTTP error par exception. */
+    suspend fun chatCompletion(
+        baseUrl: String,
+        apiKey: String?,
+        request: ChatCompletionRequest
+    ): ChatCompletionResponse = withContext(Dispatchers.IO) {
+        val bodyJson = json.encodeToString(ChatCompletionRequest.serializer(), request)
+        val httpRequest = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/chat/completions")
+            .applyBearer(apiKey)
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        okHttp.newCall(httpRequest).execute().use { response ->
+            val body = response.body?.string() ?: ""
+            if (!response.isSuccessful) {
+                throw OpenAiClientException(
+                    response.code,
+                    "chat completions failed: HTTP ${response.code} — " +
+                        body.take(ERROR_BODY_PREVIEW_CHARS)
+                )
+            }
+            json.decodeFromString<ChatCompletionResponse>(body)
+        }
+    }
+
+    /**
+     * Streaming chat completion — SSE `data:` lines se content ke tukde
+     * Flow me aate hain; `[DONE]` par khatm. HTTP error par exception.
+     */
+    fun chatCompletionStream(
+        baseUrl: String,
+        apiKey: String?,
+        request: ChatCompletionRequest
+    ): Flow<String> = flow {
+        val streamRequest = request.copy(stream = true)
+        val bodyJson = json.encodeToString(ChatCompletionRequest.serializer(), streamRequest)
+        val httpRequest = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/chat/completions")
+            .applyBearer(apiKey)
+            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        val response = okHttp.newCall(httpRequest).execute()
+        if (!response.isSuccessful) {
+            val body = response.body?.string() ?: ""
+            response.close()
+            throw OpenAiClientException(
+                response.code,
+                "chat completions (stream) failed: HTTP ${response.code} — " +
+                    body.take(ERROR_BODY_PREVIEW_CHARS)
+            )
+        }
+        response.use {
+            val reader = it.body?.charStream()?.buffered()
+                ?: return@flow
+            var line: String?
+            while (reader.readLine().also { line = it } != null) {
+                val text = line!!.trim()
+                if (!text.startsWith("data:")) continue
+                val data = text.removePrefix("data:").trim()
+                if (data.isEmpty() || data == "[DONE]") continue
+                val chunk = try {
+                    json.decodeFromString<ChatCompletionResponse>(data)
+                } catch (e: Exception) {
+                    continue // Adhoora/kharab chunk chhodo, stream chalta rahe.
+                }
+                val delta = chunk.choices.firstOrNull()?.delta?.content
+                if (!delta.isNullOrEmpty()) emit(delta)
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    private fun Request.Builder.applyBearer(apiKey: String?): Request.Builder {
+        if (!apiKey.isNullOrBlank()) {
+            header("Authorization", "Bearer ${apiKey.trim()}")
+        }
+        return this
+    }
+
+    companion object {
+        private const val FETCH_MODELS_TIMEOUT_SECONDS = 8L
+        private const val ERROR_BODY_PREVIEW_CHARS = 300
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+            .callTimeout(120, TimeUnit.SECONDS)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .build()
+    }
+}

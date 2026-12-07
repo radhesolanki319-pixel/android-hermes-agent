@@ -2,16 +2,9 @@ package com.hermes.agent.gateway
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
-import android.util.Base64
-import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
+import android.util.Base64
 
 /**
  * Server key (API_SERVER_KEY) ka rakhwala — FINAL_PLAN §3b, Kadam 1.
@@ -30,6 +23,9 @@ import javax.crypto.spec.GCMParameterSpec
  *   banti hai — server phir bhi khada hota hai, sirf purani key badal
  *   jati hai. Yeh ek baar ka haadsa hai, roz ka nahi.
  *
+ * Encrypt/decrypt ka kaam `KeystoreCrypto` karta hai (Kadam 2 me provider
+ * keys ke liye bhi wahi helper) — yaha sirf server key ki neeti hai.
+ *
  * Koi nayi Gradle dependency nahi — sirf AndroidKeyStore +
  * SharedPreferences, jo minSdk 26 par seedha milte hain.
  */
@@ -46,6 +42,9 @@ class ServerKeyStore(private val context: Context) : ServerKeyVerifier {
     private val prefs: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
+
+    /** Wahi AES-256-GCM helper jo provider keys bhi istemal karte hain. */
+    private val crypto = KeystoreCrypto(KEYSTORE_ALIAS)
 
     /**
      * Server ki key lao — pehli baar banao aur save karo, phir wahi wapas do.
@@ -103,55 +102,23 @@ class ServerKeyStore(private val context: Context) : ServerKeyVerifier {
     private fun readStoredKey(): String? {
         val ivB64 = prefs.getString(KEY_IV, null) ?: return null
         val cipherB64 = prefs.getString(KEY_CIPHERTEXT, null) ?: return null
-        return try {
-            val iv = Base64.decode(ivB64, Base64.DEFAULT)
-            val ciphertext = Base64.decode(cipherB64, Base64.DEFAULT)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, keystoreKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
-            val plain = String(cipher.doFinal(ciphertext), Charsets.UTF_8)
-            if (plain.length < MIN_KEY_LENGTH) null else plain
-        } catch (e: Exception) {
-            // Keystore ka data kharab / key invalid — null, caller nayi banayega.
-            null
-        }
+        val plain = crypto.decrypt(ivB64, cipherB64) ?: return null
+        return if (plain.length < MIN_KEY_LENGTH) null else plain
     }
 
     private fun storeKey(key: String) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, keystoreKey())
-        val ciphertext = cipher.doFinal(key.encodeToByteArray())
+        val (ivB64, ctB64) = crypto.encrypt(key)
         prefs.edit()
-            .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.DEFAULT))
-            .putString(KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.DEFAULT))
+            .putString(KEY_IV, ivB64)
+            .putString(KEY_CIPHERTEXT, ctB64)
             .apply()
-    }
-
-    /** Keystore wali AES key — na ho toh banao. */
-    private fun keystoreKey(): SecretKey {
-        val store = KeyStore.getInstance(KEYSTORE_TYPE).apply { load(null) }
-        (store.getKey(KEYSTORE_ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_TYPE)
-        generator.init(
-            KeyGenParameterSpec.Builder(
-                KEYSTORE_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setRandomizedEncryptionRequired(true)
-                .build()
-        )
-        return generator.generateKey()
     }
 
     companion object {
         private const val PREFS_NAME = "hermes_server_key"
         private const val KEY_IV = "iv"
         private const val KEY_CIPHERTEXT = "ciphertext"
-        private const val KEYSTORE_TYPE = "AndroidKeyStore"
         private const val KEYSTORE_ALIAS = "hermes_api_server_key"
-        private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val GCM_TAG_BITS = 128
         private const val KEY_BYTES = 32
         /** Asal gateway ki tarah chhoti key mana hai — isse chhoti kabhi nahi. */
         private const val MIN_KEY_LENGTH = 32

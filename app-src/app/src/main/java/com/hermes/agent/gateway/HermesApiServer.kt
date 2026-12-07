@@ -18,6 +18,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
+import com.hermes.agent.providers.OpenAiClient
+import com.hermes.agent.providers.ProviderConfigStore
+import com.hermes.agent.providers.ProviderKeyStore
+import com.hermes.agent.providers.ProviderRegistry
 
 /**
  * Port 8642 wala OpenAI-compatible HTTP server — FINAL_PLAN Kadam 1.
@@ -40,7 +44,11 @@ import kotlinx.serialization.Serializable
 class HermesApiServer(
     val port: Int = DEFAULT_PORT,
     private val host: String = "127.0.0.1",
-    private val keyVerifier: ServerKeyVerifier
+    private val keyVerifier: ServerKeyVerifier,
+    /** Kadam 2 — /v1/models ke liye (na ho toh khaali list hi milegi). */
+    private val providerKeyStore: ProviderKeyStore? = null,
+    private val providerConfigStore: ProviderConfigStore? = null,
+    private val openAiClient: OpenAiClient? = null
 ) {
     private var engine: ApplicationEngine? = null
 
@@ -52,7 +60,7 @@ class HermesApiServer(
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient)
         }.start(wait = false)
     }
 
@@ -95,7 +103,12 @@ data class ErrorResponse(val error: ErrorBody)
 // (notes/gateway §2). Kadam 1 me sirf /health asal hai.
 // ---------------------------------------------------------------------------
 
-fun Application.hermesModule(keyVerifier: ServerKeyVerifier) {
+fun Application.hermesModule(
+    keyVerifier: ServerKeyVerifier,
+    providerKeyStore: ProviderKeyStore? = null,
+    providerConfigStore: ProviderConfigStore? = null,
+    openAiClient: OpenAiClient? = null
+) {
     install(ContentNegotiation) { json() }
 
     // Key ki jaanch — routing se pehle, sirf /v1/* raasto par.
@@ -133,12 +146,15 @@ fun Application.hermesModule(keyVerifier: ServerKeyVerifier) {
         }
 
         /**
-         * TODO Kadam 2: provider registry se asal model list aayegi
-         * (fetch_models ki fallback-soch ke saath — notes/providers §5).
-         * Abhi khaali list, taaki client jud toh jaye.
+         * Kadam 2 — provider registry se asal model list.
+         * - Provider chuna ho: uski live list (Keystore wali key se, 8s
+         *   timeout); na mile toh us profile ki fallback list.
+         * - Koi provider chuna na ho: saare profiles ki fallback lists
+         *   (FreeLLMAPI ki 15 flagship models) — bina key, bina network.
          */
         get("/v1/models") {
-            call.respond(ModelsResponse(data = emptyList()))
+            val ids = resolveModelIds(providerKeyStore, providerConfigStore, openAiClient)
+            call.respond(ModelsResponse(data = ids.map { ModelInfo(it) }))
         }
 
         /**
@@ -159,4 +175,31 @@ fun Application.hermesModule(keyVerifier: ServerKeyVerifier) {
             )
         }
     }
+}
+
+/**
+ * /v1/models ke liye model ids — Kadam 2 ki fetch_models fallback-soch.
+ * Provider chuna ho toh live list (na mile toh uski fallback); koi
+ * provider chuna na ho toh saare profiles ki fallback lists, dedup karke.
+ */
+private suspend fun resolveModelIds(
+    providerKeyStore: ProviderKeyStore?,
+    providerConfigStore: ProviderConfigStore?,
+    openAiClient: OpenAiClient?
+): List<String> {
+    val selectedId = providerConfigStore?.getSelectedProviderId()
+    val profile = selectedId?.let { ProviderRegistry.find(it) }
+    if (profile != null && providerKeyStore != null &&
+        providerConfigStore != null && openAiClient != null
+    ) {
+        val baseUrl = providerConfigStore.resolveBaseUrl(profile)
+        val live = try {
+            profile.fetchModels(openAiClient, providerKeyStore.getApiKey(profile.id), baseUrl)
+        } catch (e: Exception) {
+            null // Network/timeout — fallback list hi sahi.
+        }
+        if (!live.isNullOrEmpty()) return live
+        return profile.fallbackModels
+    }
+    return ProviderRegistry.all().flatMap { it.fallbackModels }.distinct()
 }
