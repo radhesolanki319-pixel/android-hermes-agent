@@ -14,6 +14,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -120,13 +121,19 @@ data class MessageEntity(
 // ---------------------------------------------------------------------------
 
 /**
- * Messages ka FTS5 index — content table `messages` se juda hai.
- * Room insert/update/delete par triggers se is table ko khud
- * sync rakhta hai (contentEntity).
+ * Messages ka FTS5 index — `messages` table ke saath sync triggers se
+ * juda hai (neeche SessionDB.create me lage hain).
+ *
+ * NOTE (build fix, 2026-12-08): pehle yaha `@Fts5(contentEntity = ...)`
+ * tha — Room KSP use process hi nahi kar paya ([MissingType] error,
+ * CI build #1/#2 dono wahi atke). Isliye standalone FTS table hai aur
+ * sync ka kaam teen triggers karte hain — asar hu-ba-hu waisa hi hai:
+ * message bane/badle/mite toh index khud saath chalta hai.
  */
-@Fts5(contentEntity = MessageEntity::class)
+@Fts5
 @Entity(tableName = "messagesFts")
 data class MessageFts(
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowid: Long,
     @ColumnInfo(name = "content") val content: String?
 )
 
@@ -237,6 +244,29 @@ abstract class SessionDB : RoomDatabase() {
                 // ki tarah; ek-process app me bhi reader/writer takraar
                 // kam hoti hai.
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                // FTS sync triggers — messages ke insert/update/delete par
+                // messagesFts khud saath chale (standalone FTS ka sync
+                // Room khud nahi karta, isliye yeh teen trigger).
+                .addCallback(object : RoomDatabase.Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        db.execSQL(
+                            "CREATE TRIGGER IF NOT EXISTS messages_fts_ai " +
+                                "AFTER INSERT ON messages BEGIN " +
+                                "INSERT INTO messagesFts(rowid, content) VALUES (new.id, new.content); END"
+                        )
+                        db.execSQL(
+                            "CREATE TRIGGER IF NOT EXISTS messages_fts_ad " +
+                                "AFTER DELETE ON messages BEGIN " +
+                                "DELETE FROM messagesFts WHERE rowid = old.id; END"
+                        )
+                        db.execSQL(
+                            "CREATE TRIGGER IF NOT EXISTS messages_fts_au " +
+                                "AFTER UPDATE ON messages BEGIN " +
+                                "UPDATE messagesFts SET content = new.content WHERE rowid = old.id; END"
+                        )
+                    }
+                })
                 .build()
 
         // NOTE — schema version abhi bhi 1 hai, FTS entity ke saath:
