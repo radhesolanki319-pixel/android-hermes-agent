@@ -529,7 +529,7 @@ class MemoryStore(context: Context) {
             return consolidationFailure(
                 null,
                 "No entry matched '$oldText'.$hint Retry the $verb with old_text copied verbatim from the " +
-                    "intended entry" + (" (closest_entries below)." if closest.isNotEmpty() else "."),
+                    "intended entry" + (if (closest.isNotEmpty()) " (closest_entries below)." else "."),
                 "no_match",
                 closestEntries = closest.takeIf { it.isNotEmpty() },
                 currentEntries = entries

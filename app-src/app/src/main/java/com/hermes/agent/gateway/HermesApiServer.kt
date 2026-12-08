@@ -46,7 +46,7 @@ import kotlinx.serialization.json.jsonPrimitive
  * Kadam 1 ka saboot sirf itna hai: server khada ho + GET /health jawab de.
  * Baaki routes ke handler apne-apne kadam par bhare jayenge.
  *
- * Key ki jaanch (FINAL_PLAN §3b): har `/v1/*` request par
+ * Key ki jaanch (FINAL_PLAN §3b): har `/v1/` wali request par
  * `Authorization: Bearer <key>` chahiye — key Android Keystore se aati hai
  * (ServerKeyStore), config file se nahi. Galat ya missing key par server
  * 401 se saaf mana karta hai. `/health` khula hai — woh sirf zinda hone
