@@ -32,8 +32,9 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-hermes-agent-debug-apk
-          path: app-src/app/build/outputs/apk/debug/*.apk
+      - name: Publish APK to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" app/build/outputs/apk/debug/*.apk --title "Build ${{ github.run_number }}" --notes "Auto build — Android Hermes Agent debug APK" || gh release upload "$TAG" app/build/outputs/apk/debug/*.apk --clobber
