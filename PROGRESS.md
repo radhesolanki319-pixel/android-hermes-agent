@@ -795,3 +795,22 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   hui todo/session_search line alag ki). Naya user order (19:56 IST):
   17 🚫 hisso par bhi kaam hoga — doosra Claude Code alag copy
   (project-repo-17) me; is run ne 🚫 lines nahi chhui (is run).
+- 2026-12-08 ~20:20 IST — 🚫 17 me se pehle 2 ke Android roop poore
+  (code): (1) §5 provider discovery — asal folder-scan/Python-import
+  ki jagah `ProviderRegistry` ko discovery-roop me vistaar:
+  `discover()` bundled profile modules ki band soochi ko "scan"
+  karke descriptors deta hai, `register()` runtime registration
+  (last-writer-wins + srot — asal `register_provider`/
+  `provider_source`), `find()` me `custom:<route>` generic-custom
+  fallback, `findByBaseUrl()` host se khoj; natija naye
+  `GET /v1/providers` route par (koi key/default nahi). (2) §12
+  plugin loader — Python import ki jagah naya Kotlin plugin
+  registry (`plugins/PluginRegistry.kt`): `plugin.yaml` manifest
+  ka Kotlin roop, bundled plugin-roop hisso ke manifests darj
+  (3 model-provider plugins + `image_gen` + `web/ddgs` backends),
+  disabled-rok hamesha jeet-ti hai, provides index, naye plugins
+  ke liye `HermesPlugin.register(ctx)`; agent ko soochi naye
+  `plugins_list` tool se (naya `plugins` toolset, API_SERVER me —
+  kul 31 tools). PARITY_LIST ✅ 72 / 🔨 119 / 🚫 15 — line-ginati
+  se milayi (73/120/16 minus 3 legend). Baaki 15 🚫 par doosra
+  Claude Code alag copy me kaam kar raha hai (is run).

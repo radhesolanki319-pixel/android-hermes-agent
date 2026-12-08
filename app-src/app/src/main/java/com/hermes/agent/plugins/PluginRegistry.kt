@@ -1,0 +1,310 @@
+package com.hermes.agent.plugins
+
+import com.hermes.agent.tools.ToolHandler
+import com.hermes.agent.tools.ToolRegistry
+
+/**
+ * Plugin registry — PARITY_LIST §12 (🚫 #14 ka Android roop).
+ *
+ * Asal roop: `hermes_cli/plugins.py` ka PluginManager — woh
+ * `plugins/<naam>/` folders scan karke har plugin ka `plugin.yaml`
+ * manifest padhta hai, phir `__init__.py` import karke uska
+ * `register(ctx)` chalata hai; plugin ctx se tools/hooks darj karta
+ * hai. Sources ka kram hai (bundled → user → project → entrypoint) —
+ * baad wala srot ek hi key par pehle wale ko hata sakta hai;
+ * `plugins.disabled` wali rok hamesha jeet-ti hai.
+ *
+ * Android par Python plugin import chal hi nahi sakta — isliye yaha
+ * usi design ka Kotlin roop hai:
+ * - **Manifest** wahi hai ([PluginManifest] — naam, version, bayan,
+ *   author, provides_tools/hooks, source, kind, key) — asal
+ *   `plugin.yaml` ke fields hu-ba-hu.
+ * - **Discovery/loading** compile-time hai: app ke andar bane hue
+ *   plugin-roop hisse [bundledPluginManifests] me darj hain; app me
+ *   shamil hona hi yaha ki allow-list hai (asal me bundled backend
+ *   plugins bhi auto-load hote hain).
+ * - Naya plugin kal ko Kotlin me likha jaye toh [HermesPlugin]
+ *   banke `register(ctx)` se apne tools darj kar sakta hai —
+ *   [PluginContext.registerTool] asal ctx ka wahi kaam hai.
+ * - Rok (disabled) yaha bhi jeet-ti hai: [PluginRegistry.setDisabled]
+ *   me aayi key wala plugin load nahi hota.
+ *
+ * Abhi darj plugin-roop hisse (jo native me asal me bane hain):
+ * - teen model-provider plugins (`model-providers/*` — profiles
+ *   `providers/` registry me rehte hain, manifest yaha darj hai;
+ *   asal PluginManager bhi model-provider manifests ko sirf
+ *   introspection ke liye rakhta hai, import provider discovery
+ *   karti hai)
+ * - `image_gen` backend (tool: `image_generate`)
+ * - `web/ddgs` backend (tools: `web_search`, `web_extract`)
+ *
+ * Baaki plugin sansar (image/video providers, Kanban, Meet aadi)
+ * PARITY_LIST §12 me 🔨 hai — bante jayenge toh yahi darj honge.
+ */
+
+/**
+ * Plugin ka manifest — asal `plugin.yaml` (plugins_manifest.py ke
+ * `PluginManifest`) ke mukhya fields.
+ */
+data class PluginManifest(
+    /** Plugin ka naam (jaise "web-ddgs", "freellmapi-provider"). */
+    val name: String,
+    val version: String = "",
+    val description: String = "",
+    val author: String = "",
+    /** Jin tools ka dawa yeh plugin karta hai (asal provides_tools). */
+    val providesTools: List<String> = emptyList(),
+    /** Jin hooks par yeh plugin chalta hai (asal provides_hooks). */
+    val providesHooks: List<String> = emptyList(),
+    /** Jin provider profiles ko yeh deta hai (model-provider plugins ke liye). */
+    val providesProviders: List<String> = emptyList(),
+    /** Srot: "bundled" (app ke saath) ya "runtime" (baad me darj). */
+    val source: String = "bundled",
+    /**
+     * Plugin ki kism — asal kind: "standalone" | "backend" |
+     * "exclusive" | "platform" | "model-provider".
+     */
+    val kind: String = "standalone",
+    /**
+     * Registry key — asal me path se banti hai (`image_gen/openai`
+     * jaisi). Khaali ho toh [name] hi key hai.
+     */
+    val key: String = ""
+) {
+    /** Asal registry key (key khaali ho toh naam). */
+    val registryKey: String
+        get() = key.ifBlank { name }
+}
+
+/**
+ * Load ke samay plugin ko mila hua haath — asal `PluginContext`.
+ * Abhi sirf tool darj karna hai; hook wala dispatch baad ke hisso
+ * (§12 ke 🔨 plugins) ke saath aayega.
+ */
+class PluginContext internal constructor(
+    private val toolRegistry: ToolRegistry
+) {
+    /** Plugin apna tool darj kare (asal `ctx.register_tool()`). */
+    fun registerTool(tool: ToolHandler) {
+        toolRegistry.register(tool)
+    }
+
+    /** Pehle se darj tool dekho (plugin apna saathi dhoondh sake). */
+    fun findTool(name: String): ToolHandler? = toolRegistry.find(name)
+}
+
+/**
+ * Asal plugin ka Kotlin roop — manifest + `register(ctx)`.
+ * Bundled declarative hisso ke liye sirf manifest kaafi hai (unke
+ * tools HermesApp seedha darj karta hai); naya swatantra plugin
+ * is interface se aayega.
+ */
+interface HermesPlugin {
+    val manifest: PluginManifest
+
+    /** Load hone par apne hisse darj karo (asal `register(ctx)`). */
+    fun register(ctx: PluginContext)
+}
+
+/**
+ * Plugin registry — manifest ledger + load ki haalat.
+ *
+ * Asal PluginManager ki tarah: ek hi key dobara darj ho toh naya
+ * wala jeet-ta hai (sroto ke kram ka roop); disabled key wala
+ * plugin kabhi load nahi hota; har entry ki haalat (enabled /
+ * loaded / galti) ledger me rehti hai — `plugins_list` tool aur
+ * aage ki screens yahi dikhayengi.
+ */
+class PluginRegistry {
+    /** Ledger ki ek entry — manifest + haalat. */
+    data class Entry(
+        val manifest: PluginManifest,
+        /** Swatantra plugin ho toh uska object; declarative ho toh null. */
+        val plugin: HermesPlugin?,
+        /** Rok lagi hai ya nahi (disabled hamesha jeet-ta hai). */
+        val enabled: Boolean,
+        /** Load ho chuka hai ya nahi. */
+        val loaded: Boolean,
+        /** Load ki galti, ho toh (asal LoadedPlugin.error ki tarah). */
+        val error: String? = null
+    )
+
+    private val entries = LinkedHashMap<String, Entry>()
+    private val disabledKeys = HashSet<String>()
+
+    /**
+     * Rok wali keys bado — asal `plugins.disabled` config. Rok
+     * hamesha jeet-ti hai: roka hua plugin load nahi hoga, aur
+     * pehle load ho chuka ho toh bhi `enabled` jhooth ho jayega.
+     */
+    @Synchronized
+    fun setDisabled(keys: Set<String>) {
+        disabledKeys.clear()
+        for (key in keys) disabledKeys.add(key.trim().lowercase())
+        // Ledger ki haalat taza karo (loaded purana rahega — asal me
+        // bhi rok agle load par asar karti hai; yaha enabled saaf
+        // dikhaya gaya hai taaki list jhooth na bole).
+        for ((key, entry) in entries.toMap()) {
+            val shouldEnable = key.lowercase() !in disabledKeys
+            if (entry.enabled != shouldEnable) {
+                entries[key] = entry.copy(enabled = shouldEnable)
+            }
+        }
+    }
+
+    /**
+     * Sirf manifest darj karo (bundled declarative hisse — unke
+     * asal hisse app me pehle se bane/wire hue hain). Ek hi key
+     * dobara aaye toh naya manifest jeet-ta hai.
+     */
+    @Synchronized
+    fun registerManifest(manifest: PluginManifest) {
+        val key = manifest.registryKey
+        val old = entries[key]
+        entries[key] = Entry(
+            manifest = manifest,
+            plugin = old?.plugin,
+            enabled = key.lowercase() !in disabledKeys,
+            loaded = old?.loaded ?: false,
+            error = old?.error
+        )
+    }
+
+    /**
+     * Poora plugin darj karo (asal directory plugin ka roop).
+     * Load [loadAll] par hoga.
+     */
+    @Synchronized
+    fun register(plugin: HermesPlugin) {
+        registerManifest(plugin.manifest)
+        val key = plugin.manifest.registryKey
+        val entry = entries[key]
+        if (entry != null) {
+            entries[key] = entry.copy(plugin = plugin)
+        }
+    }
+
+    /**
+     * Saare enabled plugins ko load karo — swatantra plugins ke
+     * `register(ctx)` chalte hain; declarative bundled hisse
+     * "loaded" nishan paate hain (unke tools HermesApp pehle se
+     * darj kar chuka hota hai — yaha sirf ledger sach bolta hai).
+     * Ek plugin ki galti baakiyo ko nahi rokti (asal loader bhi
+     * per-plugin galti nigal kar aage badhta hai).
+     */
+    @Synchronized
+    fun loadAll(toolRegistry: ToolRegistry) {
+        val ctx = PluginContext(toolRegistry)
+        for ((key, entry) in entries.toMap()) {
+            if (!entry.enabled || entry.loaded) continue
+            val plugin = entry.plugin
+            if (plugin == null) {
+                entries[key] = entry.copy(loaded = true)
+                continue
+            }
+            try {
+                plugin.register(ctx)
+                entries[key] = entry.copy(loaded = true, error = null)
+            } catch (e: Exception) {
+                entries[key] = entry.copy(
+                    loaded = false,
+                    error = e.message ?: e::class.simpleName
+                )
+            }
+        }
+    }
+
+    /** Saari entries, darj kram me. */
+    @Synchronized
+    fun all(): List<Entry> = entries.values.toList()
+
+    /** Key ya naam se entry dhundho (case-insensitive). */
+    @Synchronized
+    fun find(keyOrName: String?): Entry? {
+        val wanted = keyOrName?.trim()?.lowercase() ?: return null
+        if (wanted.isEmpty()) return null
+        for ((key, entry) in entries) {
+            if (key.lowercase() == wanted ||
+                entry.manifest.name.lowercase() == wanted
+            ) {
+                return entry
+            }
+        }
+        return null
+    }
+
+    /** Kaunsa plugin is tool ko deta hai — provides_tools index. */
+    @Synchronized
+    fun providerOfTool(toolName: String): Entry? {
+        val wanted = toolName.trim()
+        return entries.values.firstOrNull { wanted in it.manifest.providesTools }
+    }
+
+    /** Kaunsa plugin is provider profile ko deta hai. */
+    @Synchronized
+    fun providerOfProfile(profileId: String): Entry? {
+        val wanted = profileId.trim().lowercase()
+        return entries.values.firstOrNull { entry ->
+            wanted in entry.manifest.providesProviders.map { it.lowercase() }
+        }
+    }
+}
+
+/**
+ * Bundled plugin manifests — app ke andar bane hue plugin-roop
+ * hisse. Fields asal `plugin.yaml` files se liye gaye hain jaha
+ * woh maujood the (model-providers + web/ddgs); `image_gen` ka
+ * manifest native backend ke hisaab se hai (asal category ka naam
+ * aur kaam wahi, backend ek — chuna hua provider).
+ */
+fun bundledPluginManifests(): List<PluginManifest> = listOf(
+    PluginManifest(
+        name = "custom-provider",
+        version = "1.0.0",
+        description = "Custom / Ollama / local OpenAI-compatible endpoint",
+        author = "Nous Research",
+        providesProviders = listOf("custom"),
+        kind = "model-provider",
+        key = "model-providers/custom"
+    ),
+    PluginManifest(
+        name = "freellmapi-provider",
+        version = "1.0.0",
+        description = "FreeLLM API Unified Flagship SOTA AI Gateway (158 Models)",
+        author = "Radhe Solanki (Boss)",
+        providesProviders = listOf("freellmapi"),
+        kind = "model-provider",
+        key = "model-providers/freellmapi"
+    ),
+    PluginManifest(
+        name = "openrouter-provider",
+        version = "1.0.0",
+        description = "OpenRouter aggregator",
+        author = "Nous Research",
+        providesProviders = listOf("openrouter"),
+        kind = "model-provider",
+        key = "model-providers/openrouter"
+    ),
+    PluginManifest(
+        name = "image_gen",
+        version = "1.0.0",
+        description = "Image generation backend — chune hue provider ke " +
+            "images endpoint se tasveer banata hai (native Kotlin roop; " +
+            "asal category ke 8 providers PARITY_LIST §12 me alag 🔨 hain)",
+        author = "NousResearch",
+        providesTools = listOf("image_generate"),
+        kind = "backend",
+        key = "image_gen"
+    ),
+    PluginManifest(
+        name = "web-ddgs",
+        version = "1.0.0",
+        description = "DuckDuckGo web search — no API key required " +
+            "(native Kotlin roop; ddgs Python package ki jagah seedha " +
+            "HTTP endpoint)",
+        author = "NousResearch",
+        providesTools = listOf("web_search", "web_extract"),
+        kind = "backend",
+        key = "web/ddgs"
+    )
+)

@@ -48,6 +48,9 @@ object Toolsets {
     /** Image banane wale auzaar (`image_generate` — PARITY_LIST §6a; asal toolset naam bhi `image_gen` hai). */
     const val IMAGE_GEN = "image_gen"
 
+    /** Plugin wale auzaar (`plugins_list` — PARITY_LIST §12, plugin registry ka Android roop). */
+    const val PLUGINS = "plugins"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -68,9 +71,12 @@ object Toolsets {
      * PARITY_LIST §6a (vision/image): `vision` aur `image_gen` bhi
      * yaha hain — model tasveer dekhe aur tasveer banaye (chune hue
      * provider/model se; 8 image providers §12 baad me).
+     * PARITY_LIST §12 (plugins): `plugins` bhi yaha hai — model
+     * `plugins_list` se registry ke plugins dekh sake (plugin
+     * loader ka Android roop; baaki plugin sansar §12 me 🔨 hai).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS)
 }

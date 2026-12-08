@@ -106,6 +106,26 @@ data class ModelInfo(val id: String, val `object`: String = "model")
 @Serializable
 data class ModelsResponse(val `object`: String = "list", val data: List<ModelInfo>)
 
+/**
+ * /v1/providers ka jawab — provider discovery ki report
+ * (PARITY_LIST §5, 🚫 #3 ka Android roop). Koi key isme nahi
+ * hoti; sirf pehchan, srot aur fallback models.
+ */
+@Serializable
+data class ProviderInfo(
+    val id: String,
+    val `object`: String = "provider",
+    @SerialName("display_name") val displayName: String,
+    val aliases: List<String>,
+    val source: String,
+    @SerialName("default_base_url") val defaultBaseUrl: String,
+    @SerialName("requires_user_base_url") val requiresUserBaseUrl: Boolean,
+    @SerialName("fallback_models") val fallbackModels: List<String>
+)
+
+@Serializable
+data class ProvidersResponse(val `object`: String = "list", val data: List<ProviderInfo>)
+
 @Serializable
 data class ErrorBody(val message: String, val type: String)
 
@@ -195,6 +215,34 @@ fun Application.hermesModule(
         get("/v1/models") {
             val ids = resolveModelIds(providerKeyStore, providerConfigStore, openAiClient)
             call.respond(ModelsResponse(data = ids.map { ModelInfo(it) }))
+        }
+
+        /**
+         * Provider discovery — PARITY_LIST §5 (🚫 #3 ka Android roop).
+         * Asal Python me discovery `plugins/model-providers/` folders
+         * scan karke registry bharti hai aur picker wahi list dikhata
+         * hai; yaha registry compile-time hai aur `discover()` usi
+         * scan ka roop hai — yeh route usi ka natija deta hai: saare
+         * profiles, unke alias, srot aur fallback models. Koi key ya
+         * default chunav isme nahi hai.
+         */
+        get("/v1/providers") {
+            val descriptors = ProviderRegistry.discover()
+            call.respond(
+                ProvidersResponse(
+                    data = descriptors.map { d ->
+                        ProviderInfo(
+                            id = d.id,
+                            displayName = d.displayName,
+                            aliases = d.aliases,
+                            source = d.source,
+                            defaultBaseUrl = d.defaultBaseUrl,
+                            requiresUserBaseUrl = d.requiresUserBaseUrl,
+                            fallbackModels = d.fallbackModels
+                        )
+                    }
+                )
+            )
         }
 
         /**

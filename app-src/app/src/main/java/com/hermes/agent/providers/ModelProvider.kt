@@ -12,8 +12,10 @@ import kotlinx.serialization.json.buildJsonObject
  * model list ki fallback-soch — warna model ka vyavhaar badal jayega.
  *
  * Pakke niyam:
- * - Registry BAND hai (compile-time list). Folder-scan/import wali
- *   discovery NAHI hai (suraksha; notes/providers §5).
+ * - Registry compile-time hai; folder-scan/Python-import wali
+ *   discovery ka Android roop `ProviderRegistry.discover()` hai —
+ *   bundled profile modules ki band soochi hi "scan" hai
+ *   (PARITY_LIST §5, 🚫 #3 ka Android roop).
  * - Pehle sirf `custom` + `freellmapi` + `openrouter` profiles.
  * - Koi provider/model/API key yaha DEFAULT nahi hai, aur koi key code me
  *   baked NAHI hai — key sirf Android Keystore se aayegi
@@ -120,23 +122,212 @@ interface ProviderProfile {
 }
 
 /**
- * Band registry — compile-time list, pehle sirf teen profiles.
- * `find` id ya alias se (case-insensitive) dhundhta hai.
- * Koi profile chupke se default nahi banti — chunav user ka hai.
+ * Provider discovery ka natija — ek profile ka bayan (asal
+ * `list_providers()` + manifest introspection ka roop). Picker/UI/API
+ * yahi istemal karte hain; isme koi key nahi hoti, sirf pehchan.
+ */
+data class ProviderDescriptor(
+    val id: String,
+    val displayName: String,
+    /** Dusre naam jinse yahi profile milti hai. */
+    val aliases: List<String>,
+    /** Discovery ka srot: "bundled" (app ke saath aaya) ya "runtime". */
+    val source: String,
+    val defaultBaseUrl: String,
+    /** Sach ho toh base URL user ko khud dena hoga (jaise `custom`). */
+    val requiresUserBaseUrl: Boolean,
+    /** Server se list na mile toh dikhne wale rakhe hue models. */
+    val fallbackModels: List<String>
+)
+
+/**
+ * Provider registry + discovery — PARITY_LIST §5 (🚫 #3 ka Android roop).
+ *
+ * Asal roop: `providers/__init__.py` — `_discover_providers()` pehle
+ * `plugins/model-providers/<naam>/` folders scan karke har plugin ko
+ * import karta hai; har plugin module-level par `register_provider()`
+ * bulata hai; registry naam/alias se bharti hai, baad wala likhne wala
+ * pehle wale ko hata sakta hai (last-writer-wins), aur har profile ka
+ * srot (`bundled`/`user`/`entrypoint`) yaad rehta hai
+ * (`provider_source()`).
+ *
+ * Android par Python plugin import chal hi nahi sakta — isliye yaha
+ * discovery ka roop hai: **compile-time registry**. "Folder scan" ki
+ * jagah app ke andar likhe hue profile modules ki band soochi hai
+ * ([bundledProfiles]); `discover()` wahi "scan" hai — har profile ko
+ * registry me darj karke uska descriptor deta hai. Runtime par
+ * `register()` se naya Kotlin profile bhi darj ho sakta hai (asal
+ * `register_provider()` ki tarah, last-writer-wins + srot ke saath).
+ *
+ * Pakke niyam barkarar:
+ * - Koi profile chupke se default nahi banti — chunav user ka hai.
+ * - Koi key yaha nahi hai; key sirf `ProviderKeyStore` (Keystore) se.
  */
 object ProviderRegistry {
-    private val profiles: List<ProviderProfile> = listOf(
+    /**
+     * Bundled profiles — compile-time "plugin folders" ka Android roop.
+     * Naya profile Kotlin me likh kar yaha jodna hi "discovery" hai;
+     * kram wahi hai jo asal bundled scan ka tha (naam ke hisaab se).
+     */
+    private val bundledProfiles: List<ProviderProfile> = listOf(
         CustomProfile,
         FreeLlmApiProfile,
         OpenRouterProfile
     )
 
-    fun all(): List<ProviderProfile> = profiles
+    private val registry = LinkedHashMap<String, ProviderProfile>()
+    private val sources = HashMap<String, String>()
+    private val aliasToId = HashMap<String, String>()
+    private var discovered = false
 
+    /**
+     * Discovery chalao (asal `_discover_providers`) — pehli baar me
+     * bundled profiles darj hote hain; dobara bulane par kuch nahi
+     * badalta. Natija: saare profiles ke descriptors, registry kram me.
+     */
+    @Synchronized
+    fun discover(): List<ProviderDescriptor> {
+        ensureDiscovered()
+        return descriptors()
+    }
+
+    /** Discovery ho chuki hai ya nahi (jaanch ke liye). */
+    @Synchronized
+    fun isDiscovered(): Boolean = discovered
+
+    /**
+     * Naya profile darj karo — asal `register_provider()`: ek hi naam
+     * dobara aaye toh naya wala jeet-ta hai, aur uska srot badal jata
+     * hai. Alias bhi usi ke naam se jud jate hain.
+     */
+    @Synchronized
+    fun register(profile: ProviderProfile, source: String = "runtime") {
+        ensureDiscovered()
+        registerInternal(profile, source)
+    }
+
+    private fun registerInternal(profile: ProviderProfile, source: String) {
+        registry[profile.id] = profile
+        sources[profile.id] = source
+        for (alias in profile.aliases) {
+            aliasToId[alias.trim().lowercase()] = profile.id
+        }
+    }
+
+    @Synchronized
+    private fun ensureDiscovered() {
+        if (discovered) return
+        // Pehle discovered flag lagao — asal Python bhi discovery ke
+        // beech wali registration ko isi tarah sambhalta hai.
+        discovered = true
+        for (profile in bundledProfiles) {
+            registerInternal(profile, source = "bundled")
+        }
+    }
+
+    /** Saare profiles — ek prati canonical naam (asal `list_providers()`). */
+    @Synchronized
+    fun all(): List<ProviderProfile> {
+        ensureDiscovered()
+        return registry.values.toList()
+    }
+
+    /** Saare profiles ke descriptors — discovery ki report. */
+    @Synchronized
+    fun descriptors(): List<ProviderDescriptor> {
+        ensureDiscovered()
+        return registry.values.map { profile ->
+            ProviderDescriptor(
+                id = profile.id,
+                displayName = profile.displayName,
+                aliases = profile.aliases.sorted(),
+                source = sources[profile.id] ?: "runtime",
+                defaultBaseUrl = profile.defaultBaseUrl,
+                requiresUserBaseUrl = profile.defaultBaseUrl.isBlank(),
+                fallbackModels = profile.fallbackModels
+            )
+        }
+    }
+
+    /** Profile ka discovery srot (asal `provider_source()`) — na mile toh null. */
+    @Synchronized
+    fun sourceOf(idOrAlias: String?): String? {
+        ensureDiscovered()
+        val profile = findLocked(idOrAlias) ?: return null
+        return sources[profile.id]
+    }
+
+    /**
+     * Id ya alias se profile dhundho (case-insensitive) — asal
+     * `get_provider_profile()` ki soch ke saath:
+     * - `custom:<route>` wala naam na mile toh generic `custom`
+     *   profile hi uska jawab hai (asal me bhi named custom routes
+     *   generic wire policy sajha karte hain).
+     */
+    @Synchronized
     fun find(id: String?): ProviderProfile? {
+        ensureDiscovered()
+        return findLocked(id)
+    }
+
+    private fun findLocked(id: String?): ProviderProfile? {
         val wanted = id?.trim()?.lowercase() ?: return null
-        return profiles.firstOrNull {
-            it.id.lowercase() == wanted || wanted in it.aliases.map { a -> a.lowercase() }
+        if (wanted.isEmpty()) return null
+        registry[wanted]?.let { return it }
+        aliasToId[wanted]?.let { canonical -> registry[canonical]?.let { return it } }
+        // Asal custom-route fallback: "custom:<kuch bhi>" → generic custom.
+        if (wanted.startsWith("custom:")) {
+            return registry["custom"]
+        }
+        return null
+    }
+
+    /**
+     * Base URL se discovery — diye hue endpoint ko kaunsa profile
+     * pehchanta hai? Host ka milan profile ke default base URL ke
+     * host se; Ollama wale nishan (port 11434 / ollama host) mile toh
+     * `custom` profile (asal runtime bhi Ollama ko custom se jodta
+     * hai). Kuch na mile toh null — koi zabardasti default nahi.
+     */
+    @Synchronized
+    fun findByBaseUrl(baseUrl: String?): ProviderProfile? {
+        ensureDiscovered()
+        val raw = baseUrl?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val host = hostOfUrl(raw)
+        if (host.isNotEmpty()) {
+            for (profile in registry.values) {
+                val defaultHost = hostOfUrl(profile.defaultBaseUrl)
+                if (defaultHost.isNotEmpty() &&
+                    (host == defaultHost || host.endsWith(".$defaultHost"))
+                ) {
+                    return profile
+                }
+            }
+        }
+        if (portOfUrl(raw) == 11434 || host == "ollama.com" ||
+            host.endsWith(".ollama.com") || "ollama" in host.split(".")
+        ) {
+            return registry["custom"]
+        }
+        return null
+    }
+
+    private fun hostOfUrl(url: String): String {
+        return try {
+            val uri = java.net.URI(if ("://" in url) url else "//$url")
+            (uri.host ?: "").lowercase().trimEnd('.')
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun portOfUrl(url: String): Int {
+        return try {
+            val uri = java.net.URI(if ("://" in url) url else "//$url")
+            uri.port
+        } catch (e: Exception) {
+            -1
         }
     }
 }

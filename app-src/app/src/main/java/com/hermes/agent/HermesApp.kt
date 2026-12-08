@@ -11,6 +11,9 @@ import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.memory.MemoryStore
 import com.hermes.agent.memory.MemoryTool
 import com.hermes.agent.persona.PersonaManager
+import com.hermes.agent.plugins.PluginRegistry
+import com.hermes.agent.plugins.PluginsListTool
+import com.hermes.agent.plugins.bundledPluginManifests
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
@@ -86,6 +89,21 @@ class HermesApp : Application() {
     }
 
     /**
+     * Plugin registry — PARITY_LIST §12 (plugin loader ka Android
+     * roop): bundled plugin-roop hisso ke manifests darj hain
+     * (3 model-provider plugins + image_gen + web/ddgs backends).
+     * Load ka nishan `toolRegistry` bante samay lagta hai (neeche);
+     * `plugins_list` tool yahi ledger padhta hai.
+     */
+    val pluginRegistry: PluginRegistry by lazy {
+        PluginRegistry().also { registry ->
+            for (manifest in bundledPluginManifests()) {
+                registry.registerManifest(manifest)
+            }
+        }
+    }
+
+    /**
      * Tool registry — Kadam 5: `memory` (Kadam 4) + file tools +
      * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media)
      * + Kadam 5 follow-up ke baaki 8 (notification/toast/tts/wifi/
@@ -104,6 +122,8 @@ class HermesApp : Application() {
      * dekhna, chune hue provider/model se) + `image_generate`
      * (text-to-image, chune hue provider ke images endpoint se) —
      * kul 30 tools. Edit/reference wali image abhi nahi (§12 baad me).
+     * PARITY_LIST §12 (plugins): `plugins_list` bhi — plugin
+     * registry (loader ka Android roop) ki soochi; kul 31 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -137,6 +157,11 @@ class HermesApp : Application() {
             registry.register(
                 FreellmQueryTool(openAiClient, providerKeyStore, providerConfigStore)
             )
+            registry.register(PluginsListTool(pluginRegistry))
+            // Plugin ledger ko "loaded" nishan do — declarative
+            // bundled hisse pehle se wire hain; swatantra plugins
+            // hote toh unke register(ctx) yahi chalte.
+            pluginRegistry.loadAll(registry)
         }
     }
 

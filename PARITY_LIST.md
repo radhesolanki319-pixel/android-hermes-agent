@@ -23,16 +23,18 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **70** (lagbhag 34%) |
+| ✅ HAI (native me ban chuke) | **72** (lagbhag 35%) |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **119** (lagbhag 58%) |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **17** (lagbhag 8%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
 session, tools, skills padhna, persona, cron, chat screen. Baaki 119
-hisse ban sakte hain aur banaane baaki hain. Sirf 17 hisse aise hain
+hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
-wale roop) — unki wajah neeche har line me likhi hai.
+wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
+the; provider discovery aur plugin loader ke Android roop ban
+gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me 30 hain.
@@ -146,9 +148,9 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 - ✅ fetch_models (server se taaza model list, na mile toh rakhi hui list) — `providers/ProviderProfiles.kt`
 - 🔨 OAuth se judne wale providers (qwen-oauth, copilot, codex login, xai OAuth — browser login wala rasta)
 - 🔨 Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai
-- 🚫 Provider discovery ka asal roop (folder scan karke Python plugin import karna) — wajah: profiles Python code me hain; Android par Python plugin code chal hi nahi sakta. Har profile Kotlin me dobara likhna hi ekmatra rasta hai (upar wali line)
+- ✅ Provider discovery (Android roop — pehle 🚫 tha) — asal roop folder scan karke Python plugin import karta tha; Android roop = Kotlin registry-based discovery: `ProviderRegistry.discover()` bundled profile modules ki band soochi ko "scan" karke registry bharta hai, `register()` runtime par naya Kotlin profile darj karta hai (last-writer-wins, srot ke saath — asal `register_provider`/`provider_source` ki tarah), `find()` me `custom:<route>` ka generic-custom fallback, `findByBaseUrl()` host se khoj; natija `/v1/providers` route par milta hai — `providers/ModelProvider.kt`, `gateway/HermesApiServer.kt`
 
-**Ilaaka ginati: 9 hisse — ✅ 5, 🔨 3, 🚫 1**
+**Ilaaka ginati: 9 hisse — ✅ 6, 🔨 3, 🚫 0**
 
 ---
 
@@ -330,7 +332,7 @@ jisse app khud baat karti hai.
 
 ## 12. Plugins ka Sansar (`plugins/` — 370 files)
 
-- 🚫 Plugin loader/system ka asal roop — wajah: asal plugins **Python code** hote hain jo import hokar chalte hain; Android par Python plugin chal hi nahi sakta. Naye hisse Kotlin me likh kar app update se aayenge — design ka khayal wahi rahega, roop badlega
+- ✅ Plugin loader/system (Android roop — pehle 🚫 tha) — asal plugins **Python code** hote hain jo import hokar chalte hain; Android roop = Kotlin plugin registry: `plugin.yaml` manifest ka Kotlin roop (`PluginManifest`), bundled plugin-roop hisso ke manifests darj (3 model-provider plugins + `image_gen` + `web/ddgs` backends), disabled-rok hamesha jeet-ti hai, provides-tools/providers index, naye Kotlin plugins ke liye `HermesPlugin.register(ctx)`; agent ko soochi `plugins_list` tool se milti hai — `plugins/PluginRegistry.kt`, `plugins/PluginsListTool.kt`
 - 🔨 Image generation providers — **kul 8**: OpenAI, OpenAI-Codex, xAI, fal, Krea, DeepInfra, Meta-AI, OpenRouter (`plugins/image_gen/`)
 - 🔨 Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`)
 - 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
@@ -344,7 +346,7 @@ jisse app khud baat karti hai.
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
 - 🔨 Context engine plugin (`plugins/context_engine/`)
 
-**Ilaaka ginati: 13 hisse — ✅ 0, 🔨 12, 🚫 1**
+**Ilaaka ginati: 13 hisse — ✅ 1, 🔨 12, 🚫 0**
 
 ---
 
@@ -396,19 +398,19 @@ jisse app khud baat karti hai.
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
-| 5. Providers | 9 | 5 | 3 | 1 |
+| 5. Providers | 9 | 6 | 3 | 0 |
 | 6. Tools | 58 | 31 | 22 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 4 | 4 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
-| 12. Plugins | 13 | 0 | 12 | 1 |
+| 12. Plugins | 13 | 1 | 12 | 0 |
 | 13. MCP | 3 | 0 | 3 | 0 |
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **70** | **119** | **17** |
+| **KUL** | **206** | **72** | **119** | **15** |
 
 ---
 
