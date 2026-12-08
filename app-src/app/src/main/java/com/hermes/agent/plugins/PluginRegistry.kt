@@ -30,7 +30,7 @@ import com.hermes.agent.tools.ToolRegistry
  *   me aayi key wala plugin load nahi hota.
  *
  * Abhi darj plugin-roop hisse (jo native me asal me bane hain):
- * - teen model-provider plugins (`model-providers/*` — profiles
+ * - teen model-provider plugins (`model-providers/` wale — profiles
  *   `providers/` registry me rehte hain, manifest yaha darj hai;
  *   asal PluginManager bhi model-provider manifests ko sirf
  *   introspection ke liye rakhta hai, import provider discovery
