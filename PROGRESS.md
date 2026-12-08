@@ -14,12 +14,12 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   bheja, isi ke upar update install hoga. **Baaki: Kadam 9 ka asal
   chat test** (settings me provider/key lagne ke baad) + aakhri report.
 - **AGLA BADA KAAM (user ko 2026-12-08 ~12:52 IST bataya): chat wala
-  chehra** — app kholte hi seedhi chat screen (Muse app jaisi saaf),
-  jo andar ke agent se baat kare. Abhi ki MainActivity sirf engine ki
-  jaanch-screen hai; chat screen uski jagah legi (jaanch wale button
-  settings ke andar ja sakte hain). Kadam 9 ka chat test WAITING_USER
-  hai (settings me key user daalega) — woh point side karke chat
-  screen ka kaam aage badhao.
+  chehra** — ✅ **HO GAYA + PHONE-SABOOT (2026-12-08 ~13:21 IST):**
+  ChatActivity bani (commit fd84987, build #17 pass), user ne install
+  karke khola — chat screen aayi, "hi" bheja, app ne saaf line me
+  bataya ki provider/key set nahi hai. Ab user ko Settings me
+  provider/key lagana hai (WAITING_USER) — uske baad asal chat test.
+  Neeche purani yojna:
 - ✅ **CHAT WALA CHEHRA BAN GAYA (2026-12-08 ~13:15 IST):**
   `ChatActivity` (nayi) ab app ki launcher screen hai — saaf chat
   (user/agent bulbule, saada text, neeche "Message" dabba + Bhejo
