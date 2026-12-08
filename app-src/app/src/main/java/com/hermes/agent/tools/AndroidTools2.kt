@@ -573,9 +573,9 @@ class AndroidTools2(private val context: Context) {
                                 // hai, isliye andar explicit cast zaroori hai.
                                 val nrIdentity = (info as CellInfoNr).cellIdentity
                                 put("type", "NR")
-                                put("nci", nrIdentity.nci)
-                                put("pci", nrIdentity.pci)
-                                put("tac", nrIdentity.tac)
+                                put("nci", nrIdentity.getNci())
+                                put("pci", nrIdentity.getPci())
+                                put("tac", nrIdentity.getTac())
                             }
                             info is CellInfoWcdma -> {
                                 put("type", "WCDMA")

@@ -6,6 +6,7 @@ import com.hermes.agent.tools.Toolsets
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.time.Instant
@@ -197,6 +198,16 @@ class SessionSearchTool(private val sessionManager: SessionManager) : ToolHandle
             else -> sessions // relevance — FTS5 rank kram
         }.take(limit)
 
+        // Khidkiyaan pehle se bana lo — buildJsonObject ke andar
+        // suspend call nahi chal sakti (CI build fail se seekha).
+        val windows = HashMap<String, kotlinx.serialization.json.JsonArray>()
+        for ((index, pair) in sessions.withIndex()) {
+            val (meta, anchor) = pair
+            if (detail == "full" || index == 0) {
+                windows[meta.id] = windowJson(meta.id, anchor.id, window)
+            }
+        }
+
         return ToolJson.ok {
             put("shape", "discovery")
             put("query", query)
@@ -213,7 +224,8 @@ class SessionSearchTool(private val sessionManager: SessionManager) : ToolHandle
                         put("match_message_id", anchor.id)
                         put("anchor", messageJson(anchor))
                         if (hydrate) {
-                            put("window", windowJson(meta.id, anchor.id, window))
+                            windows[meta.id]?.let { put("window", it) }
+                        }
                         }
                     })
                 }
