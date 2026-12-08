@@ -13,6 +13,13 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   rahi hai. Build #14 (Kadam 1–8 sab ke saath) bhi pass — APK user ko
   bheja, isi ke upar update install hoga. **Baaki: Kadam 9 ka asal
   chat test** (settings me provider/key lagne ke baad) + aakhri report.
+- **AGLA BADA KAAM (user ko 2026-12-08 ~12:52 IST bataya): chat wala
+  chehra** — app kholte hi seedhi chat screen (Muse app jaisi saaf),
+  jo andar ke agent se baat kare. Abhi ki MainActivity sirf engine ki
+  jaanch-screen hai; chat screen uski jagah legi (jaanch wale button
+  settings ke andar ja sakte hain). Kadam 9 ka chat test WAITING_USER
+  hai (settings me key user daalega) — woh point side karke chat
+  screen ka kaam aage badhao.
 
 - ⭐ **PEHLA SAFAL BUILD (build #9, 2026-12-08 ~08:48 IST):** CI poori
   tarah pass — APK bana aur Release `build-9` me gaya:
