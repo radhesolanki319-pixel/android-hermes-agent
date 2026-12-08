@@ -93,6 +93,8 @@ data class TurnResult(
     val error: String? = null,
     val truncated: Boolean = false,
     val compressionApplied: Boolean = false,
+    /** Tier 2 (model se saar) chala ho toh true (Tier 1 se alag). */
+    val tier2Applied: Boolean = false,
     val inputTokens: Long = 0,
     val outputTokens: Long = 0
 )
@@ -162,7 +164,9 @@ class HermesAgent(
     /** Kadam 5 (InterruptBus) — na ho toh sirf job cancel se rukega. */
     private val interruptBus: InterruptBus? = null,
     /** Kadam 6 (skills) — na ho toh turn bina skills index ke chalta hai. */
-    private val skillManager: SkillManager? = null
+    private val skillManager: SkillManager? = null,
+    /** §1 Tier 2 compression — na ho toh turn sirf Tier 1 se chalta hai. */
+    private val tier2Compressor: Tier2Compressor? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -380,12 +384,41 @@ class HermesAgent(
         messages += ChatMessageDto(role = "system", content = effectiveSystemPrompt)
         messages += history
 
+        // §1 Tier 2 — context trigger se upar ho toh purani baat ka saar
+        // model se banwao (rolling summary + watermark metadata me;
+        // DB ki history waisi ki waisi rehti hai). Hamesha wapas wali
+        // list istemal karo — trigger na ho toh bhi isme pehle ka saar
+        // cover kiye hue history ki jagah laga hota hai. Fail-open:
+        // Tier 2 ki gadbad turn ko kabhi nahi rokti.
+        var tier2Applied = false
+        var tier2InputTokens = 0L
+        var tier2OutputTokens = 0L
+        try {
+            tier2Compressor?.let { compressor ->
+                val tier2 = compressor.maybeCompress(sessionId, messages.toList(), resolved)
+                messages.clear()
+                messages += tier2.messages
+                if (tier2.applied) {
+                    tier2Applied = true
+                    tier2InputTokens = tier2.summaryInputTokens
+                    tier2OutputTokens = tier2.summaryOutputTokens
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Fail-open — purani list waisi ki waisi chalti hai.
+        }
+
         // Kadam 5: API server wale toolsets ki definitions hi model ko
         // dikhengi (toolset chhaant — ToolRegistry.definitions(toolsets)).
         val toolDefinitions = toolRegistry.definitions(Toolsets.API_SERVER)
         var iterations = 0
         var totalInput = 0L
         var totalOutput = 0L
+        // Saar wali (aux) call ke tokens bhi hisaab me — woh bhi asal kharcha hai.
+        totalInput += tier2InputTokens
+        totalOutput += tier2OutputTokens
         var truncated = false
         var compressionApplied = false
         var finalMessage: ChatMessage? = null
@@ -538,6 +571,7 @@ class HermesAgent(
                 status = if (truncated) TurnStatus.Partial else TurnStatus.Completed,
                 truncated = truncated,
                 compressionApplied = compressionApplied,
+                tier2Applied = tier2Applied,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -549,6 +583,7 @@ class HermesAgent(
                 error = failure,
                 truncated = truncated,
                 compressionApplied = compressionApplied,
+                tier2Applied = tier2Applied,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -560,6 +595,7 @@ class HermesAgent(
                 error = "iteration budget ($iterations) khatm — model ne aakhri jawab nahi diya",
                 truncated = truncated,
                 compressionApplied = compressionApplied,
+                tier2Applied = tier2Applied,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )

@@ -8,11 +8,14 @@ import com.hermes.agent.providers.ChatMessageDto
  * Asal roop: `agent/context_compressor*.py` / `hermes_core` ka chhota
  * compactor (notes/agent §2, notes/hermes_core §5) — par yaha sirf
  * **Tier 1, bina-kharche wala** hissa: purane tool results ka kaatna.
- * Model ko dobara bulakar saar banana (Tier 2) BAAD ME hai — usme
- * extra API call lagti hai, aur pehle yeh muft wala kaam kaafi hai.
+ * Model ko dobara bulakar saar banana (Tier 2) `Tier2Compressor.kt`
+ * me hai — woh turn ke shuru me chalta hai, yeh loop ke andar.
  *
  * Niyam:
  * - System prompt kabhi nahi kat-ta — woh pehchan hai.
+ * - Tier 2 ka saar message (SUMMARY_PREFIX se shuru) kabhi nahi
+ *   kat-ta — woh hi toh poori purani baat ki jagah hai; use kaatna
+ *   history khona hai.
  * - Aakhri `RECENT_KEEP` messages waise ke waise rehte hain.
  * - Usse purane tool messages ka content chhota nishan ban jata hai
  *   (nateeja gaya, sirf itna bacha ki auzaar chala tha).
@@ -66,7 +69,10 @@ object TurnCompressor {
         val cutAt = messages.size - RECENT_KEEP
         var trimmedAny = false
         val out = messages.mapIndexed { index, msg ->
-            if (index >= cutAt || msg.role == "system") {
+            if (index >= cutAt || msg.role == "system" ||
+                // Tier 2 ka saar — iski jagah poori purani baat hai.
+                msg.content?.startsWith(Tier2Compressor.SUMMARY_PREFIX) == true
+            ) {
                 msg
             } else {
                 when (msg.role) {

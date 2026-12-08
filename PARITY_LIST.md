@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **80** (lagbhag 39%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **111** (lagbhag 54%) |
+| ✅ HAI (native me ban chuke) | **81** (lagbhag 39%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **110** (lagbhag 53%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 111
+session, tools, skills padhna, persona, cron, chat screen. Baaki 110
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -58,7 +58,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Iteration budget (ek turn me model ko kitni baar bulana) — `HermesAgent.kt` (DEFAULT_MAX_ITERATIONS)
 - ✅ Settings badlo toh agle turn se nayi key/model (har call par taaza chunav) — `agent/ModelSelection.kt`
 - ✅ Streaming jawab (model ke jawab tukdo-tukdo me aana) — `agent/HermesAgent.kt` (`runConversationStreaming` + `callWithStream`: chunk stream se tukde jod kar poora jawab, `TextDelta`/`ToolCalls`/`TurnFinished` events; aadhi stream ke baad fail par retry nahi — dobara bhejne se text dohra jata) + `providers/OpenAiClient.kt` (`chatCompletionChunkStream`: poore SSE chunk Flow me; `chatCompletionStream` ab usi ke upar) + chat screen par bulbula live bharta hai (`ChatActivity.kt`)
-- 🔨 Compression Tier 2 (model se purani baat ka saar banwana) — `agent/conversation_compression*.py` ka kaam
+- ✅ Compression Tier 2 (model se purani baat ka saar banwana) — `agent/Tier2Compressor.kt` + `agent/HermesAgent.kt` wiring (turn ke shuru me; asal `context_compressor.py` ka ContextCompressor + `conversation_compression*.py` ka ek-process roop: head/middle/tail baantna, wahi session ke chune model se structured saar — fresh ya iterative-update, raaz [REDACTED], focus topic aakhir me; rolling saar + watermark `sessions.metadataJson` me — DB ki history waisi ki waisi, wahi archive; fail par ek retry phir deterministic fallback saar + 10 min cooldown; manual `/compress` ka engine `compressNow()` bhi — slash command §11 me aayega; Tier 1 saar ko kaatne se bachata hai — `agent/TurnCompressor.kt` guard)
 - 🔨 Micro/native compaction (provider ke apne compaction ka istemal)
 - 🔨 Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan)
 - 🔨 Auxiliary model ke kaam (saste model se title banana, saar, vision jaanch — `agent/auxiliary_*.py` ki poori fauj)
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 9, 🔨 19, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 10, 🔨 18, 🚫 1**
 
 ---
 
@@ -159,7 +159,8 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
 hain. Native app me **17 toolsets** (file, android, memory, skills,
 cronjob, session_search, terminal, web, todo, vision, image_gen,
-plugins, clarify, code_execution, tts, transcription, video) aur **36 tools** hain.
+plugins, clarify, code_execution, tts, transcription, video) aur **38 tools** hain
+(jinme `skill_manage` abhi stub hai — sirf "staged" sandesh lautata hai, asal kaam baaki).
 
 ### 6a. Core tools
 
@@ -395,7 +396,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 9 | 19 | 1 |
+| 1. Agent loop | 29 | 10 | 18 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -411,7 +412,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **80** | **111** | **15** |
+| **KUL** | **206** | **81** | **110** | **15** |
 
 ---
 

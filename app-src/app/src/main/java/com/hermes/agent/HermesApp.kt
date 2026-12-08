@@ -2,6 +2,7 @@ package com.hermes.agent
 
 import android.app.Application
 import com.hermes.agent.agent.HermesAgent
+import com.hermes.agent.agent.Tier2Compressor
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
 import com.hermes.agent.core.SessionSearchTool
@@ -224,6 +225,11 @@ class HermesApp : Application() {
     /** Persona (pehchan) — settings + persona.yaml/SOUL.md import (Kadam 7). */
     val personaManager: PersonaManager by lazy { PersonaManager(this) }
 
+    /** §1 Tier 2 compression — purani baat ka saar (model se) + rolling summary. */
+    val tier2Compressor: Tier2Compressor by lazy {
+        Tier2Compressor(sessionDb.sessionDao(), openAiClient)
+    }
+
     /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index + Kadam 7 persona. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
@@ -235,7 +241,8 @@ class HermesApp : Application() {
             personaManager = personaManager,
             memoryManager = memoryManager,
             interruptBus = interruptBus,
-            skillManager = skillManager
+            skillManager = skillManager,
+            tier2Compressor = tier2Compressor
         )
     }
 

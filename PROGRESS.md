@@ -5,6 +5,78 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~03:55 IST)
+
+- **Is run (2026-12-09 ~03:55 IST) — §1 Compression Tier 2 POORA (code):**
+  PARITY_LIST ginati: **✅ 81, 🔨 110, 🚫 15** (kul 206; line-ginati se
+  milayi — legend ki 3 lines alag; §1: ✅ 10, 🔨 18, 🚫 1; neeche wali
+  table ke saare 16 rows bhi line-ginati se milaye).
+  - `agent/Tier2Compressor.kt` (naya): asal `context_compressor.py` ka
+    `ContextCompressor` + `conversation_compression*.py` ka ek-process
+    roop (gateway lease/fence wala bahu-process dhancha nahi — app ek
+    hi process hai). Trigger: andaza tokens > 32,000 ya messages > 80
+    (Tier 1 ke 24k se upar — jab kaatna kaafi na ho). Baat ke teen
+    hisse: head (system prompt, kabhi nahi kat-ta), middle (saar wala
+    hissa), tail (aakhri 10 messages, taaza baat). Saar wahi session
+    ke chune provider/model se banta hai (asal me `auxiliary.compression`
+    model hota hai; yaha koi alag aux config nahi — **koi default
+    nahi**). Prompt asal `_build_summary_prompt` jaisa: structured
+    template (Historical Task Snapshot / Goal / Constraints / Completed
+    Actions / Active State / Blocked / Key Decisions / Errors & Fixes /
+    Resolved Questions / Relevant Files / Critical Context), pichla
+    saar ho toh iterative-update roop, raaz [REDACTED], focus topic
+    aakhir me, aaj ki tareekh wala temporal anchoring. Saar wala
+    message role=user se lagta hai (asal `_summary_placement`: system-
+    only head ke baad summary ko visible sequence ka pehla message
+    hona chahiye) — content `SUMMARY_PREFIX + saar + END_MARKER`
+    (asal prefix hu-ba-hu). Rolling saar + watermark (kitne purane
+    messages cover hain) `sessions.metadataJson` me rehte hain — DB
+    ki history waisi ki waisi (DB hi archive hai). Fail ho toh ek
+    retry, phir deterministic fallback saar (bina model, purane
+    messages ki pehli lines — asal `DETERMINISTIC_SUMMARY_ROUTE`) +
+    10 min cooldown (anti-thrash). Manual `/compress` ka engine
+    `compressNow()` bhi hai (preview / focus / aggressive — slash
+    command §11 me aayega). Stale watermark (covered > history) par
+    saar hata diya jata hai — koi asal message kabhi nahi khota.
+  - `agent/HermesAgent.kt`: turn ke shuru me (loop se pehle) Tier 2
+    hook — wapas wali list hamesha istemal hoti hai (trigger na ho toh
+    bhi pehle ka saar cover ki hui history ki jagah laga hota hai);
+    fail-open (Tier 2 ki gadbad turn ko kabhi nahi rokti);
+    `TurnResult.tier2Applied` naya field; saar wali call ke tokens bhi
+    usage hisaab me judte hain.
+  - `agent/TurnCompressor.kt`: Tier 1 ab saar wale message ko kaat-ta
+    nahi (SUMMARY_PREFIX se pehchan — use kaatna history khona hai);
+    header comment me Tier 2 ka "BAAD ME" hataya.
+  - `HermesApp.kt`: `tier2Compressor` lazy + agent ko diya.
+  - Khud jaanch: nayi file dobara padhi — 2 galti pakdi aur sudhaari
+    (`contentOrNull` import gayab; `maybeCompress` ka bekaar re-wrap);
+    saari 67 .kt files braces/parens balanced; koi TODO baaki nahi;
+    code me koi baked key nahi. **Local compile nahi ho sakta (VM par
+    Gradle daemon nahi chalta — pakki baat); compile ki jaanch CI par
+    hogi jab workflow lagega.**
+  - ⚠️ **MISSION LOOP KI GALAT GINATI PAKDI AUR SUDHAARI:** uska naya
+    round (22:25:16 UTC) chalte hue usne PARITY_LIST.md ki neeche wali
+    summary table ko badha-chadha kar likh diya (KUL 82/109, §1 15/13,
+    §6 48/8/2, §9 3/5/0 …) — ek bhi row section lines se nahi milti
+    (usne abhi tak koi hissa ✅ kiya hi nahi — lines abhi bhi 81/110/15
+    hain; uski report bhi purani 79 wali hai). Muse ne poori table ko
+    line-ginati wali sahi ginati se wapas likha (16 rows + KUL sab
+    mile). Section lines ko usne chhua nahi tha. Saath me §6 intro ka
+    "36 tools" bhi sudhaara — asal me **38** registered hain (37 asal +
+    `skill_manage` stub).
+  - ⚠️ **LOOP WATCHDOG — VM phir restart hua (CHHATHI baar):**
+    `uptime` sirf 4 min (22:25 UTC) — dono loop mare hue mile (aakhri
+    ROUND START 20:32:56 / 20:37:13 UTC, uske baad ROUND END nahi;
+    mission round 1h52m se atka tha). Dono dobara chalaye aur **alag
+    exec call se verify kiya** — mission bash 1728 + claude 1730
+    (ROUND START 22:25:16 UTC), 17-loop bash 1885 + claude 1888
+    (ROUND START 22:25:33 UTC). ⚠️ 17-loop ki setsid launch phir nahi
+    lagi (teesri baar yahi pattern — dono ek saath launch karne par
+    17 wala nahi uthta); use `bash -x` wrapper se dobara chalaya, phir
+    verify kiya — chal raha hai. LOOP-STATUS file update ki.
+  - Raat ka run — user ko update nahi bheja (23:36 wale order se:
+    pure 206 pure hone tak koi update nahi).
+
 ## Haal (2026-12-09 ~02:06 IST)
 
 - **Is run (2026-12-09 ~02:06 IST) — §1 streaming + §8 server SSE POORE (code):**
