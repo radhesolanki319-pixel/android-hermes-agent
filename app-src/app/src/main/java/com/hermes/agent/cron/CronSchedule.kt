@@ -233,7 +233,8 @@ sealed class CronSchedule {
                 for (i in tokens.indices) {
                     val tok = tokens[i]
                     if (tok == "and") continue
-                    val mapped = weekdayToCronDow[tok] ?: run { idx = i; break }
+                    val mapped = weekdayToCronDow[tok]
+                    if (mapped == null) { idx = i; break }
                     if (mapped !in days) days.add(mapped)
                 }
                 if (days.isEmpty()) return null
