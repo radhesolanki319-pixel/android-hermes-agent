@@ -35,6 +35,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Kadam 7 — Settings: pehchan (persona) + provider/model/key + camera anumati. -->
+        <activity
+            android:name=".PersonaSettingsActivity"
+            android:exported="false" />
+
         <!-- 8642 server ko app band hone ke baad bhi zinda rakhne wala
              foreground service (FINAL_PLAN Kadam 1). -->
         <service

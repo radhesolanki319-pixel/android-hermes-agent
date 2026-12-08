@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
@@ -40,6 +41,13 @@ class MainActivity : Activity() {
             text = "Server key copy karo"
             setOnClickListener { copyServerKey() }
         }
+        // Kadam 7 — Settings: pehchan (persona) + provider/model/key.
+        val settingsButton = Button(this).apply {
+            text = "Settings kholo (pehchan + provider)"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, PersonaSettingsActivity::class.java))
+            }
+        }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -47,6 +55,7 @@ class MainActivity : Activity() {
             addView(statusView)
             addView(refreshButton)
             addView(copyKeyButton)
+            addView(settingsButton)
         }
         setContentView(layout)
 

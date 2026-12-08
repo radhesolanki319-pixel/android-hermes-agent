@@ -21,8 +21,56 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
     bhara tha (purane projects ke 154 artifacts ~17 GB saaf kiye) —
     isliye delivery ab **Release** se hoti hai (workflow me
     `permissions: contents: write` + gh release step).
-- **Chal raha kadam: Kadam 7** — Persona (code), uske baad Kadam 8
-  (background) aur Kadam 9 ka baaki saboot (chat round-trip phone par).
+- **Chal raha kadam: Kadam 8** — Background kaam (cron ka badlav),
+  uske baad Kadam 9 ka baaki saboot (chat round-trip phone par).
+- **Is run (2026-12-08 ~10:00 IST) — Kadam 7 poora (code):**
+  - `persona/PersonaManager.kt` (dobara likha): `Persona` data class +
+    `PersonaStore` (saaf SharedPreferences — secret nahi) + manager.
+    Defaults asal `persona_config.py` se akshar-dar-akshar (JARVIS /
+    Boss / tone / hinglish_natural / system_brief). `formatIdentityPrompt()`
+    ka Python-mirror test asal file se milaya — **default output hu-ba-hu
+    barabar**. `buildPromptBlock` asal kram se: SOUL.md text ho toh woh
+    primary, warna formatIdentityPrompt; user ka badla hua tone alag
+    "Tone: ..." line se judta hai (default tone par kuch nahi judta —
+    notes §6 Q4: asal me tone prompt me seedha nahi ghulta).
+  - `persona/GeminiModelRule.kt` (naya): asal `agent_init.py` ~2404 wala
+    chhupa niyam, saaf roop me — Gemini 1.x/2.x mile toh "pro" ho toh
+    `gemini-3-pro-preview`, warna `gemini-3.8-flash`; provider prefix
+    (`a/b/model`) waisa ka waisa. Mirror test: 6 cases sab OK (asal file
+    me dono target naam pakke kiye). **Setting default BAND hai** — user
+    chahe toh on kare; band ho toh model jaisa hai waisa hi chalega.
+  - `persona/PersonaYaml.kt` roop `PersonaManager.kt` me: chhota scalar
+    parser (`key: value`, quotes, `#` comment, indented continuation) +
+    export. Mirror test: sample persona.yaml sahi parse (Jenna/Radhe/
+    gemini_only_rule=true). Import sirf mile hue keys badalta hai.
+  - `agent/ModelSelection.kt`: `resolve()` me `geminiOnlyRuleEnabled`
+    param; niyam on ho toh model badlega, asal naam `ResolvedCall.
+    modelUpgradedFrom` me rehta hai (jaanch ke liye). Reasoning config
+    badle hue model par banta hai.
+  - `agent/HermesAgent.kt`: `personaManager` param — har turn ka base
+    prompt ab persona se (API override sabse upar, phir persona, phir
+    saada default); persona ki gadbad turn ko kabhi nahi rokti; Gemini
+    niyam ka flag persona se resolve ko jata hai.
+  - `PersonaSettingsActivity.kt` (naya) + manifest entry + MainActivity
+    me "Settings kholo" button: pehchan ke fields (naam/user/tone/
+    bhasha spinner/system_brief/SOUL text/Gemini checkbox) + persona.yaml
+    aur SOUL.md import (file picker, purana `onActivityResult` — koi
+    nayi dependency nahi) + defaults wapas + **provider section**
+    (provider spinner custom/freellmapi/openrouter, model, base URL
+    override, API key — Keystore me encrypt; khaali key ka matlab purani
+    key rehne do, mitana nahi) + CAMERA runtime anumati ka button
+    (Kadam 5 ka bacha hua hissa — torch/camera tools ke liye). Isse
+    Kadam 2 ka "key entry UI" wala bacha kaam bhi poora hua.
+  - `HermesApp.kt`: `personaManager` lazy + agent ko diya.
+  - Khud jaanch: saari nayi/badli files dobara padhi; braces/parens/
+    brackets balanced (comments/strings hatakar saari 38 files);
+    formatIdentityPrompt + Gemini rule + YAML parser — teeno ka Python
+    mirror asal Hermes files se milaya, sab OK; grep se pakka kiya code
+    me koi baked key nahi hai, aur Kadam 7 ka koi TODO baaki nahi.
+    **Local compile nahi ho sakta (VM par Gradle daemon nahi chalta —
+    pakki baat); compile ki jaanch CI par hogi jab workflow lagega.**
+  - Subah ka run (06:30–21:30 ke beech) — user ko update jayega: Kadam
+    7 code-poora + pehla safal build #9 ka phone-saboot abhi baaki.
 - **Is run (2026-12-08 ~07:55 IST) — Kadam 6 poora (code):**
   - ⭐ **Khula sawal #4 PAKKA (Rin ki skills ka format):** Rin ki
     **3,787 SKILL.md** files jaanchi — zyada tar bilkul wahi standard
@@ -321,13 +369,13 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | Kadam | Halat | Kya ho gaya / kya bacha |
 |---|---|---|
 | 1 — Dhaancha + 8642 server + pehla chat round-trip | 🔶 Chal raha | Dhaancha + Room schema + Ktor server + Keystore auth — **code poora**. Bacha: **phone par asal saboot** (`/health` + key ke saath `/v1/models` + galat key par 401) — CI build ke baad. `/v1/chat/completions` ka asal handler Kadam 3 me aayega (abhi saaf 501). |
-| 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build + key entry UI (Kadam 7 settings) ke baad. |
+| 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. **Key entry UI Kadam 7 me ban gaya** (settings screen — provider/model/key). Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
 | 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
 | 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up (agli baari ya uske baad):** asal file ke baaki 8 Android tools (notification, toast, tts, wifi, telephony, system_status, volume, freellm_query) — Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. |
 | 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
-| 7 — Persona | ⬜ Shuru nahi | Settings + `persona.yaml`/SOUL.md import + Gemini-3-only saaf on/off config. **Agli baari ka kaam.** |
-| 8 — Background kaam | ⬜ Shuru nahi | WorkManager/AlarmManager cron badlav. |
+| 7 — Persona | 🔶 Chal raha | **Code poora** — Persona (JARVIS/Boss defaults hu-ba-hu) + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf on/off config (default band) + settings screen (pehchan + provider/key + camera anumati). Bacha: **phone par asal saboot** (settings se naam/tone badalne par agle turn ke jawab me badlaav + persona file import karke pehchan hu-ba-hu + Gemini 1.x/2.x model par niyam) — CI build ke baad. |
+| 8 — Background kaam | ⬜ Shuru nahi | WorkManager/AlarmManager cron badlav. **Agli baari ka kaam.** |
 | 9 — Aakhri jaanch | ⬜ Shuru nahi | `HERMES_TEST_REPORT.md` — 8642 round-trip asal phone par, Jenna se jod kar. |
 
 ## WAITING_USER (side karke baaki kaam chalta rahega)
@@ -343,9 +391,11 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- Kadam 7 shuru karo: Persona — settings + `persona.yaml`/SOUL.md
-  import + Gemini-3-only saaf on/off config + pehchan wala prompt-block
-  (HermesAgent ke default prompt ki jagah).
+- Kadam 8 shuru karo: Background kaam — WorkManager/AlarmManager se
+  tay-samay wale kaam (cron expression parse karke); kaam ka nateeja app
+  ke andar (notification/session me) pahunchaana. Python wala tick-loop
+  nahi uthega. Pehle `cron/` ki asal soch notes se padh lo (kaise
+  schedule banta hai, kaise chalta hai).
 - Kadam 5 follow-up (baaki 8 Android tools: notification, toast, tts,
   wifi, telephony, system_status, volume, freellm_query) Kadam 7 ke baad
   ya uske saath — freellm_query/wifi/telephone ko anumati ke saath dekhna.
@@ -385,3 +435,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   optional) + frontmatter parser + scan/chhaant/index + `skill_view`
   tool + agent/app wiring (is run). Subah ka run — user ko update
   jayega (raat ki pragati + Kadam 6).
+- 2026-12-08 ~10:00 IST — Kadam 7 code poora: Persona (defaults +
+  formatIdentityPrompt hu-ba-hu, Python mirror se asal file se milaya)
+  + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf
+  on/off config (default band; 6-case mirror test OK) + settings screen
+  (pehchan + provider/model/key entry + camera anumati) + agent wiring
+  (is run). Subah ka run — user ko update jayega (Kadam 7 + build #9
+  ka phone-saboot baaki).

@@ -5,6 +5,7 @@ import com.hermes.agent.core.SessionDao
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionEntity
 import com.hermes.agent.memory.MemoryManager
+import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.OpenAiClient
@@ -102,7 +103,10 @@ class HermesAgent(
     private val providerKeyStore: ProviderKeyStore,
     private val providerConfigStore: ProviderConfigStore,
     private val toolRegistry: ToolRegistry,
-    /** Kadam 7 (persona) tak ka default prompt — pehchan wahi se aayegi. */
+    /** Kadam 7 (persona) — pehchan wala prompt-block yahi se aayega. */
+    private val personaManager: PersonaManager? = null,
+    /** Persona na ho toh yeh saada prompt chalega (asal SOUL.md ke
+     * bina wale default ki jagah — test/mock ke liye). */
     private val defaultSystemPrompt: String = DEFAULT_SYSTEM_PROMPT,
     /** Kadam 4 (memory) — na ho toh turn bina memory ke chalta hai. */
     private val memoryManager: MemoryManager? = null,
@@ -167,7 +171,17 @@ class HermesAgent(
         // Kadam 5: pichle turn ka interrupt nishan hatao — naya turn
         // saaf shuru ho (InterruptBus.clear).
         interruptBus?.clear(sessionId)
+        // Kadam 7: pehchan — API request ka override sabse upar, phir
+        // persona (SOUL.md ho toh woh, warna formatIdentityPrompt),
+        // phir saada default prompt. Persona ki gadbad turn ko kabhi
+        // nahi rokti (memory wala hi niyam).
+        val persona = try {
+            personaManager?.load()
+        } catch (e: Exception) {
+            null
+        }
         val systemPrompt = request.systemPrompt?.takeIf { it.isNotBlank() }
+            ?: persona?.let { personaManager?.buildPromptBlock(it) }
             ?: defaultSystemPrompt
 
         // 1) Session — na ho toh banao (system prompt hash ke saath).
@@ -197,7 +211,9 @@ class HermesAgent(
             requestModel = request.requestModel,
             session = session,
             configStore = providerConfigStore,
-            keyStore = providerKeyStore
+            keyStore = providerKeyStore,
+            // Kadam 7: Gemini-3-only niyam — saaf setting, default band.
+            geminiOnlyRuleEnabled = persona?.geminiOnlyRuleEnabled == true
         ).getOrElse { error ->
             return TurnResult(
                 sessionId = sessionId,
@@ -492,7 +508,7 @@ class HermesAgent(
     companion object {
         const val DEFAULT_MAX_ITERATIONS = 15
 
-        /** Kadam 7 (persona) tak ka saada default prompt. */
+        /** Saada default prompt — persona na ho toh yahi chalega. */
         const val DEFAULT_SYSTEM_PROMPT =
             "You are Hermes, the user's personal AI assistant running on their Android phone. " +
                 "Answer clearly and briefly, in the user's language."

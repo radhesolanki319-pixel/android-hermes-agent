@@ -1,6 +1,7 @@
 package com.hermes.agent.agent
 
 import com.hermes.agent.core.SessionEntity
+import com.hermes.agent.persona.GeminiModelRule
 import com.hermes.agent.providers.ChatExtras
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
@@ -43,7 +44,12 @@ data class ResolvedCall(
     /** Top-level reasoning_effort (FreeLLMAPI wagairah) — na ho toh null. */
     val reasoningEffort: String?,
     /** extra_body hisse me jane wale fields (Ollama think/num_ctx). */
-    val extraBody: JsonObject?
+    val extraBody: JsonObject?,
+    /**
+     * Gemini-3-only niyam (Kadam 7) ne model badla ho toh asal model ka
+     * naam — na badla ho toh null. Sirf jaanch/report ke liye hai.
+     */
+    val modelUpgradedFrom: String? = null
 )
 
 /** Chunav me kya kami hai — turn isi liye nahi chal sakta. */
@@ -61,14 +67,18 @@ object ModelSelection {
     /**
      * Precedence jaali chalao. `requestProviderId`/`requestModel` API
      * request se; `session` DB wala session (override padhne ke liye);
-     * `configStore` global chunav.
+     * `configStore` global chunav. `geminiOnlyRuleEnabled` — Kadam 7 ki
+     * saaf setting: on ho toh Gemini 1.x/2.x model 3-series me badal
+     * jayega (GeminiModelRule); off (default) ho toh model jaisa hai
+     * waisa hi chalega.
      */
     fun resolve(
         requestProviderId: String?,
         requestModel: String?,
         session: SessionEntity?,
         configStore: ProviderConfigStore,
-        keyStore: ProviderKeyStore
+        keyStore: ProviderKeyStore,
+        geminiOnlyRuleEnabled: Boolean = false
     ): Result<ResolvedCall> {
         // 1) Provider: request > session override > config.
         val providerId = requestProviderId?.takeIf { it.isNotBlank() }
@@ -87,7 +97,7 @@ object ModelSelection {
             )
 
         // 2) Model: request > session override > config. Koi default nahi.
-        val model = requestModel?.takeIf { it.isNotBlank() }
+        val requestedModel = requestModel?.takeIf { it.isNotBlank() }
             ?: sessionModelField(session, "model")
             ?: configStore.getSelectedModel()
             ?: return Result.failure(
@@ -95,6 +105,17 @@ object ModelSelection {
                     "koi model chuna nahi gaya — pehle settings se model chuno (request, session ya config — kahin se bhi nahi mila)"
                 )
             )
+
+        // 2b) Gemini-3-only niyam (Kadam 7) — saaf setting, default band.
+        // On ho toh Gemini 1.x/2.x model 3-series me badlega; asal naam
+        // `modelUpgradedFrom` me rehta hai (jaanch ke liye).
+        val upgradedModel = if (geminiOnlyRuleEnabled) {
+            GeminiModelRule.upgradeIfNeeded(requestedModel)
+        } else {
+            null
+        }
+        val model = upgradedModel ?: requestedModel
+        val modelUpgradedFrom = if (upgradedModel != null) requestedModel else null
 
         // 3) Base URL: override ho toh wahi, warna profile ka default.
         val baseUrl = configStore.resolveBaseUrl(profile)
@@ -123,7 +144,8 @@ object ModelSelection {
                 apiKey = apiKey,
                 model = model,
                 reasoningEffort = reasoningEffort,
-                extraBody = extras.extraBody.takeIf { it.isNotEmpty() }
+                extraBody = extras.extraBody.takeIf { it.isNotEmpty() },
+                modelUpgradedFrom = modelUpgradedFrom
             )
         )
     }

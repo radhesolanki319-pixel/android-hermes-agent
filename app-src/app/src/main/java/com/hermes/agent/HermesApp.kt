@@ -9,6 +9,7 @@ import com.hermes.agent.gateway.ServerKeyStore
 import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.memory.MemoryStore
 import com.hermes.agent.memory.MemoryTool
+import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
@@ -93,7 +94,10 @@ class HermesApp : Application() {
     /** Session jeevan — fork/rename/search (Kadam 4). */
     val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao(), sessionDb) }
 
-    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index. */
+    /** Persona (pehchan) — settings + persona.yaml/SOUL.md import (Kadam 7). */
+    val personaManager: PersonaManager by lazy { PersonaManager(this) }
+
+    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index + Kadam 7 persona. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
             sessionDao = sessionDb.sessionDao(),
@@ -101,6 +105,7 @@ class HermesApp : Application() {
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
             toolRegistry = toolRegistry,
+            personaManager = personaManager,
             memoryManager = memoryManager,
             interruptBus = interruptBus,
             skillManager = skillManager
