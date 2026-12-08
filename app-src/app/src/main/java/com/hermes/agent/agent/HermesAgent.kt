@@ -14,6 +14,8 @@ import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
+import com.hermes.agent.tools.TodoStore
+import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.Toolsets
 import kotlinx.coroutines.CancellationException
@@ -302,6 +304,17 @@ class HermesAgent(
                     messages.clear()
                     messages += compressed.messages
                     compressionApplied = true
+                    // §6a todo_list: compression ke baad sakriya list
+                    // dobara inject karo (asal `format_for_injection` /
+                    // `_hydrate_todo_store` — sirf pending/in_progress
+                    // items; poori list tool ke apne natije me rehti hai).
+                    // System messages Tier 1 me kabhi nahi kat-te, isliye
+                    // pehle se lagi injection dobara nahi judti.
+                    if (messages.none { it.content?.contains(TodoStore.TODO_INJECTION_HEADER) == true }) {
+                        TodoTool.formatForInjection(sessionId)?.let { injection ->
+                            messages += ChatMessageDto(role = "system", content = injection)
+                        }
+                    }
                 }
             }
 

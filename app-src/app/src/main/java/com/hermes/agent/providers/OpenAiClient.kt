@@ -9,6 +9,11 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -187,6 +192,66 @@ class OpenAiClient(
                 throw OpenAiClientException(
                     response.code,
                     "chat completions failed: HTTP ${response.code} — " +
+                        body.take(ERROR_BODY_PREVIEW_CHARS)
+                )
+            }
+            json.decodeFromString<ChatCompletionResponse>(body)
+        }
+    }
+
+    /**
+     * Ek tasveer ke saath chat completion — `vision_analyze` ke liye.
+     *
+     * Asal roop: `tools/vision_tools.py` ka native fast path — pixels
+     * seedha main (vision-capable) model ko jate hain, alag aux model
+     * ko nahi. Shared `ChatMessageDto` ka `content` sirf text hai,
+     * isliye yaha request JSON haath se banta hai (`content` ek parts
+     * array: text + image_url) — agent loop ke DTOs ko chheda nahi.
+     * Jawab wahi `ChatCompletionResponse` roop me aata hai.
+     */
+    suspend fun chatCompletionWithImage(
+        baseUrl: String,
+        apiKey: String?,
+        model: String,
+        text: String,
+        imageDataUrl: String,
+        maxTokens: Int? = null
+    ): ChatCompletionResponse = withContext(Dispatchers.IO) {
+        val bodyJson = buildJsonObject {
+            put("model", model)
+            putJsonArray("messages") {
+                addJsonObject {
+                    put("role", "user")
+                    putJsonArray("content") {
+                        addJsonObject {
+                            put("type", "text")
+                            put("text", text)
+                        }
+                        addJsonObject {
+                            put("type", "image_url")
+                            putJsonObject("image_url") {
+                                put("url", imageDataUrl)
+                            }
+                        }
+                    }
+                }
+            }
+            if (maxTokens != null) put("max_tokens", maxTokens)
+        }
+        val httpRequest = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/chat/completions")
+            .applyBearer(apiKey)
+            .post(
+                json.encodeToString(JsonObject.serializer(), bodyJson)
+                    .toRequestBody(JSON_MEDIA_TYPE)
+            )
+            .build()
+        okHttp.newCall(httpRequest).execute().use { response ->
+            val body = response.body?.string() ?: ""
+            if (!response.isSuccessful) {
+                throw OpenAiClientException(
+                    response.code,
+                    "chat completions (vision) failed: HTTP ${response.code} — " +
                         body.take(ERROR_BODY_PREVIEW_CHARS)
                 )
             }

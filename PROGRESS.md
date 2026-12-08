@@ -5,7 +5,59 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~18:15 IST)
+## Haal (2026-12-08 ~19:55 IST)
+
+- **Is run (2026-12-08 ~19:55 IST) — §6a `vision_analyze` + `image_generate` POORE (code) + `todo_list` ka atka kaam poora:**
+  kul **30 tools** (28 → 30). PARITY_LIST ginati: **✅ 70, 🔨 119, 🚫 17**
+  (kul 206; line-ginati se milayi — legend ki 3 lines alag; pehle
+  todo_list wali line session_search se judi hui thi — alag kar di).
+  - ⚠️ **Pichle run ka atka hua `todo_list` kaam mila (commit nahi hua
+    tha):** `TodoTool.kt` + wiring working tree me pade the, par
+    `HermesApp.kt` me `import TodoTool` hi nahi tha — compile hi nahi
+    hota. Sudhaar: import lagaya; `validate` ki mari hui shart
+    (`item !is Map` — kabhi true nahi hoti) hatakar asal `_validate`
+    jaisa placeholder roop lagaya (dict-nahi item → id "?" /
+    "(invalid item)"); `dedupeById` me invalid items ka key ab har ek
+    ke liye alag (`__invalid_{i}` — asal jaisa); compression ke baad
+    sakriya list dobara inject karne ki wiring `HermesAgent.kt` me
+    lagayi (Tier 1 ke baad, duplicate-guard ke saath — system messages
+    Tier 1 me kat-te nahi, isliye dobara nahi judti).
+  - `tools/VisionTool.kt` (naya): `vision_analyze` — native fast path
+    (tasveer seedha chune hue vision-capable model ko, aux model ko
+    nahi). Source: http(s) URL (10 MB cap), local file (sirf app ke
+    `filesDir` ke andar — `agent-files/` ya camera wali `photos/`;
+    `FileSandbox` se bahar BLOCKED), ya `data:` URL. Region crop
+    (asal pixel coordinates) + 1568px downscale + JPEG q85 base64
+    (zyada bada ho toh 1024px/q75). Model: arg ho toh wahi, warna
+    Settings-selected (koi default nahi). Natija sirf TEXT hai — pixels
+    history me nahi ghusaye jate (asal history-budget wala khayal).
+    Key na ho toh tool dikhta hi nahi. `providers/OpenAiClient.kt` me
+    `chatCompletionWithImage` joda (shared DTOs ko chhede bina).
+  - `tools/ImageGenerateTool.kt` (naya): `image_generate` — text-to-
+    image, chune hue provider ke OpenAI-compatible
+    `/images/generations` se (koi default model nahi — `model` arg na
+    ho toh body me model bhejta hi nahi; server maange toh saaf galti).
+    Tasveer `agent-files/images/img_<time>_<n>.png` me save (b64_json
+    ya URL download, 20 MB cap; aspect 1:1/16:9/9:16/4:3/3:2 → size
+    map). Edit/reference (`image_url`) par saaf galti — edit endpoint
+    §12 providers ke saath baad me. Key na ho toh tool dikhta hi nahi.
+  - Wiring: `Toolsets.VISION` + `IMAGE_GEN` (API_SERVER + ALL me);
+    `HermesApp` me dono register (kul 30 tools).
+  - Khud jaanch: dono nayi files dobara padhi — 2 galti pakdi aur
+    sudhaari (ImageGenerateTool me bekaar `openAiClient` param +
+    `imageError` ka bekaar `model` param; VisionTool me bekaar `side`
+    var); saari 56 .kt files braces/parens balanced; dono schema JSON
+    parse OK; koi TODO baaki nahi; code me koi baked key nahi. **Local
+    compile nahi ho sakta (VM par Gradle daemon nahi chalta — pakki
+    baat); compile ki jaanch CI par hogi jab workflow lagega.**
+- 🛑 **NAYA USER ORDER (2026-12-08 ~19:56 IST, MEMORY.md me aaya):**
+  jo 17 hisse 🚫 "phone par nahi chal sakte" the, un par bhi dimag
+  lagana hai — "nahi chal sakte se kaam nahi hoga", unke Android wale
+  roop banane hain. **Iske liye DOOSRA Claude Code alag copy
+  (project-repo-17) me sirf un 17 par laga hai** — is run ne 🚫 wali
+  lines ko chhua NAHI hai (takraav na ho); is run ka kaam 🔨 list ke
+  order se chalta raha (vision/image). Pehla Claude Code poore mission
+  loop par hai, Muse khud bhi kaam kar rahi hai — teeno 24/7.
 
 - **Is run (2026-12-08 ~18:15 IST) — §6a `terminal` + `process_manage` POORE (code):**
   kul **25 tools** (23 → 25). PARITY_LIST ginati: **✅ 65, 🔨 124, 🚫 17**
@@ -623,7 +675,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. **Key entry UI Kadam 7 me ban gaya** (settings screen — provider/model/key). Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
 | 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
-| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. **§6a follow-up #2 POORA (2026-12-08 ~18:15 IST):** `terminal` (sandbox shell, cd/export persist) + `process_manage` (background: poll/log/wait/kill/write/submit/close, notify/watch/heartbeat) — kul 25 tools. |
+| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. **§6a follow-up #2 POORA (2026-12-08 ~18:15 IST):** `terminal` (sandbox shell, cd/export persist) + `process_manage` (background: poll/log/wait/kill/write/submit/close, notify/watch/heartbeat) — kul 25 tools. **§6a follow-up #3 POORA (2026-12-08 ~19:37 IST):** `web_search` + `web_extract` (keyless DuckDuckGo rasta) — kul 27 tools. **§6a follow-up #4 POORA (2026-12-08 ~19:55 IST):** `todo_list` (atka kaam poora — missing import + validate placeholder + compression ke baad injection wiring) + `vision_analyze` (tasveer dekhna) + `image_generate` (text-to-image) — **kul 30 tools**. |
 | 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
 | 7 — Persona | 🔶 Chal raha | **Code poora** — Persona (JARVIS/Boss defaults hu-ba-hu) + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf on/off config (default band) + settings screen (pehchan + provider/key + camera anumati). Bacha: **phone par asal saboot** (settings se naam/tone badalne par agle turn ke jawab me badlaav + persona file import karke pehchan hu-ba-hu + Gemini 1.x/2.x model par niyam) — CI build ke baad. |
 | 8 — Background kaam | 🔶 Chal raha | **Code poora** — schedule parser (once/interval/cron + natural phrases; mirror test 170 cases pass) + jobs/executions store (jobs.json) + runner (claim → agent turn → notification delivery → hisaab) + WorkManager 15-min tick + exact alarm + boot receiver + jobs UI. Bacha: **phone par asal saboot** (tay waqt par kaam chale + natija notification/session me mile + restart ke baad schedule bache) — CI build ke baad. Seema: script/monitor/context_from jobs nahi bante; deliver sirf local; per-job toolsets/reasoning abhi lagu nahi. |
@@ -642,10 +694,15 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- **§6a core tools, list ke order se (aage)** — `web_search` /
-  `web_extract` (§12 ke providers ke saath); phir `vision_analyze`,
-  `image_generate`, `todo_list`, `clarify`, `execute_code` (seemit
-  sandbox). `terminal` / `process_manage` **poore ho gaye (is run)**.
+- **§6a core tools, list ke order se (aage)** — `clarify` (agent
+  beech me sawal poochhe) + `execute_code` (seemit sandbox); phir
+  `text_to_speech` + transcription family (local whisper / cloud /
+  streaming). `vision_analyze` / `image_generate` / `todo_list`
+  **poore ho gaye (is run)**.
+- **17 🚫 hisse:** doosra Claude Code alag copy (project-repo-17) me
+  un par laga hai (user order 2026-12-08 ~19:56 IST) — is cron se
+  unki lines ko chhuna NAHI hai (takraav na ho); jab woh copy milegi
+  tab PARITY_LIST me unki halat update hogi.
 - Kadam 6 follow-up (skills seed): Hermes ki 58 sakriya skills (+154
   optional — user se poochna ho toh WAITING_USER me) aur Rin ki 3,787
   skills ko app ke `filesDir/skills` me bharne ka tareeka (assets ya
@@ -731,3 +788,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   SSRF/secret-query mana, PDF par saaf galti. Naya `web` toolset
   Toolsets.API_SERVER me; kul 27 tools; PARITY_LIST ✅ 67 / 🔨 122 /
   🚫 17 (is run). Koi key/default nahi lagaya gaya.
+- 2026-12-08 ~19:55 IST — §6a `vision_analyze` + `image_generate`
+  poore (code) + `todo_list` ka atka kaam poora (missing import,
+  validate placeholder, compression-injection wiring): kul 30 tools;
+  PARITY_LIST ✅ 70 / 🔨 119 / 🚫 17 — line-ginati se milayi (judi
+  hui todo/session_search line alag ki). Naya user order (19:56 IST):
+  17 🚫 hisso par bhi kaam hoga — doosra Claude Code alag copy
+  (project-repo-17) me; is run ne 🚫 lines nahi chhui (is run).

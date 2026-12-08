@@ -33,7 +33,10 @@ import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ProcessManageTool
 import com.hermes.agent.tools.ProcessRegistry
 import com.hermes.agent.tools.TerminalTool
+import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.ToolRegistry
+import com.hermes.agent.tools.VisionTool
+import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
 import com.hermes.agent.tools.WebSearchTool
 import kotlinx.coroutines.CoroutineScope
@@ -95,6 +98,12 @@ class HermesApp : Application() {
      * kul 25 tools.
      * PARITY_LIST §6a (web): `web_search` + `web_extract` bhi
      * (keyless DuckDuckGo rasta) — kul 27 tools.
+     * PARITY_LIST §6a (todo): `todo_list` bhi (in-memory, revisioned,
+     * compression ke baad dobara inject) — kul 28 tools.
+     * PARITY_LIST §6a (vision/image): `vision_analyze` (tasveer
+     * dekhna, chune hue provider/model se) + `image_generate`
+     * (text-to-image, chune hue provider ke images endpoint se) —
+     * kul 30 tools. Edit/reference wali image abhi nahi (§12 baad me).
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -112,6 +121,13 @@ class HermesApp : Application() {
             registry.register(ProcessManageTool(processRegistry))
             registry.register(WebSearchTool())
             registry.register(WebExtractTool())
+            registry.register(TodoTool())
+            registry.register(
+                VisionTool(this, openAiClient, providerKeyStore, providerConfigStore)
+            )
+            registry.register(
+                ImageGenerateTool(providerKeyStore, providerConfigStore, fileToolsRoot)
+            )
             registry.registerAll(FileTools(fileToolsRoot).all())
             val androidTools = AndroidTools(this)
             registry.registerAll(androidTools.all())

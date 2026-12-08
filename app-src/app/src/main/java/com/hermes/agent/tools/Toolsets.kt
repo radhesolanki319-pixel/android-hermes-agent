@@ -39,6 +39,15 @@ object Toolsets {
     /** Web wale auzaar (`web_search` + `web_extract` — PARITY_LIST §6a; asal toolset naam bhi `web` hai). */
     const val WEB = "web"
 
+    /** Todo wale auzaar (`todo_list` — PARITY_LIST §6a; asal toolset naam bhi `todo` hai). */
+    const val TODO = "todo"
+
+    /** Vision wale auzaar (`vision_analyze` — PARITY_LIST §6a; asal toolset naam bhi `vision` hai). */
+    const val VISION = "vision"
+
+    /** Image banane wale auzaar (`image_generate` — PARITY_LIST §6a; asal toolset naam bhi `image_gen` hai). */
+    const val IMAGE_GEN = "image_gen"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -54,9 +63,14 @@ object Toolsets {
      * chalaye (sandbox ke andar) aur background processes sambhale.
      * PARITY_LIST §6a (web): `web` bhi yaha hai — model web khoj sake
      * aur page padh sake (keyless rasta; provider plugins §12 baad me).
+     * PARITY_LIST §6a (todo): `todo` bhi yaha hai — model apni kaam ki
+     * soochi banaye aur sambhale.
+     * PARITY_LIST §6a (vision/image): `vision` aur `image_gen` bhi
+     * yaha hain — model tasveer dekhe aur tasveer banaye (chune hue
+     * provider/model se; 8 image providers §12 baad me).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN)
 }

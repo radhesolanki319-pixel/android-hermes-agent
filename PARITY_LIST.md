@@ -23,19 +23,19 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **67** (lagbhag 33%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **122** (lagbhag 59%) |
+| ✅ HAI (native me ban chuke) | **70** (lagbhag 34%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **119** (lagbhag 58%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **17** (lagbhag 8%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 122
+session, tools, skills padhna, persona, cron, chat screen. Baaki 119
 hisse ban sakte hain aur banaane baaki hain. Sirf 17 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai.
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 27 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 30 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -155,8 +155,8 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **8 toolsets** (file, android, memory, skills,
-cronjob, session_search, terminal, web) aur **27 tools** hain.
+hain. Native app me **11 toolsets** (file, android, memory, skills,
+cronjob, session_search, terminal, web, todo, vision, image_gen) aur **30 tools** hain.
 
 ### 6a. Core tools
 
@@ -173,13 +173,13 @@ cronjob, session_search, terminal, web) aur **27 tools** hain.
 - ✅ `process_manage` (background processes: list/poll/log/wait/kill/write/submit/close; handoff NAHI — subagent abhi nahi bana; notify/watch/heartbeat notification; log 1 MB cap; taaza 64 natije) — `tools/ProcessRegistry.kt` + `tools/ProcessManageTool.kt`
 - ✅ `web_search` — `tools/WebTools.kt` (keyless rasta: DuckDuckGo HTML endpoint, fail ho toh lite endpoint rescue; natija asal aakaar me — title/url/description/position; koi key hardcode nahi, koi default provider nahi. Key wale provider backends — Tavily/Exa aadi — §12 ke plugin hisse me alag se baaki hain)
 - ✅ `web_extract` (web page padh kar uska saaf text nikaalna) — `tools/WebTools.kt` (fetch + script/nav/header/footer saaf karke main text; head+tail truncation `char_limit` default 15000 asal jaisa; private/internal URL mana — SSRF; URL me secret wali query mana; PDF abhi nahi padh sakta — saaf galti)
-- 🔨 `vision_analyze` (photo samajhna) — vision model ke API se banega
-- 🔨 `image_generate` — image providers se banega (§12)
+- ✅ `vision_analyze` (photo samajhna) — `tools/VisionTool.kt` (native fast path: tasveer seedha chune hue vision-capable model ko — URL/file/data: URL, region crop, 1568px downscale, JPEG base64; natija sirf text, pixels history me nahi; key sirf Settings se; video_analyze alag hissa, BAAD ME)
+- ✅ `image_generate` — `tools/ImageGenerateTool.kt` (text-to-image, chune hue provider ke OpenAI-compatible `/images/generations` se; koi default model nahi; tasveer `agent-files/images/` me save; edit/reference abhi nahi — saaf galti; 8 plugin providers §12 baad me)
 - 🔨 `video_analyze`
 - 🔨 `video_generate` + `xai_video_edit` + `xai_video_extend`
 - 🔨 `text_to_speech` — Android ke apne TTS se ya cloud providers se (§11 voice)
 - 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family)
-- 🔨 `todo_list` (kaam ki soochi)
+- ✅ `todo_list` (kaam ki soochi) — `tools/TodoTool.kt` (in-memory, revisioned, merge/replace, parent nesting, 256 items cap, 4000 chars per item; compression ke baad sakriya list dobara inject — `agent/HermesAgent.kt`)
 - ✅ `session_search` tool (model purani baatein khoje) — `core/SessionSearchTool.kt` (discovery/scroll/read/browse — chaaro roop, FTS5)
 - 🔨 `clarify` (agent beech me sawal poochhe)
 - 🔨 `execute_code` (code chalana) — sandbox me seemit roop ban sakta hai
@@ -228,7 +228,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 26, 🔨 27, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 31, 🔨 22, 🚫 5**
 
 ---
 
@@ -397,7 +397,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 5 | 3 | 1 |
-| 6. Tools | 58 | 28 | 25 | 5 |
+| 6. Tools | 58 | 31 | 22 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -408,7 +408,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **67** | **122** | **17** |
+| **KUL** | **206** | **70** | **119** | **17** |
 
 ---
 
