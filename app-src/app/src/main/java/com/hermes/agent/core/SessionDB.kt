@@ -133,7 +133,9 @@ data class MessageEntity(
 @Fts5
 @Entity(tableName = "messagesFts")
 data class MessageFts(
-    @PrimaryKey @ColumnInfo(name = "rowid") val rowid: Long,
+    // Room ka pakka niyam: FTS table ka rowid sirf Int hota hai
+    // (Long rakhne par KSP [MissingType] deta hai — build #3 se seekha).
+    @PrimaryKey @ColumnInfo(name = "rowid") val rowid: Int,
     @ColumnInfo(name = "content") val content: String?
 )
 
