@@ -11,7 +11,9 @@ import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ToolRegistry
+import com.hermes.agent.tools.Toolsets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -102,7 +104,9 @@ class HermesAgent(
     /** Kadam 7 (persona) tak ka default prompt — pehchan wahi se aayegi. */
     private val defaultSystemPrompt: String = DEFAULT_SYSTEM_PROMPT,
     /** Kadam 4 (memory) — na ho toh turn bina memory ke chalta hai. */
-    private val memoryManager: MemoryManager? = null
+    private val memoryManager: MemoryManager? = null,
+    /** Kadam 5 (InterruptBus) — na ho toh sirf job cancel se rukega. */
+    private val interruptBus: InterruptBus? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -118,6 +122,9 @@ class HermesAgent(
 
     /** Chal raha turn roko — true mila toh turn ruka. */
     fun cancelTurn(sessionId: String): Boolean {
+        // Bus par nishan bhi lagao taaki tool round bhi ruk jaye
+        // (InterruptBus — Kadam 5; job cancel ke saath).
+        interruptBus?.interrupt(sessionId)
         val job = activeJobs[sessionId] ?: return false
         job.cancel()
         return true
@@ -154,6 +161,9 @@ class HermesAgent(
 
     private suspend fun runTurnLocked(request: TurnRequest): TurnResult {
         val sessionId = request.sessionId
+        // Kadam 5: pichle turn ka interrupt nishan hatao — naya turn
+        // saaf shuru ho (InterruptBus.clear).
+        interruptBus?.clear(sessionId)
         val systemPrompt = request.systemPrompt?.takeIf { it.isNotBlank() }
             ?: defaultSystemPrompt
 
@@ -238,7 +248,9 @@ class HermesAgent(
         messages += ChatMessageDto(role = "system", content = effectiveSystemPrompt)
         messages += history
 
-        val toolDefinitions = toolRegistry.definitions()
+        // Kadam 5: API server wale toolsets ki definitions hi model ko
+        // dikhengi (toolset chhaant — ToolRegistry.definitions(toolsets)).
+        val toolDefinitions = toolRegistry.definitions(Toolsets.API_SERVER)
         var iterations = 0
         var totalInput = 0L
         var totalOutput = 0L
@@ -309,7 +321,7 @@ class HermesAgent(
             var toolCallCount = 0
             for (call in toolCalls) {
                 currentCoroutineContext().ensureActive()
-                val result = runToolCall(call)
+                val result = runToolCall(sessionId, call)
                 toolCallCount++
                 val toolDto = ChatMessageDto(
                     role = "tool",
@@ -426,15 +438,18 @@ class HermesAgent(
         }
     }
 
-    /** Ek tool call chalao — local dispatch (FINAL_PLAN §2 sudhaar). */
-    private suspend fun runToolCall(call: ToolCallDto): String {
-        val handler = toolRegistry.find(call.function.name)
-            ?: return "galti: auzaar '${call.function.name}' nahi mila"
-        if (!handler.isAvailable()) {
-            return "galti: auzaar '${call.function.name}' is phone par uplabdh nahi hai"
+    /**
+     * Ek tool call chalao — local dispatch (FINAL_PLAN §2 sudhaar).
+     * Registry ka `dispatch()` naam/up labdhata/gate sab sambhalta hai.
+     * Interrupt nishan laga ho toh tool chalega hi nahi — turn saaf
+     * rukega (InterruptBus, Kadam 5).
+     */
+    private suspend fun runToolCall(sessionId: String, call: ToolCallDto): String {
+        if (interruptBus?.isInterrupted(sessionId) == true) {
+            return "galti: turn roka gaya — auzaar '${call.function.name}' nahi chala"
         }
         return try {
-            handler.execute(call.function.arguments)
+            toolRegistry.dispatch(call.function.name, call.function.arguments)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

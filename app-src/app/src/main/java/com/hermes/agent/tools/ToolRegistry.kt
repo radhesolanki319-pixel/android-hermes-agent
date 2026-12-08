@@ -2,11 +2,13 @@ package com.hermes.agent.tools
 
 import com.hermes.agent.providers.FunctionDefinitionDto
 import com.hermes.agent.providers.ToolDefinitionDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import java.io.File
 
 /**
- * Tool registry — FINAL_PLAN Kadam 5 me banega.
+ * Tool registry — FINAL_PLAN Kadam 5.
  *
  * Asal roop: `tools/registry.py` + `model_tools.py` + `toolsets.py`
  * (notes/tools §3). Har tool ka wohi khayal rahega: naam + JSON schema +
@@ -16,10 +18,13 @@ import kotlinx.serialization.json.jsonObject
  * OkHttp se nahi. OkHttp sirf un tools ke ANDAR lagega jo khud network
  * par jate hain.
  *
- * Android wale tools (Kadam 5) seedhe APIs se banege: torch →
- * CameraManager (PowerManager NAHI — FINAL_PLAN §3a), battery →
- * BatteryManager, clipboard → ClipboardManager, vibrate → Vibrator.
- * 7va tool (android_display) NAHI banega (FINAL_PLAN §3d).
+ * Niyam (tools/AGENTS.md):
+ * - Har handler JSON string lautata hai — galti par bhi, crash nahi.
+ * - Ek tool model ko sirf tab dikhta hai jab uska toolset chuna gaya
+ *   ho (asal: "a tool is only exposed if a toolset names it").
+ * - `check_fn` (yaha `isAvailable()`) reachability/opt-in batata hai,
+ *   surface nahi — `definitions(toolsets)` me dono jaanch lagti hain.
+ * - `dispatch()` ek hi jagah hai jaha ApprovalGate lagta hai.
  */
 interface ToolHandler {
     /** Model ko dikhne wala naam. */
@@ -32,6 +37,10 @@ interface ToolHandler {
     /** Tool ke arguments ka JSON schema (model ko bhejne ke liye). */
     val schemaJson: String
 
+    /** Jin toolsets me yeh tool aata hai (chhaant ke liye). */
+    val toolsets: Set<String>
+        get() = emptySet()
+
     /** Phone par yeh tool asal me uplabdh hai ya nahi (asal check_fn). */
     fun isAvailable(): Boolean
 
@@ -39,35 +48,113 @@ interface ToolHandler {
     suspend fun execute(argsJson: String): String
 }
 
-class ToolRegistry {
+class ToolRegistry(
+    /** Khatarnak kaam se pehle anumati — na ho toh gate nahi lagta. */
+    private val approvalGate: ApprovalGate? = null,
+    /** File tools ka sandbox root — gate ki BLOCKED jaanch ke liye. */
+    private val fileRoot: File? = null
+) {
     private val tools = LinkedHashMap<String, ToolHandler>()
 
-    // TODO Kadam 5: toolset wali chhaant aur ApprovalGate ka mel yaha aayega.
     fun register(tool: ToolHandler) {
         tools[tool.name] = tool
+    }
+
+    fun registerAll(handlers: Iterable<ToolHandler>) {
+        for (handler in handlers) register(handler)
     }
 
     fun find(name: String): ToolHandler? = tools[name]
 
     fun available(): List<ToolHandler> = tools.values.filter { it.isAvailable() }
 
+    /** Chune hue toolsets ke uplabdh tools (toolset + check_fn dono). */
+    fun availableIn(toolsets: Set<String>): List<ToolHandler> =
+        tools.values.filter { handler ->
+            handler.isAvailable() && handler.toolsets.intersect(toolsets).isNotEmpty()
+        }
+
     /**
      * Model ko bhejne wale tool definitions (OpenAI function-calling
      * roop) — Kadam 3 ka agent loop yahi bhejta hai. Khaali ho toh
      * khaali list (loop phir `tools` field hi nahi bhejta).
      */
-    fun definitions(): List<ToolDefinitionDto> = available().map { handler ->
-        val params = try {
-            Json.Default.parseToJsonElement(handler.schemaJson).jsonObject
-        } catch (e: Exception) {
-            null
-        }
-        ToolDefinitionDto(
-            function = FunctionDefinitionDto(
-                name = handler.name,
-                description = handler.description.takeIf { it.isNotBlank() },
-                parameters = params
+    fun definitions(): List<ToolDefinitionDto> = definitionsFor(available())
+
+    /** Chune hue toolsets ki definitions (API server yahi istemal karta hai). */
+    fun definitions(toolsets: Set<String>): List<ToolDefinitionDto> =
+        definitionsFor(availableIn(toolsets))
+
+    private fun definitionsFor(handlers: List<ToolHandler>): List<ToolDefinitionDto> =
+        handlers.map { handler ->
+            val params = try {
+                Json.Default.parseToJsonElement(handler.schemaJson).jsonObject
+            } catch (e: Exception) {
+                null
+            }
+            ToolDefinitionDto(
+                function = FunctionDefinitionDto(
+                    name = handler.name,
+                    description = handler.description.takeIf { it.isNotBlank() },
+                    parameters = params
+                )
             )
-        )
+        }
+
+    /**
+     * Ek tool call chalao — local dispatch (FINAL_PLAN §2 sudhaar).
+     * Naam na mile ya tool uplabdh na ho toh galti wali JSON string;
+     * gate BLOCKED/NEEDS_APPROVAL (mana/timeout) par bhi wahi.
+     * Cancellation (turn roka gaya) phir se uthegi — nigalni nahi hai.
+     */
+    suspend fun dispatch(name: String, argsJson: String): String {
+        val handler = tools[name]
+            ?: return ToolJson.error("galti: auzaar '$name' nahi mila")
+        if (!handler.isAvailable()) {
+            return ToolJson.error("galti: auzaar '$name' is phone par uplabdh nahi hai")
+        }
+        val gate = approvalGate
+        if (gate != null) {
+            when (gate.classify(name, argsJson, fileRoot)) {
+                ApprovalRisk.BLOCKED -> return ToolJson.error(
+                    "galti: auzaar '$name' yeh kaam nahi kar sakta (mana hua kaam)"
+                )
+                ApprovalRisk.NEEDS_APPROVAL -> {
+                    val approved = gate.requestApproval(
+                        toolName = name,
+                        summary = approvalSummary(name, argsJson),
+                        argsJson = argsJson
+                    )
+                    if (!approved) {
+                        return ToolJson.error(
+                            "galti: auzaar '$name' ke liye anumati nahi mili — kaam ruka"
+                        )
+                    }
+                }
+                ApprovalRisk.ALLOWED -> { /* seedha chalega */ }
+            }
+        }
+        return try {
+            handler.execute(argsJson)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ToolJson.error(
+                "galti: auzaar '$name' chalte hue fail — ${e.message ?: e::class.simpleName}"
+            )
+        }
+    }
+
+    /** Approval dialog me dikhne wala ek-line bayan. */
+    private fun approvalSummary(name: String, argsJson: String): String {
+        val args = ToolJson.parseArgs(argsJson)
+        val detail = when (name) {
+            "write_file", "patch" ->
+                with(ToolJson) { args.string("path") }?.let { "file: $it" } ?: ""
+            "memory" ->
+                with(ToolJson) { args.string("action") }?.let { "memory $it" } ?: "memory"
+            else -> ""
+        }
+        return listOf(name, detail).filter { it.isNotBlank() }.joinToString(" — ")
     }
 }

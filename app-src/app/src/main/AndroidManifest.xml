@@ -11,6 +11,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Kadam 5 — Android tools ke liye. CAMERA dangerous hai: user se
+         runtime me maangi jayegi (Kadam 7 settings); na mile toh torch
+         aur camera tools model ko dikhenge hi nahi (check_fn niyam).
+         VIBRATE aur FLASHLIGHT normal permissions hain. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.FLASHLIGHT" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
     <application
         android:name=".HermesApp"
         android:label="Hermes Agent"

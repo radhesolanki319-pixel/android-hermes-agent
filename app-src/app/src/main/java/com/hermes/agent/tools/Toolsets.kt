@@ -1,0 +1,40 @@
+package com.hermes.agent.tools
+
+/**
+ * Toolset — FINAL_PLAN Kadam 5.
+ *
+ * Asal roop: root `toolsets.py` ka `TOOLSETS` dict (notes/tools §2).
+ * Ek tool sirf tab model ko dikhta hai jab uska toolset us jagah ke
+ * liye chuna gaya ho (asal niyam: "a tool is only exposed if a toolset
+ * names it" — tools/AGENTS.md). Isi se alag-alag hisso me alag auzaar
+ * dikhenge: API server ko `api_server`, app ki chat screen ko baad me
+ * apna set.
+ *
+ * `check_fn` wala khayal yaha `ToolHandler.isAvailable()` hai — woh
+ * reachability/opt-in batata hai, surface nahi (tools/AGENTS.md §
+ * "Surface capability is a property of the SESSION").
+ */
+object Toolsets {
+    /** File wale auzaar (read/write/patch/search). */
+    const val FILE = "file"
+
+    /** Android phone wale auzaar (torch, battery, ...). */
+    const val ANDROID = "android"
+
+    /** Memory wale auzaar. */
+    const val MEMORY = "memory"
+
+    /** Skills wale auzaar (Kadam 6 — `skill_view` yaha aayega). */
+    const val SKILLS = "skills"
+
+    /**
+     * API server (port 8642) se aane wale turns ko kya dikhe —
+     * gateway note ke `_get_platform_tools(user_config, "api_server")`
+     * ka Kotlin roop. Abhi saare band toolsets; BAAD ME yaha se
+     * platform ke hisaab se chhaant hogi.
+     */
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY)
+
+    /** Saare jaane hue toolsets (jaanch/report ke liye). */
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS)
+}

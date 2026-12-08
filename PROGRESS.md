@@ -5,7 +5,75 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~03:55 IST)
+## Haal (2026-12-08 ~06:00 IST)
+
+- **Chal raha kadam: Kadam 5** — Tools (auzaar) — code poora, phone-saboot baaki.
+- **Is run (2026-12-08 ~06:00 IST) — Kadam 5 poora (code):**
+  - ⭐ **Phase 3 note me sudhaar (tools):** `tools/android_tools.py` me
+    7 nahi, **14 tools** hain — pehle 6 ke baad display + 8 naye
+    (notification, toast, tts, wifi, telephony, system_status, volume,
+    freellm_query). FINAL_PLAN ke hisaab se is run me plan wale 6 hi
+    bane; baaki 8 agle hisse me (neeche "Kadam 5 follow-up" dekho).
+    Display tool abhi bhi NAHI banega (§3d).
+  - `tools/Toolsets.kt` (naya): `file` / `android` / `memory` / `skills`
+    toolsets + API server ka set (`api_server` = file+android+memory);
+    niyam hu-ba-hu — tool sirf tab dikhta hai jab uska toolset chuna
+    gaya ho.
+  - `tools/ToolJson.kt` (naya): args parse + `ok`/`error` JSON sahayak
+    (har handler JSON string lautata hai — galti par bhi, crash nahi).
+  - `tools/FileSandbox.kt` (naya): file tools ka daira app ke private
+    `agent-files` folder tak; `..`/symlink se bahar nikalna BLOCKED.
+  - `tools/FileTools.kt` (naya): `read_file` (line numbers + pagination
+    + 100K char budget + next_offset), `write_file` (overwrite + on-disk
+    SHA-256 verify), `patch` (unique find/replace + halka line-trim
+    fuzzy), `search_files` (content regex / naam glob, files_only/count
+    modes) — schema aur vyavhaar asal `file_tools.py` jaisa.
+  - `tools/AndroidTools.kt` (naya): `android_torch` (CameraManager.
+    setTorchMode — PowerManager NAHI, §3a; CAMERA anumati + flash
+    camera ho toh hi uplabdh), `android_battery` (BatteryManager sticky
+    intent; detailed = raw telemetry), `android_clipboard`
+    (ClipboardManager get/set), `android_vibrate` (50–3000ms clamp,
+    asal seema hu-ba-hu).
+  - `tools/AndroidCameraTool.kt` (naya): `android_camera` — Camera2 se
+    seedha JPEG capture (back/front, 15s timeout asal jaisa), app ke
+    `photos/` me; CameraX dependency nahi li.
+  - `tools/AndroidMediaTool.kt` (naya): `android_media` — `open_youtube`
+    (ACTION_VIEW intent; na khule toh bhi URL wapas, asal jaisa),
+    `play_audio` (MediaPlayer; pichla playback pehle rukta hai),
+    `download_media` = saaf galti (yt-dlp native app me nahi hai).
+  - `tools/ApprovalGate.kt` (naya): ALLOWED / NEEDS_APPROVAL / BLOCKED
+    (hardline: rm -rf /, raw device, shutdown, fork bomb — yolo se bhi
+    nahi); pending requests StateFlow (dialog UI Kadam 7 me), timeout
+    (5 min) ya mana par deny — kabhi khud haan nahi; yolo default band;
+    memory write-approval default band (asal config jaisa); denial
+    breaker (lagatar 3 mana → auto-deny); terminal command ke liye
+    `classifyCommand` pehle se tayyar (terminal tool BAAD ME).
+  - `tools/InterruptBus.kt` (naya): session interrupt nishan + event
+    flow; `cancelTurn` job cancel ke saath bus par bhi nishan lagata
+    hai; naya turn shuru hote hi nishan saaf.
+  - `tools/ToolRegistry.kt` (dobara likha): ToolHandler me `toolsets`;
+    `definitions(toolsets)` chhaant; `dispatch()` ek hi jagah — naam/
+    uplabdhata/gate (BLOCKED/NEEDS_APPROVAL) sab yahi; cancellation
+    phir se uthta hai.
+  - `agent/HermesAgent.kt`: InterruptBus wiring (cancelTurn + turn
+    shuru par clear + tool round se pehle jaanch); model ko sirf
+    `api_server` toolsets ki definitions dikhti hain; tool round
+    `registry.dispatch()` se.
+  - `memory/MemoryTool.kt`: `memory` toolset darj.
+  - `HermesApp.kt`: saare 11 tools registered (memory + 4 file + 6
+    Android); ApprovalGate + InterruptBus + sandbox root lazy.
+  - `AndroidManifest.xml`: CAMERA (dangerous — runtime me maangi
+    jayegi, Kadam 7), VIBRATE, FLASHLIGHT + camera/flash features
+    (required=false).
+  - Khud jaanch: saari nayi/badli files dobara padhi — ApprovalGate ki
+    pehli draft me do galti pakdi aur sudhaari (toota hua comment +
+    galat `ToolJson.run` istemal); braces/parens balanced (script se
+    saari 33 files 0); grep se pakka kiya code me koi baked key nahi
+    hai, aur Kadam 5 ka koi TODO baaki nahi. **Local compile nahi ho
+    sakta (VM par Gradle daemon nahi chalta — pakki baat); compile ki
+    jaanch CI par hogi jab workflow lagega.**
+  - Raat ka run — user ko update nahi bheja (21:30–06:30 chup); subah
+    wala run raat ki pragati ek saath batayega.
 
 - **Chal raha kadam: Kadam 4** — Memory + Session poora roop — code poora, phone-saboot baaki.
 - **Is run (2026-12-08 ~03:55 IST) — Kadam 4 poora (code):**
@@ -185,9 +253,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 1 — Dhaancha + 8642 server + pehla chat round-trip | 🔶 Chal raha | Dhaancha + Room schema + Ktor server + Keystore auth — **code poora**. Bacha: **phone par asal saboot** (`/health` + key ke saath `/v1/models` + galat key par 401) — CI build ke baad. `/v1/chat/completions` ka asal handler Kadam 3 me aayega (abhi saaf 501). |
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build + key entry UI (Kadam 7 settings) ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
-| 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. **Agli baari ka kaam Kadam 5 hai.** |
-| 5 — Tools (auzaar) | ⬜ Shuru nahi | ToolRegistry + 6 Android tools (CameraManager torch — PowerManager NAHI), ApprovalGate, InterruptBus. Display tool NAHI banega. **Agli baari ka kaam.** |
-| 6 — Skills (sirf padhna) | ⬜ Shuru nahi | Skill reader + frontmatter + `skill_view` tool. |
+| 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
+| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up (agli baari ya uske baad):** asal file ke baaki 8 Android tools (notification, toast, tts, wifi, telephony, system_status, volume, freellm_query) — Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. **Agli baari ka kaam Kadam 6 hai.** |
+| 6 — Skills (sirf padhna) | ⬜ Shuru nahi | Skill reader + frontmatter + `skill_view` tool. **Agli baari ka kaam.** |
 | 7 — Persona | ⬜ Shuru nahi | Settings + `persona.yaml`/SOUL.md import + Gemini-3-only saaf on/off config. |
 | 8 — Background kaam | ⬜ Shuru nahi | WorkManager/AlarmManager cron badlav. |
 | 9 — Aakhri jaanch | ⬜ Shuru nahi | `HERMES_TEST_REPORT.md` — 8642 round-trip asal phone par, Jenna se jod kar. |
@@ -205,14 +273,17 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- Kadam 5 shuru karo: ToolRegistry + toolsets wali chhaant; file wala
-  tool; Android ke 6 tools seedhe APIs se (torch → CameraManager,
-  PowerManager NAHI; display tool NAHI banega); ApprovalGate ka Android
-  roop (memory tool ki staged writes yahi se judengi); InterruptBus
-  (chal rahe turn ko rokna — HermesAgent me `cancelTurn` ka chhota roop
-  pehle se hai).
-- Kadam 1–4 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
-  uska intezaar kiye bina Kadam 5 aage badhega.
+- Kadam 6 shuru karo: Skills reader — app ke skills folder ka scan,
+  frontmatter padhna, index bana kar system prompt me
+  `<available_skills>` block, `skill_view` tool; platforms/
+  prerequisites wali chhaant ka Android roop. Pehle Rin ki 3,786 skills
+  ka format jaancho (FINAL_PLAN §5 sawal 4) — kya woh is repo ke SKILL.md
+  format se hu-ba-hu milta hai.
+- Kadam 5 follow-up (baaki 8 Android tools: notification, toast, tts,
+  wifi, telephony, system_status, volume, freellm_query) Kadam 6 ke baad
+  ya uske saath — freellm_query/wifi/telephone ko anumati ke saath dekhna.
+- Kadam 1–5 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
+  uska intezaar kiye bina Kadam 6 aage badhega.
 - Kadam 4 ka phone-saboot bhi wahi atka hai (upar dekho).
 
 ## Run log (chhota)
@@ -235,3 +306,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   chakkar + `memory` tool + migration + FTS5 search/WAL + session
   fork/rename/search (is run). Raat ka run — user ko update nahi bheja;
   subah wala run batayega.
+- 2026-12-08 ~06:00 IST — Kadam 5 code poora: ToolRegistry + toolsets
+  + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se +
+  ApprovalGate + InterruptBus + agent wiring (is run). Raat ka run —
+  user ko update nahi bheja; subah wala run batayega.

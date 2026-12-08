@@ -12,7 +12,15 @@ import com.hermes.agent.memory.MemoryTool
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
+import com.hermes.agent.tools.AndroidCameraTool
+import com.hermes.agent.tools.AndroidMediaTool
+import com.hermes.agent.tools.AndroidTools
+import com.hermes.agent.tools.ApprovalGate
+import com.hermes.agent.tools.FileSandbox
+import com.hermes.agent.tools.FileTools
+import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ToolRegistry
+import java.io.File
 
 /**
  * App ki neev — poori app me ek hi SessionDB aur ek hi API server.
@@ -38,10 +46,31 @@ class HermesApp : Application() {
     /** OpenAI-compatible client — provider calls ke liye (Kadam 2). */
     val openAiClient: OpenAiClient by lazy { OpenAiClient() }
 
-    /** Tool registry — `memory` tool Kadam 4 se; baaki Kadam 5 me. */
+    /** File tools ka sandbox root — app ke private agent-files folder. */
+    val fileToolsRoot: File by lazy { File(filesDir, FileSandbox.DIR_NAME) }
+
+    /** Khatarnak kaam se pehle anumati — Kadam 5 (default: yolo band). */
+    val approvalGate: ApprovalGate by lazy { ApprovalGate() }
+
+    /** Chal rahe turn ko beech me rokna — Kadam 5. */
+    val interruptBus: InterruptBus by lazy { InterruptBus() }
+
+    /**
+     * Tool registry — Kadam 5: `memory` (Kadam 4) + file tools +
+     * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media).
+     * Display tool NAHI hai (FINAL_PLAN §3d).
+     */
     val toolRegistry: ToolRegistry by lazy {
-        ToolRegistry().also { registry ->
+        ToolRegistry(
+            approvalGate = approvalGate,
+            fileRoot = fileToolsRoot
+        ).also { registry ->
             registry.register(MemoryTool(memoryManager))
+            registry.registerAll(FileTools(fileToolsRoot).all())
+            val androidTools = AndroidTools(this)
+            registry.registerAll(androidTools.all())
+            registry.register(AndroidCameraTool(this))
+            registry.register(AndroidMediaTool(this))
         }
     }
 
@@ -54,7 +83,7 @@ class HermesApp : Application() {
     /** Session jeevan — fork/rename/search (Kadam 4). */
     val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao()) }
 
-    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring. */
+    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
             sessionDao = sessionDb.sessionDao(),
@@ -62,7 +91,8 @@ class HermesApp : Application() {
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
             toolRegistry = toolRegistry,
-            memoryManager = memoryManager
+            memoryManager = memoryManager,
+            interruptBus = interruptBus
         )
     }
 
