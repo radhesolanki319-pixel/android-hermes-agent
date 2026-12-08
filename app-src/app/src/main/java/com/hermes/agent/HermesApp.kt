@@ -91,7 +91,7 @@ class HermesApp : Application() {
     val memoryManager: MemoryManager by lazy { MemoryManager(memoryStore) }
 
     /** Session jeevan — fork/rename/search (Kadam 4). */
-    val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao()) }
+    val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao(), sessionDb) }
 
     /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index. */
     val hermesAgent: HermesAgent by lazy {

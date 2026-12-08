@@ -12,7 +12,7 @@ package com.hermes.agent.core
  * Kya hai: banana (HermesAgent me hai), fork/branch, rename,
  * khatm karna, FTS5 se search, usage hisaab (DAO me pehle se).
  */
-class SessionManager(private val dao: SessionDao) {
+class SessionManager(private val dao: SessionDao, private val db: SessionDB? = null) {
 
     /** Session ko branch karo — nayi id, purani parent, baat-cheet copy. */
     suspend fun forkSession(sessionId: String): String? {
@@ -49,15 +49,69 @@ class SessionManager(private val dao: SessionDao) {
         dao.deleteSession(sessionId)
     }
 
-    /** Saare sessions me purana message dhoondho (FTS5, rank se kram). */
+    /**
+     * Saare sessions me purana message dhoondho (FTS5, rank se kram).
+     * Query FTS5 MATCH andaaz me honi chahiye (jaise "budget OR kharcha").
+     * messagesFts Room entity nahi hai (KSP wali gadbad — SessionDB dekho),
+     * isliye yaha raw SQL chalti hai.
+     */
     suspend fun search(query: String, limit: Int = 20): List<MessageEntity> {
-        if (query.isBlank()) return emptyList()
-        return dao.searchMessages(query.trim(), limit)
+        if (query.isBlank() || db == null) return emptyList()
+        return ftsSearch(null, query.trim(), limit)
     }
 
     suspend fun searchInSession(sessionId: String, query: String, limit: Int = 20): List<MessageEntity> {
-        if (query.isBlank()) return emptyList()
-        return dao.searchMessagesInSession(sessionId, query.trim(), limit)
+        if (query.isBlank() || db == null) return emptyList()
+        return ftsSearch(sessionId, query.trim(), limit)
+    }
+
+    private fun ftsSearch(sessionId: String?, query: String, limit: Int): List<MessageEntity> {
+        val database = db ?: return emptyList()
+        val sql = StringBuilder(
+            "SELECT messages.* FROM messages JOIN messagesFts " +
+                "ON messages.id = messagesFts.rowid WHERE messagesFts MATCH ? "
+        )
+        val args = mutableListOf<Any>(query)
+        if (sessionId != null) {
+            sql.append("AND messages.sessionId = ? ")
+            args.add(sessionId)
+        }
+        sql.append("ORDER BY rank LIMIT ?")
+        args.add(limit)
+        val results = mutableListOf<MessageEntity>()
+        database.openHelper.writableDatabase
+            .query(sql.toString(), args.toTypedArray())
+            .use { cursor ->
+                val idIdx = cursor.getColumnIndex("id")
+                val sessionIdx = cursor.getColumnIndex("sessionId")
+                val roleIdx = cursor.getColumnIndex("role")
+                val contentIdx = cursor.getColumnIndex("content")
+                val toolCallIdIdx = cursor.getColumnIndex("toolCallId")
+                val toolCallsIdx = cursor.getColumnIndex("toolCalls")
+                val toolNameIdx = cursor.getColumnIndex("toolName")
+                val timestampIdx = cursor.getColumnIndex("timestamp")
+                val tokenCountIdx = cursor.getColumnIndex("tokenCount")
+                val reasoningIdx = cursor.getColumnIndex("reasoning")
+                val metadataIdx = cursor.getColumnIndex("metadataJson")
+                while (cursor.moveToNext()) {
+                    results.add(
+                        MessageEntity(
+                            id = cursor.getLong(idIdx),
+                            sessionId = cursor.getString(sessionIdx),
+                            role = cursor.getString(roleIdx),
+                            content = if (cursor.isNull(contentIdx)) null else cursor.getString(contentIdx),
+                            toolCallId = if (cursor.isNull(toolCallIdIdx)) null else cursor.getString(toolCallIdIdx),
+                            toolCalls = if (cursor.isNull(toolCallsIdx)) null else cursor.getString(toolCallsIdx),
+                            toolName = if (cursor.isNull(toolNameIdx)) null else cursor.getString(toolNameIdx),
+                            timestamp = cursor.getDouble(timestampIdx),
+                            tokenCount = cursor.getInt(tokenCountIdx),
+                            reasoning = if (cursor.isNull(reasoningIdx)) null else cursor.getString(reasoningIdx),
+                            metadataJson = if (cursor.isNull(metadataIdx)) "{}" else cursor.getString(metadataIdx)
+                        )
+                    )
+                }
+            }
+        return results
     }
 
     suspend fun listRecent(limit: Int = 50): List<SessionEntity> = dao.listSessions(limit)

@@ -6,7 +6,6 @@ import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
 import androidx.room.ForeignKey
-import androidx.room.Fts5
 import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -120,24 +119,14 @@ data class MessageEntity(
 // shabdo ki search waisi hi rahegi.
 // ---------------------------------------------------------------------------
 
-/**
- * Messages ka FTS5 index — `messages` table ke saath sync triggers se
- * juda hai (neeche SessionDB.create me lage hain).
- *
- * NOTE (build fix, 2026-12-08): pehle yaha `@Fts5(contentEntity = ...)`
- * tha — Room KSP use process hi nahi kar paya ([MissingType] error,
- * CI build #1/#2 dono wahi atke). Isliye standalone FTS table hai aur
- * sync ka kaam teen triggers karte hain — asar hu-ba-hu waisa hi hai:
- * message bane/badle/mite toh index khud saath chalta hai.
- */
-@Fts5
-@Entity(tableName = "messagesFts")
-data class MessageFts(
-    // Room ka pakka niyam: FTS table ka rowid sirf Int hota hai
-    // (Long rakhne par KSP [MissingType] deta hai — build #3 se seekha).
-    @PrimaryKey @ColumnInfo(name = "rowid") val rowid: Int,
-    @ColumnInfo(name = "content") val content: String?
-)
+// ---------------------------------------------------------------------------
+// FTS5 — Kadam 4. Khoj wali table (messagesFts) Room entity NAHI hai:
+// Room ka KSP processor @Fts5 entity par [MissingType] error se atka
+// raha (CI build #1-#4, contentEntity aur standalone dono roop aazmaye).
+// Isliye table SessionDB.create ke onCreate me seedhi SQL se banti hai
+// (CREATE VIRTUAL TABLE ... USING fts5) aur sync ke liye teen trigger
+// lage hain. Search SessionManager me raw query se hoti hai.
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // DAO — session_db.py ke saaf API ka Kotlin roop (signatures)
@@ -202,26 +191,8 @@ interface SessionDao {
     @Query("SELECT COUNT(*) FROM messages WHERE sessionId = :sessionId")
     suspend fun countMessages(sessionId: String): Int
 
-    /**
-     * FTS5 search — saare sessions me. Query FTS5 MATCH andaaz me
-     * honi chahiye (jaise "budget OR kharcha" ya "\"exact phrase\"").
-     * rank se kram — sabse relevant pehle.
-     */
-    @Query(
-        "SELECT messages.* FROM messages JOIN messagesFts " +
-            "ON messages.id = messagesFts.rowid " +
-            "WHERE messagesFts MATCH :query ORDER BY rank LIMIT :limit"
-    )
-    suspend fun searchMessages(query: String, limit: Int = 20): List<MessageEntity>
-
-    /** Ek session ke andar FTS5 search. */
-    @Query(
-        "SELECT messages.* FROM messages JOIN messagesFts " +
-            "ON messages.id = messagesFts.rowid " +
-            "WHERE messages.sessionId = :sessionId AND messagesFts MATCH :query " +
-            "ORDER BY rank LIMIT :limit"
-    )
-    suspend fun searchMessagesInSession(sessionId: String, query: String, limit: Int = 20): List<MessageEntity>
+    // FTS5 search yaha NAHI hai — messagesFts Room entity nahi hai,
+    // isliye khoj SessionManager me raw SQL se hoti hai (neeche dekho).
 }
 
 // ---------------------------------------------------------------------------
@@ -229,7 +200,7 @@ interface SessionDao {
 // ---------------------------------------------------------------------------
 
 @Database(
-    entities = [SystemPromptEntity::class, SessionEntity::class, MessageEntity::class, MessageFts::class],
+    entities = [SystemPromptEntity::class, SessionEntity::class, MessageEntity::class],
     version = 1,
     exportSchema = false
 )
@@ -252,6 +223,10 @@ abstract class SessionDB : RoomDatabase() {
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
+                        // Khoj wali FTS5 table — Room entity nahi, seedhi SQL.
+                        db.execSQL(
+                            "CREATE VIRTUAL TABLE IF NOT EXISTS messagesFts USING fts5(content)"
+                        )
                         db.execSQL(
                             "CREATE TRIGGER IF NOT EXISTS messages_fts_ai " +
                                 "AFTER INSERT ON messages BEGIN " +
