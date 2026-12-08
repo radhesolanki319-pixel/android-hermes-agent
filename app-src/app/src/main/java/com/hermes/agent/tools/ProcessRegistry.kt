@@ -14,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -119,8 +120,10 @@ class ProcessRegistry(
         persistOnRelease: Boolean
     ): BackgroundProcess {
         val id = "proc_" + UUID.randomUUID().toString().replace("-", "").take(12)
+        // Process.pid() compile-time par Android ke stub me nahi milta,
+        // isliye reflection se — API 26+ runtime par maujood hai.
         val pid = try {
-            process.pid()
+            Process::class.java.getMethod("pid").invoke(process) as? Long
         } catch (e: Exception) {
             null
         }
@@ -196,7 +199,7 @@ class ProcessRegistry(
             put("total_lines", lines.size)
             put("offset", startLine)
             put("count", page.size)
-            put("lines", buildJsonArray { for (line in page) add(line) })
+            put("lines", buildJsonArray { for (line in page) add(JsonPrimitive(line)) })
             if (session.outputDroppedBytes > 0) {
                 put("note", "Log 1 MB se zyada ho gaya — ${session.outputDroppedBytes} bytes chhode gaye.")
             }
