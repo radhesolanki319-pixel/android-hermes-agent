@@ -54,6 +54,15 @@ object Toolsets {
     /** Clarify wale auzaar (`clarify` — PARITY_LIST §6a; asal toolset naam bhi `clarify` hai). */
     const val CLARIFY = "clarify"
 
+    /** Code chalane wale auzaar (`execute_code` — PARITY_LIST §6a; asal toolset naam bhi `code_execution` hai). */
+    const val CODE_EXECUTION = "code_execution"
+
+    /** TTS wale auzaar (`text_to_speech` — PARITY_LIST §6a; asal toolset naam bhi `tts` hai). */
+    const val TTS = "tts"
+
+    /** Transcription wale auzaar (`transcribe_audio` — PARITY_LIST §6a; asal family `transcription_*` hai). */
+    const val TRANSCRIPTION = "transcription"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -80,9 +89,15 @@ object Toolsets {
      * PARITY_LIST §6a (clarify): `clarify` bhi yaha hai — model
      * beech me user se sawal pooch sake (pending sawal store +
      * API raaste; chat dialog WAITING_UI hai).
+     * PARITY_LIST §6a (execute_code): `code_execution` bhi yaha hai —
+     * model shell script chalaye (Python/RPC nahi — Android roop).
+     * PARITY_LIST §6a (text_to_speech): `tts` bhi yaha hai — model
+     * text ko audio file me badle (phone ka built-in engine).
+     * PARITY_LIST §6a (transcription): `transcription` bhi yaha hai —
+     * model audio file ko text me badle (cloud rasta; local nahi).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION)
 }

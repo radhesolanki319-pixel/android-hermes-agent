@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **74** (lagbhag 36%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **117** (lagbhag 57%) |
+| ✅ HAI (native me ban chuke) | **76** (lagbhag 37%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **115** (lagbhag 56%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -37,7 +37,7 @@ the; provider discovery aur plugin loader ke Android roop ban
 gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 32 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 35 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -157,9 +157,9 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **13 toolsets** (file, android, memory, skills,
+hain. Native app me **16 toolsets** (file, android, memory, skills,
 cronjob, session_search, terminal, web, todo, vision, image_gen,
-plugins, clarify) aur **32 tools** hain.
+plugins, clarify, code_execution, tts, transcription) aur **35 tools** hain.
 
 ### 6a. Core tools
 
@@ -180,12 +180,12 @@ plugins, clarify) aur **32 tools** hain.
 - ✅ `image_generate` — `tools/ImageGenerateTool.kt` (text-to-image, chune hue provider ke OpenAI-compatible `/images/generations` se; koi default model nahi; tasveer `agent-files/images/` me save; edit/reference abhi nahi — saaf galti; 8 plugin providers §12 baad me)
 - 🔨 `video_analyze`
 - 🔨 `video_generate` + `xai_video_edit` + `xai_video_extend`
-- 🔨 `text_to_speech` — Android ke apne TTS se ya cloud providers se (§11 voice)
-- 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family)
+- ✅ `text_to_speech` — `tools/TextToSpeechTool.kt` (phone ka built-in TextToSpeech engine, `synthesizeToFile` se WAV `agent-files/audio/` me; 4000 chars ke chunks, jumlo ki seema par — kabhi chupchaap kata nahi; speed 0.25–4.0; `instructions` local engine par lagu nahi — saaf likha; cloud providers §11 me baaki)
+- 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family) — **cloud rasta ban gaya:** `tools/TranscribeAudioTool.kt` + `providers/OpenAiClient.kt` (`audioTranscription` — chune hue provider ke `/audio/transcriptions` par multipart upload, model arg zaroori, key sirf Settings se, 25 MB cap) — **baaki:** local whisper / whisper.cpp (on-device binary nahi) + streaming transcription
 - ✅ `todo_list` (kaam ki soochi) — `tools/TodoTool.kt` (in-memory, revisioned, merge/replace, parent nesting, 256 items cap, 4000 chars per item; compression ke baad sakriya list dobara inject — `agent/HermesAgent.kt`)
 - ✅ `session_search` tool (model purani baatein khoje) — `core/SessionSearchTool.kt` (discovery/scroll/read/browse — chaaro roop, FTS5)
 - ✅ `clarify` (agent beech me sawal poochhe) — `tools/ClarifyTool.kt` (asal `clarify_tool.py` ka roop: ek call me 1-5 sawal; har sawal 4 choices tak, pehle choice par "(Recommended)" nishan — asal `mark_recommended`; multi_select; open-ended; validation asal jaisi — khaali sawal/poori-khaali choices par saaf galti, choice 8000 akshar cap) + `ClarifyStore` (ApprovalGate wala intezaar-dhancha: pending StateFlow + CompletableDeferred jawab; asal gateway default 3600s timeout; turn cancel par intezaar tut-ta hai) + API raaste `GET /v1/clarify/pending`, `POST /v1/clarify/{id}/answer`, `POST /v1/clarify/{id}/cancel` — natija asal `_result` jaisa {responses, outcome: submitted/cancelled/timed_out}, jawab se "(Recommended)" nishan utar kar aata hai. ⚠️ **WAITING_UI:** app ki chat screen par sawal wala dialog abhi nahi bana — chat turn ka jawab abhi API se hi mil sakta hai; dialog UI wala hissa baaki hai
-- 🔨 `execute_code` (code chalana) — sandbox me seemit roop ban sakta hai
+- ✅ `execute_code` (code chalana) — `tools/ExecuteCodeTool.kt` (Android roop: shell script — `/system/bin/sh`, terminal wala sandbox + driver, `cd`/`export` sajha; timeout default 300s/max 600s; stdout 50,000 bytes head/tail + spill file, stderr 10,000 bytes; `tool_calls_made` hamesha 0. **Python nahi hai — `hermes_tools` RPC bhi nahi**; ApprovalGate code ko terminal jaisa jaanchta hai)
 - ✅ `cronjob_manage` tool (model khud cron job banaye) — `cron/CronJobTool.kt` (create/list/update/pause/resume/remove/run; run background me, transient prompt ke saath)
 - 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
 - 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
@@ -231,7 +231,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 32, 🔨 21, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 34, 🔨 19, 🚫 5**
 
 ---
 
@@ -400,7 +400,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
-| 6. Tools | 58 | 32 | 21 | 5 |
+| 6. Tools | 58 | 34 | 19 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -411,7 +411,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **74** | **117** | **15** |
+| **KUL** | **206** | **76** | **115** | **15** |
 
 ---
 

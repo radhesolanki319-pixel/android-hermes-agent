@@ -135,6 +135,12 @@ class ApprovalGate {
                 val command = with(ToolJson) { parseArgs(argsJson).string("command") }
                 if (command == null) ApprovalRisk.ALLOWED else classifyCommand(command)
             }
+            // execute_code (PARITY_LIST §6a) — script ka code bhi wahi
+            // jaanch se guzarta hai (asal check_execute_code_guard jaisa).
+            "execute_code" -> {
+                val code = with(ToolJson) { parseArgs(argsJson).string("code") }
+                if (code == null) ApprovalRisk.ALLOWED else classifyCommand(code)
+            }
             else -> ApprovalRisk.ALLOWED
         }
     }

@@ -31,6 +31,7 @@ import com.hermes.agent.tools.AndroidTools2
 import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.ClarifyTool
+import com.hermes.agent.tools.ExecuteCodeTool
 import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
@@ -38,8 +39,10 @@ import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ProcessManageTool
 import com.hermes.agent.tools.ProcessRegistry
 import com.hermes.agent.tools.TerminalTool
+import com.hermes.agent.tools.TextToSpeechTool
 import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.ToolRegistry
+import com.hermes.agent.tools.TranscribeAudioTool
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
@@ -137,6 +140,10 @@ class HermesApp : Application() {
      * PARITY_LIST §6a (clarify): `clarify` bhi — agent beech me
      * user se sawal poochhe (pending store + API raaste; chat
      * dialog WAITING_UI); kul 32 tools.
+     * PARITY_LIST §6a (code/voice): `execute_code` bhi (shell-script
+     * roop — Python/RPC nahi) + `text_to_speech` bhi (phone ka
+     * built-in TTS engine, WAV file) + `transcribe_audio` bhi
+     * (cloud rasta — local whisper nahi); kul 35 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -172,6 +179,13 @@ class HermesApp : Application() {
             )
             registry.register(PluginsListTool(pluginRegistry))
             registry.register(ClarifyTool(clarifyStore))
+            registry.register(ExecuteCodeTool(this, fileToolsRoot))
+            registry.register(TextToSpeechTool(this, fileToolsRoot))
+            registry.register(
+                TranscribeAudioTool(
+                    openAiClient, providerKeyStore, providerConfigStore, fileToolsRoot
+                )
+            )
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.

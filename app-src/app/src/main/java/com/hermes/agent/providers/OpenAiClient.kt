@@ -15,9 +15,12 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
@@ -117,8 +120,13 @@ data class ChatCompletionResponse(
     fun firstContent(): String? = choices.firstOrNull()?.message?.content
 }
 
+/** Audio transcription ka jawab — OpenAI `/audio/transcriptions` roop. */
 @Serializable
-data class ModelDto(val id: String)
+data class TranscriptionResponse(
+    val text: String? = null,
+    val language: String? = null,
+    val duration: Double? = null
+)
 
 @Serializable
 data class ModelListResponse(val data: List<ModelDto> = emptyList())
@@ -260,6 +268,55 @@ class OpenAiClient(
     }
 
     /**
+     * Audio transcription — `transcribe_audio` ke liye.
+     *
+     * OpenAI-compatible `/audio/transcriptions` (multipart: file +
+     * model + optional language). Badi file par call timeout 300s
+     * hai. HTTP error par exception; khaali text par khaali jawab.
+     */
+    suspend fun audioTranscription(
+        baseUrl: String,
+        apiKey: String?,
+        model: String,
+        audioFile: File,
+        language: String? = null
+    ): TranscriptionResponse = withContext(Dispatchers.IO) {
+        val client = okHttp.newBuilder()
+            .callTimeout(TRANSCRIPTION_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "file",
+                audioFile.name,
+                audioFile.asRequestBody(AUDIO_MEDIA_TYPE)
+            )
+            .addFormDataPart("model", model)
+            .apply {
+                if (!language.isNullOrBlank()) {
+                    addFormDataPart("language", language.trim())
+                }
+            }
+            .build()
+        val httpRequest = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/audio/transcriptions")
+            .applyBearer(apiKey)
+            .post(body)
+            .build()
+        client.newCall(httpRequest).execute().use { response ->
+            val raw = response.body?.string() ?: ""
+            if (!response.isSuccessful) {
+                throw OpenAiClientException(
+                    response.code,
+                    "audio transcription failed: HTTP ${response.code} — " +
+                        raw.take(ERROR_BODY_PREVIEW_CHARS)
+                )
+            }
+            json.decodeFromString<TranscriptionResponse>(raw)
+        }
+    }
+
+    /**
      * Streaming chat completion — SSE `data:` lines se content ke tukde
      * Flow me aate hain; `[DONE]` par khatm. HTTP error par exception.
      */
@@ -314,8 +371,10 @@ class OpenAiClient(
 
     companion object {
         private const val FETCH_MODELS_TIMEOUT_SECONDS = 8L
+        private const val TRANSCRIPTION_TIMEOUT_SECONDS = 300L
         private const val ERROR_BODY_PREVIEW_CHARS = 300
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val AUDIO_MEDIA_TYPE = "audio/*".toMediaType()
 
         fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .callTimeout(120, TimeUnit.SECONDS)

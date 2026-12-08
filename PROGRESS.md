@@ -5,9 +5,55 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~19:55 IST)
+## Haal (2026-12-08 ~21:55 IST)
 
-- **Is run (2026-12-08 ~19:55 IST) — §6a `vision_analyze` + `image_generate` POORE (code) + `todo_list` ka atka kaam poora:**
+- **Is run (2026-12-08 ~21:55 IST) — §6a `execute_code` + `text_to_speech`
+  POORE (code) + transcription family ka cloud rasta bana:**
+  kul **35 tools** (32 → 35). PARITY_LIST ginati: **✅ 76, 🔨 115, 🚫 15**
+  (kul 206; line-ginati se milayi — legend ki 3 lines alag; §6: ✅ 34,
+  🔨 19, 🚫 5).
+  - `tools/ExecuteCodeTool.kt` (naya): `execute_code` — Android roop
+    shell script hai (Python nahi hai): `/system/bin/sh`, terminal
+    wala sandbox + driver (`TerminalTool.DRIVER`) — `cd`/`export`
+    terminal ke saath sajha. Timeout default 300s (asal), max 600s;
+    stdout 50,000 bytes (40% head / 60% tail, rolling tail buffer —
+    lambi output me bhi asli aakhri hissa) + spill file
+    `exec/stdout-<sha12>.txt` (2 MB tak); stderr 10,000 bytes;
+    `tool_calls_made` hamesha 0 (RPC nahi hai — saaf likha). `language`
+    "python" par saaf galti; `task_id` sirf script file ka naam;
+    `reset` bekaar (koi persistent kernel nahi — natije me likha).
+    ApprovalGate me `execute_code` branch — code ko terminal jaisa
+    `classifyCommand` jaanchta hai (hardline kabhi nahi).
+  - `tools/TextToSpeechTool.kt` (naya): `text_to_speech` — phone ka
+    built-in TextToSpeech engine, `synthesizeToFile` se WAV
+    `agent-files/audio/` me; 4000 chars ke chunks (jumlo ki seema par,
+    kabhi chupchaap kata nahi); speed 0.25–4.0; `instructions` local
+    engine par lagu nahi (saaf likha); `provider` sirf "android" —
+    cloud providers §11 me baaki; `voice_compatible` false (local WAV
+    voice bubble nahi banti). Sunne ke liye `android_media` play_audio.
+  - `tools/TranscribeAudioTool.kt` (naya) + `providers/OpenAiClient.kt`
+    me `audioTranscription` (multipart `/audio/transcriptions`):
+    `transcribe_audio` ka **cloud rasta** — chune hue provider ka model
+    (arg zaroori, jaise `whisper-1`; koi default nahi), key sirf
+    Settings/Keystore se, file sirf sandbox me, 25 MB cap.
+    `provider="local"` par saaf galti (whisper.cpp on-device nahi).
+    ⚠️ Transcription family wali line **🔨 hi rahegi** — local whisper /
+    whisper.cpp + streaming abhi baaki hain.
+  - Wiring: `Toolsets` me naye `code_execution` + `tts` +
+    `transcription` (API_SERVER + ALL me); `HermesApp` me teeno
+    register (kul 35 tools).
+  - Khud jaanch: teeno nayi files dobara padhi — 1 asal galti pakdi aur
+    sudhaari (execute_code reader me lambi output ka asli tail kho
+    jata — rolling tail buffer lagaya); template-aware scanner se
+    saari 63 .kt files braces/parens balanced (purana stripper 2 files
+    par nested-quote template se dhokha khata tha — HEAD me bhi wahi
+    ginati, isliye artifact hai, galti nahi); teeno schema JSON parse
+    OK; koi TODO baaki nahi; code me koi baked key nahi. **Local
+    compile nahi ho sakta (VM par Gradle daemon nahi chalta — pakki
+    baat); compile ki jaanch CI par hogi jab workflow lagega.**
+  - Raat ka run — user ko update nahi bheja (21:30–06:30 chup); subah
+    06:30 ke baad wala pehla run raat ki pragati ek saath batayega.
+- **Is run (2026-12-08 ~19:55 IST)** — §6a `vision_analyze` + `image_generate` POORE (code) + `todo_list` ka atka kaam poora:**
   kul **30 tools** (28 → 30). PARITY_LIST ginati: **✅ 70, 🔨 119, 🚫 17**
   (kul 206; line-ginati se milayi — legend ki 3 lines alag; pehle
   todo_list wali line session_search se judi hui thi — alag kar di).
@@ -675,7 +721,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. **Key entry UI Kadam 7 me ban gaya** (settings screen — provider/model/key). Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
 | 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
-| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. **§6a follow-up #2 POORA (2026-12-08 ~18:15 IST):** `terminal` (sandbox shell, cd/export persist) + `process_manage` (background: poll/log/wait/kill/write/submit/close, notify/watch/heartbeat) — kul 25 tools. **§6a follow-up #3 POORA (2026-12-08 ~19:37 IST):** `web_search` + `web_extract` (keyless DuckDuckGo rasta) — kul 27 tools. **§6a follow-up #4 POORA (2026-12-08 ~19:55 IST):** `todo_list` (atka kaam poora — missing import + validate placeholder + compression ke baad injection wiring) + `vision_analyze` (tasveer dekhna) + `image_generate` (text-to-image) — **kul 30 tools**. |
+| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. **§6a follow-up #2 POORA (2026-12-08 ~18:15 IST):** `terminal` (sandbox shell, cd/export persist) + `process_manage` (background: poll/log/wait/kill/write/submit/close, notify/watch/heartbeat) — kul 25 tools. **§6a follow-up #3 POORA (2026-12-08 ~19:37 IST):** `web_search` + `web_extract` (keyless DuckDuckGo rasta) — kul 27 tools. **§6a follow-up #4 POORA (2026-12-08 ~19:55 IST):** `todo_list` (atka kaam poora — missing import + validate placeholder + compression ke baad injection wiring) + `vision_analyze` (tasveer dekhna) + `image_generate` (text-to-image) — **kul 30 tools**. **§6a follow-up #5 POORA (2026-12-08 ~21:55 IST):** `execute_code` (shell-script roop — Python/RPC nahi) + `text_to_speech` (phone ka built-in TTS, WAV file) + `transcribe_audio` ka cloud rasta (local whisper/streaming baaki) — **kul 35 tools**. |
 | 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
 | 7 — Persona | 🔶 Chal raha | **Code poora** — Persona (JARVIS/Boss defaults hu-ba-hu) + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf on/off config (default band) + settings screen (pehchan + provider/key + camera anumati). Bacha: **phone par asal saboot** (settings se naam/tone badalne par agle turn ke jawab me badlaav + persona file import karke pehchan hu-ba-hu + Gemini 1.x/2.x model par niyam) — CI build ke baad. |
 | 8 — Background kaam | 🔶 Chal raha | **Code poora** — schedule parser (once/interval/cron + natural phrases; mirror test 170 cases pass) + jobs/executions store (jobs.json) + runner (claim → agent turn → notification delivery → hisaab) + WorkManager 15-min tick + exact alarm + boot receiver + jobs UI. Bacha: **phone par asal saboot** (tay waqt par kaam chale + natija notification/session me mile + restart ke baad schedule bache) — CI build ke baad. Seema: script/monitor/context_from jobs nahi bante; deliver sirf local; per-job toolsets/reasoning abhi lagu nahi. |
@@ -694,11 +740,13 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- **§6a core tools, list ke order se (aage)** — `clarify` (agent
-  beech me sawal poochhe) + `execute_code` (seemit sandbox); phir
-  `text_to_speech` + transcription family (local whisper / cloud /
-  streaming). `vision_analyze` / `image_generate` / `todo_list`
-  **poore ho gaye (is run)**.
+- **§6a core tools, list ke order se (aage)** — `video_analyze` +
+  `video_generate` (+ `xai_video_edit` / `xai_video_extend`) — video
+  dekhna/banana (image_generate jaisa rasta, provider endpoints se);
+  phir `skill_manage` (skill banana/badalna/mitana + suraksha jaanch),
+  phir browser tools (kul 18 — Android WebView se), phir Kanban tools
+  (kul 14). `execute_code` / `text_to_speech` **poore ho gaye (is run)**;
+  transcription family ka cloud rasta ban gaya, local/streaming baaki.
 - **17 🚫 hisse:** doosra Claude Code alag copy (project-repo-17) me
   un par laga hai (user order 2026-12-08 ~19:56 IST) — is cron se
   unki lines ko chhuna NAHI hai (takraav na ho); jab woh copy milegi
@@ -845,3 +893,14 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   nishan lagata hai — user ka naam kabhi overwrite nahi).
   Kul 32 tools; PARITY_LIST ✅ 74 / 🔨 117 / 🚫 15 — line-ginati
   se milayi (75/118/16 minus 3 legend).
+
+- 2026-12-08 ~21:55 IST — §6a execute_code + text_to_speech poore
+  (code) + transcribe_audio ka cloud rasta: ExecuteCodeTool.kt
+  (shell-script roop — Python/RPC nahi; terminal sandbox + driver;
+  stdout 50k head/tail + spill, stderr 10k), TextToSpeechTool.kt
+  (phone ka built-in TTS, WAV file, 4000-char chunks),
+  TranscribeAudioTool.kt + OpenAiClient.audioTranscription (cloud
+  /audio/transcriptions; local whisper/streaming baaki).
+  Kul 35 tools; PARITY_LIST ✅ 76 / 🔨 115 / 🚫 15 — line-ginati
+  se milayi (legend ki 3 lines alag). Raat ka run — user ko update
+  nahi bheja (21:30–06:30 chup).
