@@ -2,6 +2,7 @@ package com.hermes.agent.providers
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -46,20 +47,28 @@ import java.util.concurrent.TimeUnit
 
 @Serializable
 data class ToolCallDto(
-    val id: String,
+    /** Streaming tukdo me id pehle tukde me hi aati hai — baad wale
+     * tukdo me khaali hoti hai, isliye default "" (accumulator bharta hai). */
+    val id: String = "",
     val type: String = "function",
+    /** Streaming me parallel tool calls ki pehchan (delta ka `index`). */
+    val index: Int? = null,
     val function: FunctionCallDto
 )
 
 @Serializable
 data class FunctionCallDto(
-    val name: String,
-    val arguments: String
+    /** Streaming tukdo me naam/arguments adhoore aate hain — pehle
+     * tukde me naam, baad walo me sirf arguments ka hissa. */
+    val name: String = "",
+    val arguments: String = ""
 )
 
 @Serializable
 data class ChatMessageDto(
-    val role: String,
+    /** Streaming delta me role sirf pehle chunk me aata hai — baad
+     * wale chunks me role nahi hota, isliye default "assistant". */
+    val role: String = "assistant",
     val content: String? = null,
     @SerialName("tool_calls") val toolCalls: List<ToolCallDto>? = null,
     @SerialName("tool_call_id") val toolCallId: String? = null,
@@ -142,9 +151,15 @@ class OpenAiClientException(
 
 class OpenAiClient(
     private val okHttp: OkHttpClient = defaultHttpClient(),
+    // encodeDefaults=true — zaroori hai: ChatMessageDto.role ka default
+    // "assistant" hai (streaming delta me role aksar nahi aata), aur
+    // encodeDefaults=false hota toh provider ko bheje gaye assistant
+    // message se `role` hi gayab ho jata (galti se bhi default-baraabar
+    // field chhup jati hai). Defaults ke saath bheje gaye extra fields
+    // (stream:false, type:"function") OpenAI ke liye valid hain.
     private val json: Json = Json {
         ignoreUnknownKeys = true
-        encodeDefaults = false
+        encodeDefaults = true
         explicitNulls = false
     }
 ) {
@@ -385,14 +400,20 @@ class OpenAiClient(
     }
 
     /**
-     * Streaming chat completion — SSE `data:` lines se content ke tukde
-     * Flow me aate hain; `[DONE]` par khatm. HTTP error par exception.
+     * Streaming chat completion — SSE `data:` lines se poore chunk
+     * (delta + finish_reason + usage) Flow me aate hain; `[DONE]` par
+     * khatm. HTTP error par exception; kharab chunk chhoda jata hai
+     * (purana vyavhaar — ek toota chunk stream nahi todta).
+     *
+     * Asal roop: `agent/turn_api_call.py` ka
+     * `_interruptible_streaming_api_call` — Kotlin me Flow hi woh
+     * rasta hai (cancellation = stream rokna).
      */
-    fun chatCompletionStream(
+    fun chatCompletionChunkStream(
         baseUrl: String,
         apiKey: String?,
         request: ChatCompletionRequest
-    ): Flow<String> = flow {
+    ): Flow<ChatCompletionResponse> = flow {
         val streamRequest = request.copy(stream = true)
         val bodyJson = json.encodeToString(ChatCompletionRequest.serializer(), streamRequest)
         val httpRequest = Request.Builder()
@@ -424,9 +445,25 @@ class OpenAiClient(
                 } catch (e: Exception) {
                     continue // Adhoora/kharab chunk chhodo, stream chalta rahe.
                 }
-                val delta = chunk.choices.firstOrNull()?.delta?.content
-                if (!delta.isNullOrEmpty()) emit(delta)
+                emit(chunk)
             }
+        }
+    }.flowOn(Dispatchers.IO)
+
+    /**
+     * Streaming chat completion — sirf content ke tukde (Flow<String>).
+     * Pehle yahi ekmatra streaming rasta tha; ab yeh chunk stream ke
+     * upar bana hai (vyavhaar waisa ka waisa — agent loop chunk stream
+     * seedha istemal karta hai, kyunki use tool-call delta bhi chahiye).
+     */
+    fun chatCompletionStream(
+        baseUrl: String,
+        apiKey: String?,
+        request: ChatCompletionRequest
+    ): Flow<String> = flow {
+        chatCompletionChunkStream(baseUrl, apiKey, request).collect { chunk ->
+            val delta = chunk.choices.firstOrNull()?.delta?.content
+            if (!delta.isNullOrEmpty()) emit(delta)
         }
     }.flowOn(Dispatchers.IO)
 

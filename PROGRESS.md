@@ -5,8 +5,81 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~23:58 IST)
+## Haal (2026-12-09 ~02:06 IST)
 
+- **Is run (2026-12-09 ~02:06 IST) — §1 streaming + §8 server SSE POORE (code):**
+  PARITY_LIST ginati: **✅ 80, 🔨 111, 🚫 15** (kul 206; line-ginati se
+  milayi — legend ki 3 lines alag; §1: ✅ 9, 🔨 19, 🚫 1; §8: ✅ 4,
+  🔨 10, 🚫 0). Server ab `stream:true` par mana nahi karta.
+  - `providers/OpenAiClient.kt`: `chatCompletionChunkStream` (naya) —
+    SSE `data:` lines se poore chunk (delta + finish_reason + usage)
+    Flow me; `chatCompletionStream` ab usi ke upar (vyavhaar waisa ka
+    waisa). DTO defaults: `ChatMessageDto.role` = "assistant",
+    `FunctionCallDto` name/arguments = "", `ToolCallDto.id` = "" +
+    `index` (streaming delta me role/id/naam aksar ek hi tukde me
+    aate hain — bina default ke chunk decode fail ho kar text kho
+    jata). ⚠️ Saath me pakda: role-default ke saath `encodeDefaults
+    = false` hota toh provider ko bheje gaye assistant message se
+    `role` hi gayab ho jata — client ka Json `encodeDefaults = true`
+    kar diya (extra fields stream:false/type:"function" valid hain).
+  - `agent/HermesAgent.kt`: `TurnStreamEvent` (TextDelta / ToolCalls /
+    TurnFinished) + `runConversationStreaming` (Flow) — wahi turn,
+    wahi lock, wahi retry/compression/tool-round/finalize; farak sirf
+    model call streaming hai (`callWithStream`: tool-call delta
+    `index` se jod kar poora; bina-naam tukda chhoda jata hai; aadhi
+    stream ke baad fail par retry NAHI — dobara bhejne se text dohra
+    jata; khaali jawab par RetryPolicy waisa ka waisa; usage na mile
+    toh token hisaab 0 — `stream_options.include_usage` nahi bheja,
+    taaki anjaane field par server mana na kare). Non-streaming
+    `runConversation` ka vyavhaar bilkul waisa ka waisa (sajha
+    `runTurnWithLock` + `ModelReply` roop).
+  - `gateway/HermesApiServer.kt`: `/v1/chat/completions` `stream:true`
+    par `text/event-stream` — OpenAI-andaaz chunk + aakhri chunk
+    `finish_reason`/usage + `data: [DONE]`; fail turn par SSE error
+    event; beech me fail par error event + `[DONE]`. SSE Json
+    `encodeDefaults=true` (pehle chunk se hi delta me role aaye).
+  - `ChatActivity.kt`: chat screen ab streaming se chalti hai —
+    bulbula tukde-tukde bharta hai (UI post 120ms throttle); auzaar
+    ki khabar chat me nahi dikhti; aakhri text TurnFinished se (wahi
+    jo pehle ek saath aata tha).
+  - Khud jaanch: chaaro files dobara padhi — 4 asal galti pakdi aur
+    sudhaari (OpenAiClient me `collect` import gayab; role-default
+    wala encodeDefaults jaal — upar dekho; bina-naam tool-call tukda
+    filter; fail turn par SSE me sirf "stop" aa raha tha — error
+    event lagaya); saari 66 .kt files braces/parens balanced
+    (template-aware scanner); koi TODO baaki nahi; code me koi baked
+    key nahi. **Local compile nahi ho sakta (VM par Gradle daemon
+    nahi chalta — pakki baat); compile ki jaanch CI par hogi jab
+    workflow lagega.**
+  - ⚠️ **MISSION LOOP KA `skill_manage` — STUB MILA (is run ne code
+    theek kiya, hissa ✅ NAHI kiya):** mission loop (round 20:25 UTC)
+    ne `tools/SkillManageTool.kt` likha + wiring + KUL table me 79
+    likh diya — par tool **stub hai** (create/edit/patch/delete/
+    write_file/remove_file sab sirf "staged" sandesh lautate hain,
+    kuch likhta/mitata nahi) aur **compile hi nahi hota tha** (4
+    galti: `ToolSets` — asal naam `Toolsets`; `ToolJson.boolean()` —
+    asal `bool()`; `ToolJson.ok(String)` — builder chahiye; delete
+    wale sandesh me Java wala `? :` ternary). Muse ne sirf compile
+    ki 4 galti sudhaari (file uski hi hai, kaam uska hi rahega) —
+    `skill_manage` line **🔨 hi rakhi** (asliyat: kuch banta nahi),
+    aur KUL ginati line-count se **80/111/15** rakhi (uski 79 wali
+    KUL-only badlav ko line-count se sudhaara). ⚠️ Uski nayi-khoj
+    wali baat: patch me `new_string` khaali ho toh code mana karta
+    hai, jabki schema kehta hai khaali = match mitana — uske round
+    ke liye chhoda hai. Uska naya round (20:32:56 UTC) ab
+    `manage_connections` / `send_message` par hai — meri streaming
+    files se takraav nahi.
+  - ⚠️ **LOOP WATCHDOG — VM phir restart hua (PAANCHVI baar):**
+    `uptime` sirf 18 min (20:25 UTC) — dono loop mare hue mile
+    (aakhri ROUND START 18:25 UTC, uske baad ROUND END nahi). Dono
+    dobara chalaye aur **alag exec call se verify kiya** — mission
+    bash 1817 + claude 3841 (purana round 20:32:41 UTC khatm hua,
+    naya round 20:32:56 UTC), 17-loop bash 2186 + claude 2188.
+    17-loop ki pehli setsid launch nahi lagi thi (log me ROUND
+    START nahi aaya) — dobara setsid se chalaya, phir verify kiya.
+    LOOP-STATUS file update ki.
+  - Raat ka run — user ko update nahi bheja (23:36 wale order se:
+    pure 206 pure hone tak koi update nahi).
 - **Is run (2026-12-08 ~23:58 IST) — §6a `video_analyze` POORA (code):**
   kul **37 tools** (36 → 37). PARITY_LIST ginati: **✅ 78, 🔨 113, 🚫 15**
   (kul 206; line-ginati se milayi — legend ki 3 lines alag; §6: ✅ 35,

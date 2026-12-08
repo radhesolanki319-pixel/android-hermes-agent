@@ -15,8 +15,10 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.hermes.agent.agent.TurnRequest
 import com.hermes.agent.agent.TurnStatus
+import com.hermes.agent.agent.TurnStreamEvent
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.service.HermesService
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -31,7 +33,8 @@ import kotlinx.coroutines.runBlocking
  * in-process turn) — HTTP server is raaste me NAHI aata. Ek hi chat
  * session chalta hai (id SharedPreferences me; agent khud session
  * banata hai jab na ho). Purani baat-cheet khulte hi DB se wapas
- * dikhti hai.
+ * dikhti hai. Jawab streaming se aata hai (§1) — bulbula tukde-
+ * tukde bhar ta hai, "likh raha hai…" sirf shuru me dikhta hai.
  *
  * Provider/model/key kahin set na ho toh turn chalane ki koshish hi
  * nahi hoti — chat me ek saaf line aati hai ki Settings me key lagao.
@@ -198,28 +201,58 @@ class ChatActivity : Activity() {
         sendButton.isEnabled = false
         val sessionId = chatSessionId()
         Thread {
-            val replyText = try {
-                val result = runBlocking {
-                    app.hermesAgent.runConversation(
+            // §1 streaming — jawab ke tukde aate hi bulbule me bharte
+            // hain (120ms se zyada baar UI nahi chhedta); aakhri text
+            // TurnFinished se aata hai (wahi jo pehle ek saath aata tha).
+            val textSoFar = StringBuilder()
+            var lastUiPostMs = 0L
+            var finalText: String? = null
+            try {
+                runBlocking {
+                    app.hermesAgent.runConversationStreaming(
                         TurnRequest(
                             sessionId = sessionId,
                             userText = text,
                             source = "app"
                         )
-                    )
-                }
-                when (result.status) {
-                    TurnStatus.Completed, TurnStatus.Partial ->
-                        result.finalMessage?.content?.takeIf { it.isNotBlank() }
-                            ?: KHALI_JAWAB_LINE
-                    TurnStatus.Failed ->
-                        result.error?.takeIf { it.isNotBlank() }
-                            ?.let { "Jawab nahi aaya: $it" }
-                            ?: FAIL_LINE
+                    ).collect { event ->
+                        when (event) {
+                            is TurnStreamEvent.TextDelta -> {
+                                textSoFar.append(event.text)
+                                val now = System.currentTimeMillis()
+                                if (now - lastUiPostMs >= 120) {
+                                    lastUiPostMs = now
+                                    val snapshot = textSoFar.toString()
+                                    runOnUiThread {
+                                        typingBubble.text = snapshot
+                                        scrollToBottom()
+                                    }
+                                }
+                            }
+                            is TurnStreamEvent.ToolCalls -> {
+                                // Auzaar ki khabar chat me nahi dikhti.
+                            }
+                            is TurnStreamEvent.TurnFinished -> {
+                                val result = event.result
+                                finalText = when (result.status) {
+                                    TurnStatus.Completed, TurnStatus.Partial ->
+                                        result.finalMessage?.content?.takeIf { it.isNotBlank() }
+                                            ?: KHALI_JAWAB_LINE
+                                    TurnStatus.Failed ->
+                                        result.error?.takeIf { it.isNotBlank() }
+                                            ?.let { "Jawab nahi aaya: $it" }
+                                            ?: FAIL_LINE
+                                }
+                            }
+                        }
+                    }
                 }
             } catch (e: Exception) {
-                FAIL_LINE
+                if (finalText == null) finalText = FAIL_LINE
             }
+            val replyText = finalText
+                ?: textSoFar.toString().takeIf { it.isNotBlank() }
+                ?: KHALI_JAWAB_LINE
             runOnUiThread {
                 typingBubble.text = replyText
                 sending = false

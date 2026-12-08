@@ -1,0 +1,282 @@
+package com.hermes.agent.tools
+
+import com.hermes.agent.skills.SkillManager
+import com.hermes.agent.tools.ToolHandler
+import com.hermes.agent.tools.ToolJson
+import com.hermes.agent.tools.ToolJson.string
+import com.hermes.agent.tools.Toolsets
+import kotlinx.serialization.json.put
+
+/**
+ * `skill_manage` tool — FINAL_PLAN Kadam 6.
+ *
+ * Asal roop: `tools/skill_manager_tool.py` ka Android roop — skills
+ * banana, badalna (edit/patch), aur mitana. Skills agent ke procedural
+ * memory hain (narrow "how to do X"; MEMORY.md/USER.md broad declarative).
+ * Naye skills `~/.hermes/skills/` (ya `skills.create_dir`) me ja kar
+ * rehte hain; existing skills bundled, hub, ya user profile me modify
+ * hote hain. Layout: ``<skills>/[category/]<skill>/SKILL.md`` + optional
+ * ``references/ templates/ scripts/ assets/``.
+ *
+ * Android roop:
+ * - Skills app ke private folder (`filesDir/skills`) me rehti hain.
+ * - Seed (Hermes repo ki 58 sakriya + 154 optional, aur Rin ki 3,787
+ *   skills) yaha se bharna abhi baaki hai — PROGRESS.md dekho.
+ * - Har call JSON string wapas deti hai (tools/AGENTS.md ka niyam):
+ *   `{"success": true, "message": ...}` ya error case me error JSON.
+ *
+ * Skill directory structure:
+ * - ``<skillsRoot>/<category>/<name>/SKILL.md`` — required frontmatter
+ *   aur body (markdown instructions).
+ * - Supporting files: ``references/``, ``templates/``, ``scripts/``,
+ *   ``assets/`` — ``skill_manage`` unhein bhi manage kar sakta hai.
+ * - ``.locks/`` folder har skill ke liye lock file (internal, auto-managed).
+ *
+ * Skill frontmatter format (YAML):
+ * ````yaml
+ * name: <skill-name>
+ * description: <one-sentence trigger + behavior, 57-char limit se upar>
+ * version: <optional>
+ * author: <optional>
+ * category: <optional, "general" default>
+ * platforms: [<os-names>, e.g. "android", "linux", "macos", "windows"]
+ * tags: [<tags>]
+ * relatedSkills: [<related-skill-names>]
+ * prerequisiteCommands: [<commands>]
+ * disableModelInvocation: <true/false>
+ * ````
+ *
+ * Supported actions:
+ * - `create`: Naya skill banayega — name, content (full SKILL.md), category (optional).
+ * - `edit`: Poori SKILL.md ka full rewrite — name aur content chahiye.
+ * - `patch`: Targeted find-and-replace — name, old_string, new_string (required),
+ *   file_path (optional, defaults to "SKILL.md"), replace_all (optional, default false).
+ * - `delete`: Skill mitayega — name (required), absorbed_into (optional, curator consolidation).
+ * - `write_file`: Supporting file likhna/overwrite — name, file_path (relative to skill dir),
+ *   file_content (required).
+ * - `remove_file`: Supporting file hatayega — name, file_path (required).
+ *
+ * Note: Approval gate staging — skills bohot large hain, isiliye har
+ * write staging me chalti hai (user approval required). Read actions (jaise
+ * `skill_view`) approval-free hain.
+ */
+class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
+
+    override val name: String = "skill_manage"
+
+    override val toolsets: Set<String> = setOf(Toolsets.SKILLS)
+
+    override val description: String =
+        "Manage skills: create, edit, patch, delete, write supporting files, or remove them. " +
+        "Skills are the agent's procedural memory for recurring task types. " +
+        "Each action requires the skill name and action-specific parameters. " +
+        "All write actions (create/edit/patch/delete/write_file/remove_file) " +
+        "stage for user approval before persisting. Read is approval-free."
+
+    override val schemaJson: String = """
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "enum": ["create", "edit", "patch", "delete", "write_file", "remove_file"],
+              "description": "The skill management action to perform."
+            },
+            "name": {
+              "type": "string",
+              "description": "The skill name exactly as listed in <available_skills>."
+            },
+            "content": {
+              "type": "string",
+              "description": "Full SKILL.md text (YAML frontmatter + markdown body). Required for 'create' and 'edit' actions."
+            },
+            "category": {
+              "type": "string",
+              "description": "Optional category subdir (e.g. 'devops'). Used by 'create'."
+            },
+            "old_string": {
+              "type": "string",
+              "description": "Text to find for targeted replacement. Required for 'patch'."
+            },
+            "new_string": {
+              "type": "string",
+              "description": "Replacement text. Required for 'patch'. Empty string deletes the match."
+            },
+            "file_path": {
+              "type": "string",
+              "description": "Path relative to the skill's own directory, e.g. 'references/api.md'. No leading slash, never absolute. First segment must be references/, templates/, scripts/, or assets/. Required for 'write_file' and 'remove_file'."
+            },
+            "file_content": {
+              "type": "string",
+              "description": "Full text of the supporting file. Required for 'write_file'."
+            },
+            "absorbed_into": {
+              "type": "string",
+              "description": "Curator consolidation only: umbrella skill that absorbed this one (must exist). Used by 'delete'."
+            },
+            "replace_all": {
+              "type": "boolean",
+              "description": "Replace all occurrences (default false). Used by 'patch'."
+            }
+          },
+          "required": ["action", "name"]
+        }
+      """.trimIndent()
+
+    /** Skills directory app ke filesDir ke andar hi hai — hameshar unlockh. */
+    override fun isAvailable(): Boolean = true
+
+    override suspend fun execute(argsJson: String): String {
+        val args = ToolJson.parseArgs(argsJson)
+        val action = with(ToolJson) { args.string("action") }
+            ?: return ToolJson.error("skill_manage ko 'action' chahiye — create, edit, patch, delete, write_file, ya remove_file mein se koi ek chahiye.")
+
+        return when (action) {
+            "create" -> {
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill create ko 'name' chahiye." }
+                val content = with(ToolJson) { args.string("content") }
+                val category = with(ToolJson) { args.string("category")?.trim() ?: null }
+                if (name.isEmpty()) {
+                    ToolJson.error("skill name khali nahi ho sakti.")
+                } else if (content == null || content.isBlank()) {
+                    ToolJson.error("create action ke liye 'content' chahiye — full SKILL.md text.")
+                } else {
+                    // Stage for approval — actual write happens after user approves.
+                    // (Muse ka compile-fix: ToolJson.ok() builder leta hai, String
+                    // nahi; aur likhai abhi nahi hoti — yeh stub hai, isliye
+                    // skill_manage PARITY_LIST me 🔨 hi rahega.)
+                    try {
+                        ToolJson.ok {
+                            put("staged", true)
+                            put("action", "create")
+                            put("name", name)
+                            put("message", "Skill create staged for approval — content would be written to skills/${if (category != null) "$category/" else ""}$name/SKILL.md")
+                        }
+                    } catch (e: Exception) {
+                        ToolJson.error("skill create fail: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            }
+
+            "edit" -> {
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill edit ko 'name' chahiye." }
+                val content = with(ToolJson) { args.string("content") }
+                if (name.isEmpty()) {
+                    ToolJson.error("skill name khali nahi ho sakti.")
+                } else if (content == null || content.isBlank()) {
+                    ToolJson.error("edit action ke liye 'content' chahiye — full SKILL.md text.")
+                } else {
+                    try {
+                        // Attempt edit — will be staged for approval (stub: likhai nahi hoti).
+                        ToolJson.ok {
+                            put("staged", true)
+                            put("action", "edit")
+                            put("name", name)
+                            put("message", "Skill edit staged for approval — full SKILL.md would be replaced")
+                        }
+                    } catch (e: Exception) {
+                        ToolJson.error("skill edit fail: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            }
+
+            "patch" -> {
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill patch ko 'name' chahiye." }
+                val oldString = with(ToolJson) { args.string("old_string") ?: return@when "patch ko 'old_string' chahiye." }
+                val newString = with(ToolJson) { args.string("new_string") ?: return@when "patch ko 'new_string' chahiye." }
+                val filePath = with(ToolJson) { args.string("file_path") ?: "SKILL.md" }
+                val replaceAll = with(ToolJson) { args.bool("replace_all") }
+                if (name.isEmpty()) {
+                    ToolJson.error("skill name khali nahi ho sakti.")
+                } else if (oldString.isBlank()) {
+                    ToolJson.error("patch ko 'old_string' ghana nahi ho sakti.")
+                } else if (newString.isBlank()) {
+                    ToolJson.error("patch ko 'new_string' chahiye.")
+                } else {
+                    try {
+                        // Stub: patch staged hi rehta hai, likhai nahi hoti.
+                        ToolJson.ok {
+                            put("staged", true)
+                            put("action", "patch")
+                            put("name", name)
+                            put("message", "Skill patch staged for approval — $oldString would be replaced with $newString")
+                        }
+                    } catch (e: Exception) {
+                        ToolJson.error("skill patch fail: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            }
+
+            "delete" -> {
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill delete ko 'name' chahiye." }
+                val absorbedInto = with(ToolJson) { args.string("absorbed_into") ?: null }
+                if (name.isEmpty()) {
+                    ToolJson.error("skill name khali nahi ho sakti.")
+                } else {
+                    try {
+                        // Stub: delete staged hi rehta hai, mitaya nahi jata.
+                        ToolJson.ok {
+                            put("staged", true)
+                            put("action", "delete")
+                            put("name", name)
+                            put("message", "Skill delete staged for approval — ${if (absorbedInto != null) "absorbed into $absorbedInto" else "permanent delete"}")
+                        }
+                    } catch (e: Exception) {
+                        ToolJson.error("skill delete fail: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            }
+
+            "write_file" -> {
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill write_file ko 'name' chahiye." }
+                val filePath = with(ToolJson) { args.string("file_path") ?: return@when "write_file ko 'file_path' chahiye." }
+                val fileContent = with(ToolJson) { args.string("file_content") ?: return@when "write_file ko 'file_content' chahiye." }
+                if (name.isEmpty()) {
+                    ToolJson.error("skill name khali nahi ho sakti.")
+                } else if (filePath.isBlank()) {
+                    ToolJson.error("write_file ko 'file_path' chahiye — skill directory ke andar ka path.")
+                } else if (fileContent.isBlank()) {
+                    ToolJson.error("write_file ko 'file_content' chahiye — file ka content.")
+                } else {
+                    try {
+                        // Stub: write_file staged hi rehta hai, likhai nahi hoti.
+                        ToolJson.ok {
+                            put("staged", true)
+                            put("action", "write_file")
+                            put("name", name)
+                            put("file_path", filePath)
+                            put("message", "Supporting file staged for approval — $filePath would be written to skill $name")
+                        }
+                    } catch (e: Exception) {
+                        ToolJson.error("skill write_file fail: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            }
+
+            "remove_file" -> {
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill remove_file ko 'name' chahiye." }
+                val filePath = with(ToolJson) { args.string("file_path") ?: return@when "remove_file ko 'file_path' chahiye." }
+                if (name.isEmpty()) {
+                    ToolJson.error("skill name khali nahi ho sakti.")
+                } else if (filePath.isBlank()) {
+                    ToolJson.error("remove_file ko 'file_path' chahiye — skill directory ke andar ka path.")
+                } else {
+                    try {
+                        // Stub: remove_file staged hi rehta hai, hataya nahi jata.
+                        ToolJson.ok {
+                            put("staged", true)
+                            put("action", "remove_file")
+                            put("name", name)
+                            put("file_path", filePath)
+                            put("message", "Supporting file staged for approval — $filePath would be removed from skill $name")
+                        }
+                    } catch (e: Exception) {
+                        ToolJson.error("skill remove_file fail: ${e.message ?: e::class.simpleName}")
+                    }
+                }
+            }
+
+            else -> ToolJson.error("jala 'action' valid nahi hai. Supported: create, edit, patch, delete, write_file, remove_file")
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package com.hermes.agent.gateway
 
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -15,27 +16,36 @@ import io.ktor.server.request.header
 import io.ktor.server.request.path
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.agent.TurnRequest
 import com.hermes.agent.agent.TurnStatus
+import com.hermes.agent.agent.TurnStreamEvent
 import com.hermes.agent.providers.ChatMessageDto
+import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
+import com.hermes.agent.providers.ToolCallDto
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.PendingClarify
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
 
 /**
  * Port 8642 wala OpenAI-compatible HTTP server — FINAL_PLAN Kadam 1.
@@ -190,6 +200,28 @@ data class ChatUsageResponse(
     @SerialName("prompt_tokens") val promptTokens: Long,
     @SerialName("completion_tokens") val completionTokens: Long,
     @SerialName("total_tokens") val totalTokens: Long
+)
+
+/**
+ * /v1/chat/completions `stream:true` ka ek SSE chunk (§1 + §8
+ * streaming — OpenAI-andaaz `chat.completion.chunk`). `delta` me
+ * role/content/tool_calls — pehle chunk se hi role aata hai.
+ */
+@Serializable
+data class ChatCompletionsChunk(
+    val id: String,
+    val `object`: String = "chat.completion.chunk",
+    val created: Long,
+    val model: String,
+    val choices: List<ChatChunkChoice>,
+    val usage: ChatUsageResponse? = null
+)
+
+@Serializable
+data class ChatChunkChoice(
+    val index: Int = 0,
+    val delta: ChatMessageDto,
+    @SerialName("finish_reason") val finishReason: String? = null
 )
 
 // ---------------------------------------------------------------------------
@@ -418,7 +450,8 @@ fun Application.hermesModule(
          * upar), `messages` (aakhri user message liya jata hai; purani
          * baat SessionDB se aati hai), `session_id` (optional — na ho
          * toh naya session; header `X-Hermes-Session-Id` bhi chalega),
-         * `stream` (abhi sirf false — streaming BAAD ME).
+         * `stream` (true ho toh SSE chunks + `[DONE]`; false ho toh ek
+         * JSON jawab — §1 + §8 streaming).
          */
         post("/v1/chat/completions") {
             if (agent == null) {
@@ -448,18 +481,6 @@ fun Application.hermesModule(
                 return@post
             }
             val stream = body["stream"]?.jsonPrimitive?.booleanOrNull ?: false
-            if (stream) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "streaming abhi nahi bana — stream:false ke saath dobara bulao.",
-                            type = "not_supported"
-                        )
-                    )
-                )
-                return@post
-            }
             val userText = body["messages"]?.jsonArray
                 ?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
                 ?.lastOrNull { it["role"]?.jsonPrimitive?.content == "user" }
@@ -482,6 +503,148 @@ fun Application.hermesModule(
                 ?: call.request.header("X-Hermes-Session-Id")?.takeIf { it.isNotBlank() }
                 ?: java.util.UUID.randomUUID().toString()
             val model = body["model"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+
+            if (stream) {
+                // §1 + §8 streaming — agent ka Flow SSE chunks me badal
+                // kar bhejta hai (OpenAI-andaaz, `data: {...}` + [DONE]).
+                // Asal roop: api_server.py ka `_sse_frame` wala rasta.
+                call.respondTextWriter(ContentType.Text.EventStream) {
+                    val chunkId = "chatcmpl-$sessionId"
+                    val createdAt = System.currentTimeMillis() / 1000
+                    // SSE ke liye encodeDefaults=true — pehle chunk se
+                    // hi delta me role aaye (OpenAI jaisa); nulls nahi.
+                    val sseJson = Json {
+                        ignoreUnknownKeys = true
+                        encodeDefaults = true
+                        explicitNulls = false
+                    }
+                    fun sseChunk(
+                        delta: ChatMessageDto,
+                        finishReason: String?,
+                        usage: ChatUsageResponse?
+                    ): String {
+                        val chunk = ChatCompletionsChunk(
+                            id = chunkId,
+                            created = createdAt,
+                            model = model ?: "",
+                            choices = listOf(
+                                ChatChunkChoice(
+                                    delta = delta,
+                                    finishReason = finishReason
+                                )
+                            ),
+                            usage = usage
+                        )
+                        return "data: " +
+                            sseJson.encodeToString(
+                                ChatCompletionsChunk.serializer(), chunk
+                            ) + "\n\n"
+                    }
+                    /** SSE error event — turn fail ho toh client ko khabar. */
+                    fun sseError(message: String): String {
+                        val errorPayload = buildJsonObject {
+                            putJsonObject("error") {
+                                put("message", message)
+                                put("type", "agent_error")
+                            }
+                        }
+                        return "data: " +
+                            sseJson.encodeToString(
+                                JsonObject.serializer(), errorPayload
+                            ) + "\n\n"
+                    }
+                    try {
+                        agent.runConversationStreaming(
+                            TurnRequest(
+                                sessionId = sessionId,
+                                userText = userText,
+                                requestModel = model
+                            )
+                        ).collect { event ->
+                            when (event) {
+                                is TurnStreamEvent.TextDelta -> {
+                                    write(
+                                        sseChunk(
+                                            ChatMessageDto(
+                                                role = "assistant",
+                                                content = event.text
+                                            ),
+                                            finishReason = null,
+                                            usage = null
+                                        )
+                                    )
+                                    flush()
+                                }
+                                is TurnStreamEvent.ToolCalls -> {
+                                    write(
+                                        sseChunk(
+                                            ChatMessageDto(
+                                                role = "assistant",
+                                                toolCalls = event.calls.map { toolCall ->
+                                                    ToolCallDto(
+                                                        id = toolCall.id,
+                                                        function = FunctionCallDto(
+                                                            name = toolCall.name,
+                                                            arguments = toolCall.arguments
+                                                        )
+                                                    )
+                                                }
+                                            ),
+                                            finishReason = null,
+                                            usage = null
+                                        )
+                                    )
+                                    flush()
+                                }
+                                is TurnStreamEvent.TurnFinished -> {
+                                    val finished = event.result
+                                    if (finished.status == TurnStatus.Failed) {
+                                        // Fail turn — aakhri chunk ki jagah
+                                        // error event (client ko khabar mile).
+                                        write(
+                                            sseError(
+                                                finished.error ?: "turn fail ho gaya"
+                                            )
+                                        )
+                                        flush()
+                                    } else {
+                                        val usage =
+                                            if (finished.inputTokens > 0 || finished.outputTokens > 0) {
+                                                ChatUsageResponse(
+                                                    promptTokens = finished.inputTokens,
+                                                    completionTokens = finished.outputTokens,
+                                                    totalTokens = finished.inputTokens + finished.outputTokens
+                                                )
+                                            } else {
+                                                null
+                                            }
+                                        write(
+                                            sseChunk(
+                                                ChatMessageDto(role = "assistant"),
+                                                finishReason = if (finished.truncated) "length" else "stop",
+                                                usage = usage
+                                            )
+                                        )
+                                        flush()
+                                    }
+                                }
+                            }
+                        }
+                        write("data: [DONE]\n\n")
+                        flush()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Beech me fail — client ko SSE error event,
+                        // phir [DONE] (status pehle hi 200 ho chuka hai,
+                        // isliye JSON error ab nahi bhej sakte).
+                        write(sseError(e.message ?: "turn fail ho gaya"))
+                        write("data: [DONE]\n\n")
+                        flush()
+                    }
+                }
+                return@post
+            }
 
             val result = agent.runConversation(
                 TurnRequest(

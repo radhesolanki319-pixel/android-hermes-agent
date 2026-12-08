@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **78** (lagbhag 38%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **113** (lagbhag 55%) |
+| ✅ HAI (native me ban chuke) | **80** (lagbhag 39%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **111** (lagbhag 54%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 113
+session, tools, skills padhna, persona, cron, chat screen. Baaki 111
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -57,7 +57,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Beech me turn rokna (interrupt) — `tools/InterruptBus.kt`, `HermesAgent.cancelTurn()`
 - ✅ Iteration budget (ek turn me model ko kitni baar bulana) — `HermesAgent.kt` (DEFAULT_MAX_ITERATIONS)
 - ✅ Settings badlo toh agle turn se nayi key/model (har call par taaza chunav) — `agent/ModelSelection.kt`
-- 🔨 Streaming jawab (model ke jawab tukdo-tukdo me aana) — client me SSE wala hissa hai (`providers/OpenAiClient.kt`), par agent loop aur server use istemal nahi karte; server `stream:true` par abhi mana karta hai
+- ✅ Streaming jawab (model ke jawab tukdo-tukdo me aana) — `agent/HermesAgent.kt` (`runConversationStreaming` + `callWithStream`: chunk stream se tukde jod kar poora jawab, `TextDelta`/`ToolCalls`/`TurnFinished` events; aadhi stream ke baad fail par retry nahi — dobara bhejne se text dohra jata) + `providers/OpenAiClient.kt` (`chatCompletionChunkStream`: poore SSE chunk Flow me; `chatCompletionStream` ab usi ke upar) + chat screen par bulbula live bharta hai (`ChatActivity.kt`)
 - 🔨 Compression Tier 2 (model se purani baat ka saar banwana) — `agent/conversation_compression*.py` ka kaam
 - 🔨 Micro/native compaction (provider ke apne compaction ka istemal)
 - 🔨 Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan)
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 8, 🔨 20, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 9, 🔨 19, 🚫 1**
 
 ---
 
@@ -259,7 +259,7 @@ register hain.** Neeche poori list hai.
 - ✅ API server ke mool routes (`/v1/chat/completions`, `/v1/models`, `/health`) — `gateway/HermesApiServer.kt` (Ktor, port 8642)
 - ✅ Server ki key Keystore me surakshit — `gateway/ServerKeyStore.kt`, `gateway/KeystoreCrypto.kt`
 - ✅ Foreground service (app peeche ho toh bhi server/agent zinda) — `service/HermesService.kt`
-- 🔨 Streaming SSE jawab server se — abhi server `stream:true` par saaf mana karta hai
+- ✅ Streaming SSE jawab server se — `gateway/HermesApiServer.kt` (`stream:true` par `text/event-stream`: OpenAI-andaaz chunk + aakhri chunk `finish_reason`/usage + `data: [DONE]`; fail turn par SSE error event; beech me fail par error event + `[DONE]`)
 - 🔨 `/v1/responses` wala rasta (ResponseStore ke saath)
 - 🔨 `/v1/runs` wala rasta (lambe kaam: events, beech me steer karna, rokna, approval)
 - 🔨 `/api/sessions` ka poora HTTP CRUD
@@ -271,7 +271,7 @@ register hain.** Neeche poori list hai.
 - 🔨 Outbound webhooks (ghatna hone par bahar sandesh bhejna — `agent/outbound_webhooks.py`)
 - 🔨 Hooks system (ghatnaon par apne script chalana — `hermes_cli/hooks.py`)
 
-**Ilaaka ginati: 14 hisse — ✅ 3, 🔨 11, 🚫 0**
+**Ilaaka ginati: 14 hisse — ✅ 4, 🔨 10, 🚫 0**
 
 ---
 
@@ -395,14 +395,14 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 8 | 20 | 1 |
+| 1. Agent loop | 29 | 9 | 19 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
 | 6. Tools | 58 | 35 | 18 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
-| 8. Gateway/API server | 14 | 3 | 11 | 0 |
+| 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 4 | 4 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
@@ -411,7 +411,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **78** | **113** | **15** |
+| **KUL** | **206** | **80** | **111** | **15** |
 
 ---
 

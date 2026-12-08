@@ -8,10 +8,12 @@ import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
+import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.providers.UsageDto
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.TodoStore
@@ -26,6 +28,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -43,6 +48,10 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * Pehle sirf OpenAI-compatible (chat_completions) rasta; Codex/
  * Anthropic-native raaste BAAD ME (FINAL_PLAN §2).
+ *
+ * §1 streaming: `runConversationStreaming` — model call SSE chunks
+ * se hoti hai (tukde `TextDelta` se, aakhir me `TurnFinished`); baaki
+ * loop (retry/compression/tool-round/finalize) wahi hai.
  *
  * Pakke niyam is loop me:
  * - Ek session par ek samay ek hi turn — saada Mutex lock (FINAL_PLAN §3c).
@@ -86,6 +95,40 @@ data class TurnResult(
     val compressionApplied: Boolean = false,
     val inputTokens: Long = 0,
     val outputTokens: Long = 0
+)
+
+/**
+ * Streaming turn ki ghatnayein (§1 streaming — PARITY_LIST).
+ *
+ * Server ka SSE rasta aur app ki chat screen dono yahi sunte hain:
+ * model ke jawab ke tukde aate hi milte hain, turn khatm hote hi
+ * aakhri natija milta hai. Tool round beech me chalta hai — uski
+ * khabar `ToolCalls` se milti hai (auzaar ka natija chat me nahi
+ * dikhta, sirf server client ko OpenAI-andaaz chunk me bhejta hai).
+ */
+sealed interface TurnStreamEvent {
+    /** Model ke jawab ka ek tukda (SSE delta jaisa). */
+    data class TextDelta(val text: String) : TurnStreamEvent
+
+    /** Model ne auzaar mange — poori list (id/naam/arguments poore). */
+    data class ToolCalls(val calls: List<ToolCall>) : TurnStreamEvent
+
+    /** Turn khatm — aakhri natija (Completed/Partial/Failed). */
+    data class TurnFinished(val result: TurnResult) : TurnStreamEvent
+}
+
+/** Model ke ek round ka natija — streaming aur non-streaming, ek roop. */
+private data class ModelReply(
+    val message: ChatMessageDto?,
+    val finishReason: String?,
+    val usage: UsageDto?
+)
+
+/** Streaming tool-call delta jodne ka hissa (index ke hisaab se). */
+private data class ToolCallAccumulator(
+    var id: String = "",
+    var name: String = "",
+    val arguments: StringBuilder = StringBuilder()
 )
 
 /** Ek turn ka input — API request ya app UI se. */
@@ -155,12 +198,31 @@ class HermesAgent(
      * Poora turn chalao. Cancellation (cancelTurn ya caller scope) par
      * CancellationException phir se uthegi — use nigalna nahi hai.
      */
-    suspend fun runConversation(request: TurnRequest): TurnResult {
+    suspend fun runConversation(request: TurnRequest): TurnResult =
+        runTurnWithLock(request, onEvent = null)
+
+    /**
+     * Streaming turn (§1) — wahi turn, wahi lock, wahi retry/compression/
+     * tool-round/finalize; farak sirf itna hai ki model ka jawab
+     * tukdo-tukdo me `TurnStreamEvent` Flow se milta hai (TextDelta →
+     * ToolCalls → TurnFinished). Cancellation par Flow band hota hai —
+     * asal streaming interrupt ka Kotlin roop (notes/agent §3).
+     */
+    fun runConversationStreaming(request: TurnRequest): Flow<TurnStreamEvent> = flow {
+        val sink: suspend (TurnStreamEvent) -> Unit = { event -> emit(event) }
+        runTurnWithLock(request, sink)
+    }
+
+    /** Session lock + activeJobs — dono turn raasto ka sajha hissa. */
+    private suspend fun runTurnWithLock(
+        request: TurnRequest,
+        onEvent: (suspend (TurnStreamEvent) -> Unit)? = null
+    ): TurnResult {
         val lock = turnLocks.getOrPut(request.sessionId) { Mutex() }
         return lock.withLock {
             currentCoroutineContext()[Job]?.let { activeJobs[request.sessionId] = it }
             try {
-                runTurnLocked(request)
+                runTurnLocked(request, onEvent)
             } finally {
                 activeJobs.remove(request.sessionId)
             }
@@ -180,7 +242,16 @@ class HermesAgent(
         )
     )
 
-    private suspend fun runTurnLocked(request: TurnRequest): TurnResult {
+    /**
+     * Asal turn — lock ke andar. `onEvent` ho toh streaming turn hai:
+     * model call streaming hoti hai (tukde TextDelta se), tool round
+     * ki khabar ToolCalls se, aur aakhir me TurnFinished. `onEvent`
+     * null ho toh saadharan turn — vyavhaar bilkul waisa ka waisa.
+     */
+    private suspend fun runTurnLocked(
+        request: TurnRequest,
+        onEvent: (suspend (TurnStreamEvent) -> Unit)? = null
+    ): TurnResult {
         val sessionId = request.sessionId
         // Kadam 5: pichle turn ka interrupt nishan hatao — naya turn
         // saaf shuru ho (InterruptBus.clear).
@@ -244,13 +315,15 @@ class HermesAgent(
             // Kadam 7: Gemini-3-only niyam — saaf setting, default band.
             geminiOnlyRuleEnabled = persona?.geminiOnlyRuleEnabled == true
         ).getOrElse { error ->
-            return TurnResult(
+            val result = TurnResult(
                 sessionId = sessionId,
                 finalMessage = null,
                 iterations = 0,
                 status = TurnStatus.Failed,
                 error = error.message
             )
+            onEvent?.invoke(TurnStreamEvent.TurnFinished(result))
+            return result
         }
 
         // 3) User message turant bachao (incremental persistence).
@@ -345,7 +418,11 @@ class HermesAgent(
                 }
             }
 
-            // 5a) Model ko bulana — retry neeti ke saath.
+            // 5a) Model ko bulana — retry neeti ke saath. Streaming
+            // turn me (onEvent ho toh) callWithStream tukde aate hi
+            // TextDelta se bhejta hai; saadharan turn me wahi jawab
+            // ek saath aata hai (callWithRetry). Dono ka natija ek hi
+            // roop (ModelReply) me aata hai — aage ka loop sajha hai.
             val apiRequest = ChatCompletionRequest(
                 model = resolved.model,
                 messages = messages.toList(),
@@ -353,29 +430,39 @@ class HermesAgent(
                 extraBody = resolved.extraBody,
                 tools = toolDefinitions.ifEmpty { null }
             )
-            val response = try {
-                callWithRetry(resolved, apiRequest)
+            val modelReply: ModelReply? = try {
+                if (onEvent != null) {
+                    callWithStream(resolved, apiRequest, onEvent)
+                } else {
+                    val response = callWithRetry(resolved, apiRequest)
+                    val choice = response.choices.firstOrNull()
+                    ModelReply(
+                        message = choice?.message,
+                        finishReason = choice?.finishReason,
+                        usage = response.usage
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 failure = e.message ?: "model call fail: ${e::class.simpleName}"
-                break
+                null
             }
-            val usage = response.usage
+            if (modelReply == null) break
+            val usage = modelReply.usage
             totalInput += (usage?.promptTokens ?: 0).toLong()
             totalOutput += (usage?.completionTokens ?: 0).toLong()
 
-            val choice = response.choices.firstOrNull()
-            val reply = choice?.message
+            val reply = modelReply.message
             if (reply == null ||
                 (reply.content.isNullOrBlank() && reply.toolCalls.isNullOrEmpty())
             ) {
                 // Khaali jawab — RetryPolicy ek baar dobara kehta hai;
-                // callWithRetry ke andar woh ho chuka; yaha rukna hai.
+                // call ke andar woh ho chuka; yaha rukna hai.
                 failure = "khaali jawab: model ne kuch nahi bheja"
                 break
             }
-            if (choice.finishReason == "length") truncated = true
+            if (modelReply.finishReason == "length") truncated = true
 
             // 5b) Assistant ka message bachao (tool calls samet).
             val assistantMessage = reply.toChatMessage()
@@ -388,6 +475,9 @@ class HermesAgent(
                 finalMessage = assistantMessage
                 break
             }
+            // Streaming turn: auzaar ki khabar pehle (server SSE
+            // client ko OpenAI-andaaz tool_call chunk bhejta hai).
+            onEvent?.invoke(TurnStreamEvent.ToolCalls(assistantMessage.toolCalls))
             var toolCallCount = 0
             for (call in toolCalls) {
                 currentCoroutineContext().ensureActive()
@@ -440,7 +530,7 @@ class HermesAgent(
                 }
             }
         }
-        return when {
+        val result = when {
             finalMessage != null -> TurnResult(
                 sessionId = sessionId,
                 finalMessage = finalMessage,
@@ -474,6 +564,10 @@ class HermesAgent(
                 outputTokens = totalOutput
             )
         }
+        // Streaming turn: aakhri ghatna — server is par aakhri SSE
+        // chunk + [DONE] bhejta hai, chat screen aakhri text lagati hai.
+        onEvent?.invoke(TurnStreamEvent.TurnFinished(result))
+        return result
     }
 
     /**
@@ -519,6 +613,125 @@ class HermesAgent(
                     is RetryDecision.GiveUp -> throw e
                 }
             }
+        }
+    }
+
+    /**
+     * Streaming model call (§1) — chunk stream se tukde jod kar poora
+     * jawab banata hai, aur content ke tukde aate hi `TextDelta` se
+     * bhejta hai (server SSE / chat screen wahi sunte hain).
+     *
+     * Tool-call delta: OpenAI streaming me tool call ke tukde alag-
+     * alag chunks me aate hain (`delta.tool_calls[i].function.
+     * arguments` ka hissa) — `index` se jod kar poora kiya jata hai
+     * (id/naam pehle tukde me aate hain). Aakhir me wahi roop banta
+     * hai jo non-streaming jawab me milta hai (loop sajha rehta hai).
+     *
+     * Retry: RetryPolicy wahi (429/5xx/network par dobara), par sirf
+     * tab jab abhi koi chunk aaya hi na ho — aadhi stream ke baad
+     * fail ho toh dobara bhejne se pehle wale tukde dohra jayenge,
+     * isliye waha seedha galti uthti hai (client ko aadha text +
+     * error milta hai, jaise OpenAI karta hai).
+     *
+     * Usage: streaming jawab me usage tabhi aata hai jab server bheje
+     * (zyada tar providers `stream_options.include_usage` ke bina
+     * nahi bhejte — hum woh option nahi bhejte, taaki anjaane field
+     * par server mana na kare). Na mile toh token hisaab 0 rehta hai
+     * (natije me saaf — TurnResult ke tokens streaming turn me 0 ho
+     * sakte hain).
+     */
+    private suspend fun callWithStream(
+        resolved: ResolvedCall,
+        apiRequest: ChatCompletionRequest,
+        onEvent: suspend (TurnStreamEvent) -> Unit
+    ): ModelReply {
+        var attempt = 0
+        while (true) {
+            attempt++
+            currentCoroutineContext().ensureActive()
+            val content = StringBuilder()
+            val toolParts = LinkedHashMap<Int, ToolCallAccumulator>()
+            var finishReason: String? = null
+            var usage: UsageDto? = null
+            var sawAnyChunk = false
+            try {
+                openAiClient.chatCompletionChunkStream(
+                    baseUrl = resolved.baseUrl,
+                    apiKey = resolved.apiKey,
+                    request = apiRequest
+                ).collect { chunk ->
+                    currentCoroutineContext().ensureActive()
+                    sawAnyChunk = true
+                    val choice = chunk.choices.firstOrNull()
+                    choice?.delta?.let { delta ->
+                        delta.content?.takeIf { it.isNotEmpty() }?.let { piece ->
+                            content.append(piece)
+                            onEvent(TurnStreamEvent.TextDelta(piece))
+                        }
+                        delta.toolCalls?.forEach { tc ->
+                            val acc = toolParts.getOrPut(tc.index ?: 0) {
+                                ToolCallAccumulator()
+                            }
+                            if (tc.id.isNotBlank()) acc.id = tc.id
+                            if (tc.function.name.isNotBlank()) acc.name = tc.function.name
+                            if (tc.function.arguments.isNotEmpty()) {
+                                acc.arguments.append(tc.function.arguments)
+                            }
+                        }
+                    }
+                    choice?.finishReason?.let { finishReason = it }
+                    chunk.usage?.let { usage = it }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!sawAnyChunk) {
+                    when (val d = RetryPolicy.decide(e, attempt)) {
+                        is RetryDecision.RetryAfter -> {
+                            delay(d.delayMs)
+                            continue
+                        }
+                        is RetryDecision.GiveUp -> throw e
+                    }
+                } else {
+                    throw e
+                }
+            }
+            val toolCalls = toolParts.entries
+                .sortedBy { it.key }
+                // Naam kabhi na aaya toh woh tukda bulane layak nahi —
+                // aise adhure hisse chhodo (bina-naam tool call ka
+                // dispatch model ko galat khabar deta).
+                .filter { it.value.name.isNotBlank() }
+                .map { (_, acc) ->
+                    ToolCallDto(
+                        id = acc.id,
+                        function = FunctionCallDto(
+                            name = acc.name,
+                            arguments = acc.arguments.toString()
+                        )
+                    )
+                }
+            if (content.isBlank() && toolCalls.isEmpty()) {
+                when (val d = RetryPolicy.decideEmptyResponse(attempt)) {
+                    is RetryDecision.RetryAfter -> {
+                        delay(d.delayMs)
+                        continue
+                    }
+                    is RetryDecision.GiveUp -> {
+                        // Loop ka khaali-jawab check pakdega (neeche).
+                    }
+                }
+            }
+            return ModelReply(
+                message = ChatMessageDto(
+                    role = "assistant",
+                    content = content.toString().takeIf { it.isNotEmpty() },
+                    toolCalls = toolCalls.takeIf { it.isNotEmpty() }
+                ),
+                finishReason = finishReason,
+                usage = usage
+            )
         }
     }
 

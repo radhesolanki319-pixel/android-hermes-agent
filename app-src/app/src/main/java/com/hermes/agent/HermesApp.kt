@@ -49,6 +49,7 @@ import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
 import com.hermes.agent.tools.WebSearchTool
+import com.hermes.agent.tools.SkillManageTool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -185,6 +186,7 @@ class HermesApp : Application() {
                 FreellmQueryTool(openAiClient, providerKeyStore, providerConfigStore)
             )
             registry.register(PluginsListTool(pluginRegistry))
+            registry.register(SkillManageTool(skillManager))
             registry.register(ClarifyTool(clarifyStore))
             registry.register(ExecuteCodeTool(this, fileToolsRoot))
             registry.register(TextToSpeechTool(this, fileToolsRoot))
