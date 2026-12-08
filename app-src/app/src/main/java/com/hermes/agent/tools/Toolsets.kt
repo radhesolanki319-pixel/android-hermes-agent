@@ -63,6 +63,9 @@ object Toolsets {
     /** Transcription wale auzaar (`transcribe_audio` — PARITY_LIST §6a; asal family `transcription_*` hai). */
     const val TRANSCRIPTION = "transcription"
 
+    /** Disk safai wale auzaar (`disk_cleanup` — PARITY_LIST §12 disk-cleanup plugin ka Android roop). */
+    const val DISK_CLEANUP = "disk_cleanup"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -95,9 +98,12 @@ object Toolsets {
      * text ko audio file me badle (phone ka built-in engine).
      * PARITY_LIST §6a (transcription): `transcription` bhi yaha hai —
      * model audio file ko text me badle (cloud rasta; local nahi).
+     * PARITY_LIST §12 (disk-cleanup): `disk_cleanup` bhi yaha hai —
+     * model app ki storage haalat dekhe aur sirf app ke cache/temp
+     * folders saaf kare (user files ko haath nahi).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP)
 }

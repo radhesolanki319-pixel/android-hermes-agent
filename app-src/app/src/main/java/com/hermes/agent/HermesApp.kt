@@ -31,6 +31,7 @@ import com.hermes.agent.tools.AndroidTools2
 import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.ClarifyTool
+import com.hermes.agent.tools.DiskCleanupTool
 import com.hermes.agent.tools.ExecuteCodeTool
 import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
@@ -144,6 +145,8 @@ class HermesApp : Application() {
      * roop — Python/RPC nahi) + `text_to_speech` bhi (phone ka
      * built-in TTS engine, WAV file) + `transcribe_audio` bhi
      * (cloud rasta — local whisper nahi); kul 35 tools.
+     * PARITY_LIST §12 (disk-cleanup): `disk_cleanup` bhi — storage
+     * status + sirf app ke cache/temp ki safai; kul 36 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -186,6 +189,7 @@ class HermesApp : Application() {
                     openAiClient, providerKeyStore, providerConfigStore, fileToolsRoot
                 )
             )
+            registry.register(DiskCleanupTool(this, fileToolsRoot))
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.

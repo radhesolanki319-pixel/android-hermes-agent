@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **76** (lagbhag 37%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **115** (lagbhag 56%) |
+| ✅ HAI (native me ban chuke) | **77** (lagbhag 37%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **114** (lagbhag 55%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -342,12 +342,12 @@ jisse app khud baat karti hai.
 - 🔨 Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`)
 - 🔨 Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`)
 - 🔨 Observability — Langfuse (`plugins/observability/langfuse`)
-- 🔨 Disk-cleanup plugin (storage saaf karna)
+- ✅ Disk-cleanup plugin (storage saaf karna) — `tools/DiskCleanupTool.kt`: status (cacheDir/filesDir/external-files ka hisaab, andar ke bade folders ki soochi, StatFs se phone ki kul/khaali jagah) + cleanup (sirf app ke APNE cache/temp folders — cacheDir, externalCacheDir, terminal-output, agent tmp/temp; user ki files/sessions/memory ko haath NAHI; `dry_run` preview bhi); manifest `plugins/PluginRegistry.kt` ke bundled manifests me darj. Hook-based auto-track wala hissa §1 hooks ke saath baaki hai
 - 🔨 Security-guidance plugin (suraksha hidayatein)
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
 - 🔨 Context engine plugin (`plugins/context_engine/`)
 
-**Ilaaka ginati: 13 hisse — ✅ 1, 🔨 12, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 2, 🔨 11, 🚫 0**
 
 ---
 
@@ -406,12 +406,12 @@ jisse app khud baat karti hai.
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 4 | 4 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
-| 12. Plugins | 13 | 1 | 12 | 0 |
+| 12. Plugins | 13 | 2 | 11 | 0 |
 | 13. MCP | 3 | 0 | 3 | 0 |
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **76** | **115** | **15** |
+| **KUL** | **206** | **77** | **114** | **15** |
 
 ---
 

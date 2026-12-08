@@ -904,3 +904,19 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   Kul 35 tools; PARITY_LIST ✅ 76 / 🔨 115 / 🚫 15 — line-ginati
   se milayi (legend ki 3 lines alag). Raat ka run — user ko update
   nahi bheja (21:30–06:30 chup).
+
+- 2026-12-08 ~23:22 IST — §12 disk-cleanup plugin ka Android roop:
+  `tools/DiskCleanupTool.kt` (naya) — asal plugin (v2.0.0) ka kaam
+  app ke dairah me: `status` = cacheDir/filesDir/external-files ka
+  storage hisaab + filesDir ke bade folders ki soochi + StatFs se
+  phone ki kul/khaali jagah; `cleanup` = sirf app ke APNE cache/temp
+  folders (cacheDir, externalCacheDir, terminal-output, agent
+  tmp/temp) — saaf hone wale raste code me band hain, model se koi
+  path nahi liya jata; user ki files/sessions/memory ko haath NAHI.
+  `dry_run` preview bhi (asal dry-run jaisa). Naya `disk_cleanup`
+  toolset Toolsets.API_SERVER/ALL me; manifest asal plugin.yaml se
+  `plugins/PluginRegistry.kt` ke bundled manifests me darj
+  (plugins_list me dikhega). Hook-based auto-track (pre/post tool
+  call par temp files pakadna) §1 hooks wale hisse ke saath baaki.
+  Kul 36 tools; PARITY_LIST ✅ 77 / 🔨 114 / 🚫 15 — line-ginati
+  se milayi (78/115/16 minus 3 legend).

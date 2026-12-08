@@ -253,7 +253,7 @@ class PluginRegistry {
 /**
  * Bundled plugin manifests — app ke andar bane hue plugin-roop
  * hisse. Fields asal `plugin.yaml` files se liye gaye hain jaha
- * woh maujood the (model-providers + web/ddgs); `image_gen` ka
+ * woh maujood the (model-providers + web/ddgs + disk-cleanup); `image_gen` ka
  * manifest native backend ke hisaab se hai (asal category ka naam
  * aur kaam wahi, backend ek — chuna hua provider).
  */
@@ -306,5 +306,18 @@ fun bundledPluginManifests(): List<PluginManifest> = listOf(
         providesTools = listOf("web_search", "web_extract"),
         kind = "backend",
         key = "web/ddgs"
+    ),
+    PluginManifest(
+        name = "disk-cleanup",
+        version = "2.0.0",
+        description = "Ephemeral files ki safai (native Kotlin roop: " +
+            "`disk_cleanup` tool — storage status + sirf app ke " +
+            "cache/temp folders ki safai; user files ko haath nahi. " +
+            "Hook-based auto-track wala hissa §1 hooks ke saath baaki)",
+        author = "@LVT382009 (original), NousResearch (plugin port)",
+        providesTools = listOf("disk_cleanup"),
+        providesHooks = listOf("pre_tool_call", "post_tool_call", "on_session_end"),
+        kind = "standalone",
+        key = "disk-cleanup"
     )
 )
