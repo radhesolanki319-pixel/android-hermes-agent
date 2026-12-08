@@ -34,6 +34,8 @@ import com.hermes.agent.tools.ProcessManageTool
 import com.hermes.agent.tools.ProcessRegistry
 import com.hermes.agent.tools.TerminalTool
 import com.hermes.agent.tools.ToolRegistry
+import com.hermes.agent.tools.WebExtractTool
+import com.hermes.agent.tools.WebSearchTool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -91,6 +93,8 @@ class HermesApp : Application() {
      * `cronjob_manage` bhi — kul 23 tools.
      * PARITY_LIST §6a (terminal): `terminal` + `process_manage` bhi —
      * kul 25 tools.
+     * PARITY_LIST §6a (web): `web_search` + `web_extract` bhi
+     * (keyless DuckDuckGo rasta) — kul 27 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -106,6 +110,8 @@ class HermesApp : Application() {
             )
             registry.register(TerminalTool(this, fileToolsRoot, processRegistry))
             registry.register(ProcessManageTool(processRegistry))
+            registry.register(WebSearchTool())
+            registry.register(WebExtractTool())
             registry.registerAll(FileTools(fileToolsRoot).all())
             val androidTools = AndroidTools(this)
             registry.registerAll(androidTools.all())

@@ -724,3 +724,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   pass) + background registry (poll/log/wait/kill/write/submit/close,
   notify/watch/heartbeat) — kul 25 tools; PARITY_LIST ✅ 65 / 🔨 124 /
   🚫 17 (is run).
+- 2026-12-08 ~19:37 IST — §6a web tools poore (code): `web_search` +
+  `web_extract` — naya `tools/WebTools.kt`; search keyless DuckDuckGo
+  HTML endpoint se (fail ho toh lite rescue), natija asal aakaar me;
+  extract fetch + shor saaf karke main text, head+tail truncation,
+  SSRF/secret-query mana, PDF par saaf galti. Naya `web` toolset
+  Toolsets.API_SERVER me; kul 27 tools; PARITY_LIST ✅ 67 / 🔨 122 /
+  🚫 17 (is run). Koi key/default nahi lagaya gaya.

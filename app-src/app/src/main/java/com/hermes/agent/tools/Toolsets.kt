@@ -36,6 +36,9 @@ object Toolsets {
     /** Terminal wale auzaar (`terminal` + `process_manage` — PARITY_LIST §6a). */
     const val TERMINAL = "terminal"
 
+    /** Web wale auzaar (`web_search` + `web_extract` — PARITY_LIST §6a; asal toolset naam bhi `web` hai). */
+    const val WEB = "web"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -49,9 +52,11 @@ object Toolsets {
      * model khud job banaye aur purani baat-cheet khoje.
      * PARITY_LIST §6a (terminal): `terminal` bhi yaha hai — model shell
      * chalaye (sandbox ke andar) aur background processes sambhale.
+     * PARITY_LIST §6a (web): `web` bhi yaha hai — model web khoj sake
+     * aur page padh sake (keyless rasta; provider plugins §12 baad me).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB)
 }
