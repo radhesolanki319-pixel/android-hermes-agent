@@ -27,6 +27,17 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
+    <!-- Kadam 5 follow-up — baaki 8 Android tools ke liye.
+         ACCESS_WIFI_STATE normal hai; ACCESS_FINE_LOCATION dangerous
+         hai (wifi scan/SSID + cell info ke liye Android ka niyam) —
+         na mile toh woh tools saaf galti batate hain, crash nahi.
+         READ_PHONE_STATE dangerous hai (telephony device info).
+         MODIFY_AUDIO_SETTINGS normal hai (volume set). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <application
         android:name=".HermesApp"
         android:label="Hermes Agent"

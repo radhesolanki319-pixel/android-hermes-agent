@@ -21,9 +21,11 @@ import com.hermes.agent.cron.CronStore
 import com.hermes.agent.tools.AndroidCameraTool
 import com.hermes.agent.tools.AndroidMediaTool
 import com.hermes.agent.tools.AndroidTools
+import com.hermes.agent.tools.AndroidTools2
 import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
+import com.hermes.agent.tools.FreellmQueryTool
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ToolRegistry
 import java.io.File
@@ -63,7 +65,9 @@ class HermesApp : Application() {
 
     /**
      * Tool registry — Kadam 5: `memory` (Kadam 4) + file tools +
-     * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media).
+     * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media)
+     * + Kadam 5 follow-up ke baaki 8 (notification/toast/tts/wifi/
+     * telephony/system_status/volume + freellm_ai_query) — kul 20 tools.
      * Display tool NAHI hai (FINAL_PLAN §3d).
      * Kadam 6: `skill_view` bhi — skills toolset API server ko dikhta hai.
      */
@@ -79,6 +83,10 @@ class HermesApp : Application() {
             registry.registerAll(androidTools.all())
             registry.register(AndroidCameraTool(this))
             registry.register(AndroidMediaTool(this))
+            registry.registerAll(AndroidTools2(this).all())
+            registry.register(
+                FreellmQueryTool(openAiClient, providerKeyStore, providerConfigStore)
+            )
         }
     }
 

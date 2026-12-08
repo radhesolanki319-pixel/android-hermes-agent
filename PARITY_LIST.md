@@ -23,19 +23,19 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **52** (lagbhag 25%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **137** (lagbhag 66%) |
+| ✅ HAI (native me ban chuke) | **60** (lagbhag 29%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **129** (lagbhag 63%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **17** (lagbhag 8%) |
 
-**Seedhi baat:** abhi native app me Hermes ka sirf jad/core wala
-hissa hai — agent loop, memory, session, kuch tools, skills padhna,
-persona, cron, chat screen. Baaki 137 hisse ban sakte hain aur
-banaane baaki hain. Sirf 17 hisse aise hain jo asal me phone par
-chal hi nahi sakte (desktop/terminal/Python wale roop) — unki wajah
-neeche har line me likhi hai.
+**Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
+Android ke saare 15 tools ban chuke hain — agent loop, memory,
+session, tools, skills padhna, persona, cron, chat screen. Baaki 129
+hisse ban sakte hain aur banaane baaki hain. Sirf 17 hisse aise hain
+jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
+wale roop) — unki wajah neeche har line me likhi hai.
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me sirf 12 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 20 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -156,7 +156,7 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
 hain. Native app me **4 toolsets** (file, android, memory, skills)
-aur **12 tools** hain.
+aur **20 tools** hain.
 
 ### 6a. Core tools
 
@@ -212,14 +212,14 @@ register hain.** Neeche poori list hai.
 - ✅ `android_vibrate` — `tools/AndroidTools.kt`
 - ✅ `android_camera` — `tools/AndroidCameraTool.kt`
 - ✅ `android_media` — `tools/AndroidMediaTool.kt`
-- 🔨 `android_notification` (notification bhejna/padhna)
-- 🔨 `android_toast` (screen par chhota sandesh dikhana)
-- 🔨 `android_tts` (phone se bulwana)
-- 🔨 `android_wifi` (wifi ki jaankari/badalna)
-- 🔨 `android_telephony` (call/SIM ki jaankari)
-- 🔨 `android_system_status` (phone ki haalat)
-- 🔨 `android_volume` (awaaz badalna)
-- 🔨 `freellm_ai_query` (FreeLLM se seedha sawal)
+- ✅ `android_notification` (notification bhejna/padhna) — `tools/AndroidTools2.kt`
+- ✅ `android_toast` (screen par chhota sandesh dikhana) — `tools/AndroidTools2.kt`
+- ✅ `android_tts` (phone se bulwana) — `tools/AndroidTools2.kt`
+- ✅ `android_wifi` (wifi ki jaankari/badalna) — `tools/AndroidTools2.kt`
+- ✅ `android_telephony` (call/SIM ki jaankari) — `tools/AndroidTools2.kt`
+- ✅ `android_system_status` (phone ki haalat) — `tools/AndroidTools2.kt`
+- ✅ `android_volume` (awaaz badalna) — `tools/AndroidTools2.kt`
+- ✅ `freellm_ai_query` (FreeLLM se seedha sawal) — `tools/FreellmQueryTool.kt` (asal file me key hardcode thi — yaha key sirf Settings se, Keystore me)
 - 🚫 `android_display` — wajah: yeh ek `screen-boost` script par tika hai jo Termux ka poora path hardcode karti hai, aur Android aam app ko display calibration badalne ki anumati hi nahi deta
 
 ### 6c. Terminal ke peeche ke maahaul (`tools/environments/`)
@@ -228,7 +228,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 13, 🔨 40, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 21, 🔨 32, 🚫 5**
 
 ---
 
@@ -397,7 +397,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 5 | 3 | 1 |
-| 6. Tools | 58 | 13 | 40 | 5 |
+| 6. Tools | 58 | 21 | 32 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -408,7 +408,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **52** | **137** | **17** |
+| **KUL** | **206** | **60** | **129** | **17** |
 
 ---
 

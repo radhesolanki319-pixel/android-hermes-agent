@@ -5,8 +5,47 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~13:40 IST)
+## Haal (2026-12-08 ~13:55 IST)
 
+- **Is run (2026-12-08 ~13:55 IST) — Kadam 5 follow-up POORA (code):**
+  asal `android_tools.py` ke baaki **8 Android tools** ban gaye —
+  ab Android ke **15 me se 15** tools native me hain (display ko
+  chhod kar, jo 🚫 hai). PARITY_LIST ginati: **✅ 60, 🔨 129,
+  🚫 17** (kul 206).
+  - `tools/AndroidTools2.kt` (naya): `android_notification`
+    (notify/remove, priority/sound/vibrate wale channels, tap par app
+    khule), `android_toast` (gravity + short/long; rang wale args
+    schema me hain par Android 11+ par custom toast view band hai —
+    natije me saaf likha), `android_tts` (ek shared TextToSpeech
+    engine, rate/pitch 0.5–2.0 clamp, stream → AudioAttributes),
+    `android_wifi` (info: SSID/link speed/RSSI/IP; scan: taaze
+    natije elapsedRealtime se nape, 50 tak), `android_telephony`
+    (device: SIM/carrier/network type; cell: LTE/NR/WCDMA/GSM/CDMA —
+    CellInfoNr sirf API 29+ par, `&&` guard se purane phone par class
+    load hi nahi hoti), `android_system_status` (Build se asal phone
+    ki pehchan + battery/RAM/storage/load/thermal; asal file ka iQOO
+    naam hardcode NAHI kiya), `android_volume` (6 streams get/set,
+    max par clamp).
+  - `tools/FreellmQueryTool.kt` (naya): `freellm_ai_query` —
+    OpenAiClient + freellmapi profile se; **`auto` model = Settings
+    me chuna hua freellmapi model** (koi default nahi); max_tokens
+    2048 clamp. ⚠️ Asal file me key **hardcode** thi — yaha key sirf
+    Settings/Keystore se; key na ho toh tool model ko dikhta hi nahi
+    (`isAvailable`). Grep se pakka kiya: code me koi baked key nahi.
+  - Wiring: HermesApp me dono register (kul **20 tools**);
+    manifest me ACCESS_WIFI_STATE / ACCESS_FINE_LOCATION /
+    READ_PHONE_STATE / MODIFY_AUDIO_SETTINGS. Anumati na ho toh har
+    tool saaf galti batata hai, crash nahi.
+  - Khud jaanch: dono nayi files dobara padhi — 3 galti pakdi aur
+    sudhaari (anonymous object me companion — compile error hota;
+    wifi scan me wall-clock vs boot-time mismatch; `success` do baar).
+    Saari 46 .kt files braces/parens balanced (sahi stripper se);
+    manifest XML parse OK; koi TODO baaki nahi. **Local compile nahi
+    ho sakta (VM par Gradle daemon nahi chalta — pakki baat); compile
+    ki jaanch CI par hogi jab workflow lagega.**
+  - ⭐ **Pehle wale run ka atka push HO GAYA:** commit `c75ef02`
+    (PARITY_LIST) is run me `git pull --rebase` + push se GitHub par
+    pahunch gaya (926244c..c75ef02).
 - 🛑 **USER CORRECTION (2026-12-08 ~13:38 IST):** user ne kaha — use
   **pura ka pura asal Hermes agent** reverse-engineer karke native
   rebuild chahiye tha, "Hermes jaisa agent" NAHI. FINAL_PLAN ka
@@ -492,11 +531,12 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- **Kadam 5 follow-up (baaki 8 Android tools)** — asal file ke baaki 8 tools
-  (notification, toast, tts, wifi, telephony, system_status, volume,
-  freellm_query); Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query
-  aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. (Kadam 8 code-poora
-  hai; Kadam 9 ka phone-saboot workflow par atka hai — isliye code-kaam yahi aage badhega.)
+- **§6a core tools, list ke order se** — andar maujood cheezon ka
+  tool roop pehle (sasta kaam): `skills_list` (index prompt me hai,
+  tool nahi), `session_search` (khoj SessionManager me hai, tool
+  nahi), `cronjob_manage` (cron UI hai, tool nahi); phir
+  `terminal` / `process_manage` (seemit sandbox shell — kathin
+  hissa), `web_search` / `web_extract` (§12 ke providers ke saath).
 - Kadam 6 follow-up (skills seed): Hermes ki 58 sakriya skills (+154
   optional — user se poochna ho toh WAITING_USER me) aur Rin ki 3,787
   skills ko app ke `filesDir/skills` me bharne ka tareeka (assets ya
@@ -550,3 +590,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   bani (saaf bulbule + Message dabba), in-process agent turn,
   MainActivity "Engine jaanch" se khulti hai (is run). Build natija
   CI se aayega.
+- 2026-12-08 ~13:55 IST — Kadam 5 follow-up poora (code): baaki 8
+  Android tools (notification/toast/tts/wifi/telephony/system_status/
+  volume + freellm_ai_query) — Android ke 15/15 tools native me;
+  PARITY_LIST ✅ 60 / 🔨 129 / 🚫 17; atka hua push `c75ef02` bhi
+  GitHub par pahunch gaya (is run).
