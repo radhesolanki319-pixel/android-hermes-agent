@@ -5,7 +5,16 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~12:45 IST)
+## Haal (2026-12-08 ~13:40 IST)
+
+- 🛑 **USER CORRECTION (2026-12-08 ~13:38 IST):** user ne kaha — use
+  **pura ka pura asal Hermes agent** reverse-engineer karke native
+  rebuild chahiye tha, "Hermes jaisa agent" NAHI. FINAL_PLAN ka
+  chhota scope RAD hai (FINAL_PLAN.md ke aakhir me SCOPE CORRECTION
+  dekho). **AGLA KAAM: poori parity list** — Hermes ke har module/tool
+  ki list, native me hai ya nahi; jo ban sakta hai woh banega, jo
+  phone par chal hi nahi sakta woh wajah ke saath likha jayega.
+  Chat test abhi bhi WAITING_USER (panel login/key).
 
 - ⭐ **PHONE-SABOOT MIL GAYA (2026-12-08 ~12:34 IST):** user ne build
   #9 ka APK install karke khola — screenshot: "Server ZINDA hai ✅
