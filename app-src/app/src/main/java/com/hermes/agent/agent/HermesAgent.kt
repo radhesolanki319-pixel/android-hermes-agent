@@ -11,6 +11,7 @@ import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.Toolsets
@@ -106,7 +107,9 @@ class HermesAgent(
     /** Kadam 4 (memory) — na ho toh turn bina memory ke chalta hai. */
     private val memoryManager: MemoryManager? = null,
     /** Kadam 5 (InterruptBus) — na ho toh sirf job cancel se rukega. */
-    private val interruptBus: InterruptBus? = null
+    private val interruptBus: InterruptBus? = null,
+    /** Kadam 6 (skills) — na ho toh turn bina skills index ke chalta hai. */
+    private val skillManager: SkillManager? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -225,6 +228,11 @@ class HermesAgent(
         // failed memory side effect must never block the reply).
         val effectiveSystemPrompt = try {
             val memoryNudge = memoryManager?.beginTurn(sessionId) ?: false
+            // Kadam 6: skills index — suspend call buildString se PEHLE
+            // (buildString ka lambda suspend nahi hota). Khaali ho toh
+            // kuch nahi judta. Skills ki gadbad turn ko kabhi nahi
+            // rokti (memory wala hi niyam — try/catch bahar hai).
+            val skillsBlock = skillManager?.buildSkillsBlock().orEmpty()
             buildString {
                 append(systemPrompt)
                 memoryManager?.let { manager ->
@@ -238,6 +246,12 @@ class HermesAgent(
                         append("\n\n")
                         append(MemoryManager.NUDGE_TEXT)
                     }
+                }
+                // Kadam 6: asal prompt_builder ka `## Skills` /
+                // `<available_skills>` block.
+                if (skillsBlock.isNotBlank()) {
+                    append("\n\n")
+                    append(skillsBlock)
                 }
             }
         } catch (e: Exception) {

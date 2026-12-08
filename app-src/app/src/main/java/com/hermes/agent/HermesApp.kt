@@ -12,6 +12,8 @@ import com.hermes.agent.memory.MemoryTool
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
+import com.hermes.agent.skills.SkillManager
+import com.hermes.agent.skills.SkillTool
 import com.hermes.agent.tools.AndroidCameraTool
 import com.hermes.agent.tools.AndroidMediaTool
 import com.hermes.agent.tools.AndroidTools
@@ -59,6 +61,7 @@ class HermesApp : Application() {
      * Tool registry — Kadam 5: `memory` (Kadam 4) + file tools +
      * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media).
      * Display tool NAHI hai (FINAL_PLAN §3d).
+     * Kadam 6: `skill_view` bhi — skills toolset API server ko dikhta hai.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -66,6 +69,7 @@ class HermesApp : Application() {
             fileRoot = fileToolsRoot
         ).also { registry ->
             registry.register(MemoryTool(memoryManager))
+            registry.register(SkillTool(skillManager))
             registry.registerAll(FileTools(fileToolsRoot).all())
             val androidTools = AndroidTools(this)
             registry.registerAll(androidTools.all())
@@ -73,6 +77,12 @@ class HermesApp : Application() {
             registry.register(AndroidMediaTool(this))
         }
     }
+
+    /** Skills folder — app ke private filesDir/skills (Kadam 6). */
+    val skillsDir: File by lazy { File(filesDir, SkillManager.DIR_NAME) }
+
+    /** Skills reader — scan + frontmatter + index (Kadam 6, sirf padhna). */
+    val skillManager: SkillManager by lazy { SkillManager(skillsDir) }
 
     /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). */
     val memoryStore: MemoryStore by lazy { MemoryStore(this) }
@@ -83,7 +93,7 @@ class HermesApp : Application() {
     /** Session jeevan — fork/rename/search (Kadam 4). */
     val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao()) }
 
-    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus. */
+    /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
             sessionDao = sessionDb.sessionDao(),
@@ -92,7 +102,8 @@ class HermesApp : Application() {
             providerConfigStore = providerConfigStore,
             toolRegistry = toolRegistry,
             memoryManager = memoryManager,
-            interruptBus = interruptBus
+            interruptBus = interruptBus,
+            skillManager = skillManager
         )
     }
 

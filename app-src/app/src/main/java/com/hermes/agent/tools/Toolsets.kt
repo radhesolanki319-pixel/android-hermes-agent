@@ -24,7 +24,7 @@ object Toolsets {
     /** Memory wale auzaar. */
     const val MEMORY = "memory"
 
-    /** Skills wale auzaar (Kadam 6 — `skill_view` yaha aayega). */
+    /** Skills wale auzaar (Kadam 6 — `skill_view` yaha hai). */
     const val SKILLS = "skills"
 
     /**
@@ -32,8 +32,12 @@ object Toolsets {
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
      * ka Kotlin roop. Abhi saare band toolsets; BAAD ME yaha se
      * platform ke hisaab se chhaant hogi.
+     *
+     * Kadam 6: `skills` bhi yaha hai — agent loop model ko sirf
+     * API_SERVER wale toolsets dikhata hai, aur `skill_view` ke bina
+     * model skill kabhi load hi nahi kar payega.
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
     val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS)

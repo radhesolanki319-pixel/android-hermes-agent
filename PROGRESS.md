@@ -5,7 +5,62 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~06:00 IST)
+## Haal (2026-12-08 ~07:55 IST)
+
+- **Chal raha kadam: Kadam 6** — Skills (sirf padhna) — code poora, phone-saboot baaki.
+- **Is run (2026-12-08 ~07:55 IST) — Kadam 6 poora (code):**
+  - ⭐ **Khula sawal #4 PAKKA (Rin ki skills ka format):** Rin ki
+    **3,787 SKILL.md** files jaanchi — zyada tar bilkul wahi standard
+    format hai (name/description/version/author/license/platforms/
+    metadata.hermes.tags). Sirf **4 files** me alag roop hai (`id` /
+    `category` / `risk` / `source` / `date_added`, bina
+    version/platforms ke). `disable-model-invocation: true` Rin ki
+    3,786 files par hai, par asal Hermes ke `prompt_builder.py` me is
+    flag par **koi chhaant nahi milti** — isiliye yeh sirf metadata hai,
+    filter nahi (warna Rin ki lagbhag saari skills bahar ho jati).
+    Sudhaar: Hermes repo me **58 sakriya + 154 optional** skills hain —
+    "213" wala purana aankda dono ko mila kar tha.
+  - ⭐ **Cross-check (Python mirror, asal files par):** parser ka design
+    dono asal library par chalaya — Hermes `skills/` 58 me se **54
+    index, 4 bahar** (macos-only — apple-notes jaisi); Rin 3,787 me se
+    **3,783 index, 3 bahar, 1 duplicate naam** ('templates'), **0 bina
+    naam**. (Kotlin local compile nahi ho sakta — yeh mirror hi saboot
+    hai ki parser asal data par chalta hai.)
+  - `skills/SkillFrontmatter.kt` (naya): chhota YAML-subset parser —
+    scalar, inline list `[a, b]`, block list (`- item`), nested map
+    (`metadata.hermes.tags`), `prerequisites.commands`, aage badhti
+    folded description, aur variant frontmatter — koi nayi dependency
+    nahi (poora YAML parser nahi liya).
+  - `skills/SkillManager.kt` (dobara likha): recursive scan (SKILL.md,
+    chhupa folder nahi, 10,000 seema) + frontmatter + Android chhaant
+    (platforms khaali ya android/linux → chalegi; sirf macos/windows →
+    bahar) + category (frontmatter, warna pehla hissa; Rin layout me
+    "general") + naam-takraav par pehli copy jeette (asal "first entry
+    per name wins") + fingerprint cache (folder badle toh dobara scan)
+    + `buildSkillsBlock()` asal `prompt_builder.py` hu-ba-hu (`## Skills`
+    / `<available_skills>`; skill_manage/save-as-skill wale do jumle
+    NAHI — woh auzaar abhi nahi hain) + `view()` 100,000 chars cap
+    (asal MAX_SKILL_CONTENT_CHARS).
+  - `skills/SkillTool.kt` (naya): `skill_view` tool — naam se poori
+    SKILL.md, JSON natija (tools/AGENTS.md ka niyam); skill likhna
+    (create/edit/patch/delete) NAHI hai — BAAD ME, user ki anumati se.
+  - `tools/Toolsets.kt`: `skills` ab **API_SERVER** me — agent loop
+    model ko sirf API_SERVER wale toolsets dikhata hai; bina iske model
+    `skill_view` kabhi dekh hi nahi pata.
+  - `agent/HermesAgent.kt`: har turn me skills block system prompt me
+    (memory parts ke baad); skills ki gadbad turn ko kabhi nahi rokti.
+  - `HermesApp.kt`: `skillsDir` (filesDir/skills) + `skillManager` +
+    SkillTool register + agent ko diya — kul 12 tools registered.
+  - Khud jaanch: saari nayi/badli files dobara padhi — pehli draft ki
+    ek **compile-galat**i pakdi aur sudhaari (suspend `buildSkillsBlock`
+    ko `buildString` lambda ke andar bulaya tha — ab call usse pehle
+    hoti hai); braces/parens balanced (saari 35 files); grep se pakka
+    kiya code me koi baked key nahi hai, aur Kadam 6 ka koi TODO baaki
+    nahi. **Local compile nahi ho sakta (VM par Gradle daemon nahi
+    chalta — pakki baat); compile ki jaanch CI par hogi jab workflow
+    lagega.**
+  - Subah ka run (06:30 ke baad pehla) — user ko update jayega: raat
+    ki pragati (Kadam 3, 4, 5 code-poore) + Kadam 6.
 
 - **Chal raha kadam: Kadam 5** — Tools (auzaar) — code poora, phone-saboot baaki.
 - **Is run (2026-12-08 ~06:00 IST) — Kadam 5 poora (code):**
@@ -254,9 +309,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build + key entry UI (Kadam 7 settings) ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
 | 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
-| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up (agli baari ya uske baad):** asal file ke baaki 8 Android tools (notification, toast, tts, wifi, telephony, system_status, volume, freellm_query) — Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. **Agli baari ka kaam Kadam 6 hai.** |
-| 6 — Skills (sirf padhna) | ⬜ Shuru nahi | Skill reader + frontmatter + `skill_view` tool. **Agli baari ka kaam.** |
-| 7 — Persona | ⬜ Shuru nahi | Settings + `persona.yaml`/SOUL.md import + Gemini-3-only saaf on/off config. |
+| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up (agli baari ya uske baad):** asal file ke baaki 8 Android tools (notification, toast, tts, wifi, telephony, system_status, volume, freellm_query) — Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. |
+| 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
+| 7 — Persona | ⬜ Shuru nahi | Settings + `persona.yaml`/SOUL.md import + Gemini-3-only saaf on/off config. **Agli baari ka kaam.** |
 | 8 — Background kaam | ⬜ Shuru nahi | WorkManager/AlarmManager cron badlav. |
 | 9 — Aakhri jaanch | ⬜ Shuru nahi | `HERMES_TEST_REPORT.md` — 8642 round-trip asal phone par, Jenna se jod kar. |
 
@@ -273,18 +328,18 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- Kadam 6 shuru karo: Skills reader — app ke skills folder ka scan,
-  frontmatter padhna, index bana kar system prompt me
-  `<available_skills>` block, `skill_view` tool; platforms/
-  prerequisites wali chhaant ka Android roop. Pehle Rin ki 3,786 skills
-  ka format jaancho (FINAL_PLAN §5 sawal 4) — kya woh is repo ke SKILL.md
-  format se hu-ba-hu milta hai.
+- Kadam 7 shuru karo: Persona — settings + `persona.yaml`/SOUL.md
+  import + Gemini-3-only saaf on/off config + pehchan wala prompt-block
+  (HermesAgent ke default prompt ki jagah).
 - Kadam 5 follow-up (baaki 8 Android tools: notification, toast, tts,
-  wifi, telephony, system_status, volume, freellm_query) Kadam 6 ke baad
+  wifi, telephony, system_status, volume, freellm_query) Kadam 7 ke baad
   ya uske saath — freellm_query/wifi/telephone ko anumati ke saath dekhna.
-- Kadam 1–5 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
-  uska intezaar kiye bina Kadam 6 aage badhega.
-- Kadam 4 ka phone-saboot bhi wahi atka hai (upar dekho).
+- Kadam 6 follow-up (skills seed): Hermes ki 58 sakriya skills (+154
+  optional — user se poochna ho toh WAITING_USER me) aur Rin ki 3,787
+  skills ko app ke `filesDir/skills` me bharne ka tareeka (assets ya
+  first-run copy); bina seed ke pehli baar index khaali rahega.
+- Kadam 1–6 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
+  uska intezaar kiye bina Kadam 7 aage badhega.
 
 ## Run log (chhota)
 
@@ -310,3 +365,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se +
   ApprovalGate + InterruptBus + agent wiring (is run). Raat ka run —
   user ko update nahi bheja; subah wala run batayega.
+- 2026-12-08 ~07:55 IST — Kadam 6 code poora: khula sawal #4 pakka
+  (Rin ki 3,787 skills standard format; Hermes repo 58 sakriya + 154
+  optional) + frontmatter parser + scan/chhaant/index + `skill_view`
+  tool + agent/app wiring (is run). Subah ka run — user ko update
+  jayega (raat ki pragati + Kadam 6).
