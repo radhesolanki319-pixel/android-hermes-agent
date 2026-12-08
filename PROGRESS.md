@@ -5,7 +5,14 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~08:50 IST)
+## Haal (2026-12-08 ~12:45 IST)
+
+- ⭐ **PHONE-SABOOT MIL GAYA (2026-12-08 ~12:34 IST):** user ne build
+  #9 ka APK install karke khola — screenshot: "Server ZINDA hai ✅
+  {status:ok, port:8642}". Native app bina Termux ke phone par chal
+  rahi hai. Build #14 (Kadam 1–8 sab ke saath) bhi pass — APK user ko
+  bheja, isi ke upar update install hoga. **Baaki: Kadam 9 ka asal
+  chat test** (settings me provider/key lagne ke baad) + aakhri report.
 
 - ⭐ **PEHLA SAFAL BUILD (build #9, 2026-12-08 ~08:48 IST):** CI poori
   tarah pass — APK bana aur Release `build-9` me gaya:
