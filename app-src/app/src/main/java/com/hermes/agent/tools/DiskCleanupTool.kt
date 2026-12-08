@@ -66,6 +66,9 @@ class DiskCleanupTool(
 
     override val toolsets: Set<String> = setOf(Toolsets.DISK_CLEANUP)
 
+    /** Hamesha uplabdh — app ke apne folders par hi kaam hai. */
+    override fun isAvailable(): Boolean = true
+
     override suspend fun execute(argsJson: String): String = withContext(Dispatchers.IO) {
         val args = ToolJson.parseArgs(argsJson)
         val action = with(ToolJson) { args.string("action", "status") }
