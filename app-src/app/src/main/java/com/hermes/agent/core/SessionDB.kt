@@ -184,6 +184,14 @@ interface SessionDao {
     @Query("UPDATE sessions SET title = :title WHERE id = :sessionId")
     suspend fun updateTitle(sessionId: String, title: String?)
 
+    /**
+     * Metadata JSON badlo — title provenance (`title_source`:
+     * derived/llm/user) yahi rehta hai (PARITY_LIST §1, title
+     * generator). Schema badle bina provenance ka saaf rasta.
+     */
+    @Query("UPDATE sessions SET metadataJson = :metadataJson WHERE id = :sessionId")
+    suspend fun updateMetadata(sessionId: String, metadataJson: String)
+
     /** Session hatao — messages FK cascade se, FTS rows trigger se hatenge. */
     @Query("DELETE FROM sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)

@@ -51,6 +51,9 @@ object Toolsets {
     /** Plugin wale auzaar (`plugins_list` — PARITY_LIST §12, plugin registry ka Android roop). */
     const val PLUGINS = "plugins"
 
+    /** Clarify wale auzaar (`clarify` — PARITY_LIST §6a; asal toolset naam bhi `clarify` hai). */
+    const val CLARIFY = "clarify"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -74,9 +77,12 @@ object Toolsets {
      * PARITY_LIST §12 (plugins): `plugins` bhi yaha hai — model
      * `plugins_list` se registry ke plugins dekh sake (plugin
      * loader ka Android roop; baaki plugin sansar §12 me 🔨 hai).
+     * PARITY_LIST §6a (clarify): `clarify` bhi yaha hai — model
+     * beech me user se sawal pooch sake (pending sawal store +
+     * API raaste; chat dialog WAITING_UI hai).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY)
 }

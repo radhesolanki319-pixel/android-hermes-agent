@@ -1,5 +1,12 @@
 package com.hermes.agent.core
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+
 /**
  * Session jeevan — FINAL_PLAN Kadam 4.
  *
@@ -38,7 +45,16 @@ class SessionManager(private val dao: SessionDao, private val db: SessionDB? = n
     }
 
     suspend fun renameSession(sessionId: String, title: String?) {
-        dao.updateTitle(sessionId, title?.takeIf { it.isNotBlank() })
+        val clean = title?.takeIf { it.isNotBlank() }
+        dao.updateTitle(sessionId, clean)
+        // Provenance: user ke haath ka naam `user` darje ka hai —
+        // auto-title (derived/llm) use kabhi overwrite nahi karega
+        // (asal title_generator ka `derived < llm < user` niyam).
+        val session = dao.getSession(sessionId) ?: return
+        dao.updateMetadata(
+            sessionId,
+            withTitleSource(session.metadataJson, if (clean == null) null else "user")
+        )
     }
 
     suspend fun endSession(sessionId: String, reason: String = "ended") {
@@ -120,4 +136,26 @@ class SessionManager(private val dao: SessionDao, private val db: SessionDB? = n
     suspend fun getMessages(sessionId: String): List<MessageEntity> = dao.getMessages(sessionId)
 
     suspend fun getSession(sessionId: String): SessionEntity? = dao.getSession(sessionId)
+}
+
+/**
+ * `metadataJson` me `title_source` likho (null = hatao) — baaki
+ * metadata waisa ka waisa. Kharab JSON par naya saaf object banta
+ * hai. (SessionTitleGenerator apni taraf yahi kaam karta hai;
+ * helper yaha isliye hai taaki core → agent ki ulta dependency
+ * na bane.)
+ */
+internal fun withTitleSource(metadataJson: String, source: String?): String {
+    val parsed: JsonObject = try {
+        Json.parseToJsonElement(metadataJson).jsonObject
+    } catch (e: Exception) {
+        buildJsonObject { }
+    }
+    val merged = buildJsonObject {
+        for ((key, value) in parsed) {
+            if (key != "title_source") put(key, value)
+        }
+        if (source != null) put("title_source", JsonPrimitive(source))
+    }
+    return Json.encodeToString(JsonObject.serializer(), merged)
 }

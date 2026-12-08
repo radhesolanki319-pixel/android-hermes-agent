@@ -29,6 +29,8 @@ import com.hermes.agent.tools.AndroidMediaTool
 import com.hermes.agent.tools.AndroidTools
 import com.hermes.agent.tools.AndroidTools2
 import com.hermes.agent.tools.ApprovalGate
+import com.hermes.agent.tools.ClarifyStore
+import com.hermes.agent.tools.ClarifyTool
 import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
@@ -80,6 +82,14 @@ class HermesApp : Application() {
     /** Chal rahe turn ko beech me rokna — Kadam 5. */
     val interruptBus: InterruptBus by lazy { InterruptBus() }
 
+    /**
+     * Pending clarify sawalo ka store — PARITY_LIST §6a. `clarify`
+     * tool yaha sawal daal kar intezaar karta hai; API server ke
+     * `/v1/clarify/...` raaste yahi padhte/jawab dete hain. Chat
+     * screen ka dialog (WAITING_UI) bhi aage yahi padhega.
+     */
+    val clarifyStore: ClarifyStore by lazy { ClarifyStore() }
+
     /** Background terminal processes ka hisaab — PARITY_LIST §6a. */
     val processRegistry: ProcessRegistry by lazy { ProcessRegistry(this, appScope) }
 
@@ -124,6 +134,9 @@ class HermesApp : Application() {
      * kul 30 tools. Edit/reference wali image abhi nahi (§12 baad me).
      * PARITY_LIST §12 (plugins): `plugins_list` bhi — plugin
      * registry (loader ka Android roop) ki soochi; kul 31 tools.
+     * PARITY_LIST §6a (clarify): `clarify` bhi — agent beech me
+     * user se sawal poochhe (pending store + API raaste; chat
+     * dialog WAITING_UI); kul 32 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -158,6 +171,7 @@ class HermesApp : Application() {
                 FreellmQueryTool(openAiClient, providerKeyStore, providerConfigStore)
             )
             registry.register(PluginsListTool(pluginRegistry))
+            registry.register(ClarifyTool(clarifyStore))
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.
@@ -205,7 +219,8 @@ class HermesApp : Application() {
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
             openAiClient = openAiClient,
-            agent = hermesAgent
+            agent = hermesAgent,
+            clarifyStore = clarifyStore
         )
     }
 

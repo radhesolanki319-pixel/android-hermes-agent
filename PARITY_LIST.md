@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **72** (lagbhag 35%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **119** (lagbhag 58%) |
+| ✅ HAI (native me ban chuke) | **74** (lagbhag 36%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **117** (lagbhag 57%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 119
+session, tools, skills padhna, persona, cron, chat screen. Baaki 117
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -37,7 +37,7 @@ the; provider discovery aur plugin loader ke Android roop ban
 gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 30 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 32 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -76,11 +76,11 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Bedrock / Vertex adapters (`agent/bedrock_adapter.py`, `vertex_adapter.py`)
 - 🔨 Fast mode (`agent/fast_mode.py`)
 - 🔨 Chhote rakshak: repetition guard, empty-response guard, think scrubber, error classifier
-- 🔨 Session ka title khud banana (`agent/title_generator.py`)
+- ✅ Session ka title khud banana — `agent/SessionTitleGenerator.kt` + `agent/HermesAgent.kt` wiring (asal `title_generator.py` ke do charan: (1) turant derived title — pehle message ki pehli line, 48 akshar cap, shabd-seema par kata; machine-prefix wale opener par nahi; model bulane se pehle lagta hai, provider na ho toh bhi yahi rehta hai; (2) pehle exchange ke baad background me model upgrade — session ke apne chune provider/model se hi, **koi default model nahi**; asal prompt + JSON parse, 80 akshar cap, 12 shabdo se lamba "jawab-aakaar" output reject, prompt ke example titles ka echo reject, kata hua JSON tukda title nahi banta. Provenance `derived < llm < user` sessions.metadataJson ke `title_source` me — user ka rename kabhi overwrite nahi hota; "Friendly greeting" placeholder derived darje par rehta hai)
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 7, 🔨 21, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 8, 🔨 20, 🚫 1**
 
 ---
 
@@ -157,8 +157,9 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **11 toolsets** (file, android, memory, skills,
-cronjob, session_search, terminal, web, todo, vision, image_gen) aur **30 tools** hain.
+hain. Native app me **13 toolsets** (file, android, memory, skills,
+cronjob, session_search, terminal, web, todo, vision, image_gen,
+plugins, clarify) aur **32 tools** hain.
 
 ### 6a. Core tools
 
@@ -183,7 +184,7 @@ cronjob, session_search, terminal, web, todo, vision, image_gen) aur **30 tools*
 - 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family)
 - ✅ `todo_list` (kaam ki soochi) — `tools/TodoTool.kt` (in-memory, revisioned, merge/replace, parent nesting, 256 items cap, 4000 chars per item; compression ke baad sakriya list dobara inject — `agent/HermesAgent.kt`)
 - ✅ `session_search` tool (model purani baatein khoje) — `core/SessionSearchTool.kt` (discovery/scroll/read/browse — chaaro roop, FTS5)
-- 🔨 `clarify` (agent beech me sawal poochhe)
+- ✅ `clarify` (agent beech me sawal poochhe) — `tools/ClarifyTool.kt` (asal `clarify_tool.py` ka roop: ek call me 1-5 sawal; har sawal 4 choices tak, pehle choice par "(Recommended)" nishan — asal `mark_recommended`; multi_select; open-ended; validation asal jaisi — khaali sawal/poori-khaali choices par saaf galti, choice 8000 akshar cap) + `ClarifyStore` (ApprovalGate wala intezaar-dhancha: pending StateFlow + CompletableDeferred jawab; asal gateway default 3600s timeout; turn cancel par intezaar tut-ta hai) + API raaste `GET /v1/clarify/pending`, `POST /v1/clarify/{id}/answer`, `POST /v1/clarify/{id}/cancel` — natija asal `_result` jaisa {responses, outcome: submitted/cancelled/timed_out}, jawab se "(Recommended)" nishan utar kar aata hai. ⚠️ **WAITING_UI:** app ki chat screen par sawal wala dialog abhi nahi bana — chat turn ka jawab abhi API se hi mil sakta hai; dialog UI wala hissa baaki hai
 - 🔨 `execute_code` (code chalana) — sandbox me seemit roop ban sakta hai
 - ✅ `cronjob_manage` tool (model khud cron job banaye) — `cron/CronJobTool.kt` (create/list/update/pause/resume/remove/run; run background me, transient prompt ke saath)
 - 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
@@ -230,7 +231,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 31, 🔨 22, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 32, 🔨 21, 🚫 5**
 
 ---
 
@@ -394,12 +395,12 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 7 | 21 | 1 |
+| 1. Agent loop | 29 | 8 | 20 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
-| 6. Tools | 58 | 31 | 22 | 5 |
+| 6. Tools | 58 | 32 | 21 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -410,7 +411,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **72** | **119** | **15** |
+| **KUL** | **206** | **74** | **117** | **15** |
 
 ---
 

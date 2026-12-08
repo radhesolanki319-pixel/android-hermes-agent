@@ -814,3 +814,34 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   kul 31 tools). PARITY_LIST ✅ 72 / 🔨 119 / 🚫 15 — line-ginati
   se milayi (73/120/16 minus 3 legend). Baaki 15 🚫 par doosra
   Claude Code alag copy me kaam kar raha hai (is run).
+- 2026-12-08 ~21:20 IST — §6a `clarify` tool + §1 session title
+  generator poore (code): (1) `tools/ClarifyTool.kt` (naya) —
+  asal `clarify_tool.py` ka roop: ek call me 1-5 sawal, har sawal
+  4 choices tak (pehle par "(Recommended)" nishan — asal
+  `mark_recommended`), multi_select, open-ended; validation asal
+  jaisi (khaali sawal, poori-khaali choices, 8000-akshar choice cap
+  par saaf galti). Intezaar `ClarifyStore` me — ApprovalGate wala
+  dhancha (pending StateFlow + CompletableDeferred, asal gateway
+  default 3600s timeout, turn cancel par intezaar tut-ta hai);
+  natija asal `_result` jaisa {responses (answered/skipped/
+  unanswered + user_response), outcome: submitted/cancelled/
+  timed_out} — jawab se "(Recommended)" nishan utar kar aata hai.
+  API raaste (gateway/HermesApiServer.kt): GET
+  /v1/clarify/pending, POST /v1/clarify/{id}/answer, POST
+  /v1/clarify/{id}/cancel — chat/API pending sawal padh kar
+  jawab de sakta hai. Naya `clarify` toolset API_SERVER me.
+  ⚠️ WAITING_UI: chat screen par sawal wala dialog abhi nahi
+  bana — chat turn ka jawab abhi API se hi milega.
+  (2) `agent/SessionTitleGenerator.kt` (naya) + HermesAgent
+  wiring — asal `title_generator.py` ke do charan: turant
+  derived title (pehli line, 48 akshar cap, machine-opener par
+  nahi; model se pehle lagta hai — provider na ho toh bhi yahi
+  rehta hai), phir pehle exchange ke baad background upgrade
+  session ke apne chune provider/model se (koi default nahi);
+  asal prompt + JSON parse, 80 cap, jawab-aakaar (>12 shabd) aur
+  example-echo reject. Provenance derived < llm < user
+  sessions.metadataJson ke `title_source` me (DAO me naya
+  `updateMetadata`; SessionManager.renameSession ab `user`
+  nishan lagata hai — user ka naam kabhi overwrite nahi).
+  Kul 32 tools; PARITY_LIST ✅ 74 / 🔨 117 / 🚫 15 — line-ginati
+  se milayi (75/118/16 minus 3 legend).

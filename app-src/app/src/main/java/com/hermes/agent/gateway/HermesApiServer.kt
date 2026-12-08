@@ -28,6 +28,8 @@ import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
+import com.hermes.agent.tools.ClarifyStore
+import com.hermes.agent.tools.PendingClarify
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -62,7 +64,9 @@ class HermesApiServer(
     private val providerConfigStore: ProviderConfigStore? = null,
     private val openAiClient: OpenAiClient? = null,
     /** Kadam 3 — /v1/chat/completions ke liye (na ho toh 501). */
-    private val agent: HermesAgent? = null
+    private val agent: HermesAgent? = null,
+    /** §6a clarify — pending sawal padhna/jawab dena (na ho toh 501). */
+    private val clarifyStore: ClarifyStore? = null
 ) {
     private var engine: ApplicationEngine? = null
 
@@ -74,7 +78,7 @@ class HermesApiServer(
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore)
         }.start(wait = false)
     }
 
@@ -126,6 +130,37 @@ data class ProviderInfo(
 @Serializable
 data class ProvidersResponse(val `object`: String = "list", val data: List<ProviderInfo>)
 
+/**
+ * /v1/clarify/pending ka jawab — intezaar karte sawal
+ * (PARITY_LIST §6a, `clarify` tool ka surface roop). `choices`
+ * saja hua roop hai (UI yahi dikhaye, 'Other' wali kataar woh
+ * khud jodti hai — asal niyam); `choicesOffered` nange labels.
+ */
+@Serializable
+data class ClarifyQuestionInfo(
+    val qid: String,
+    val question: String,
+    val choices: List<String>? = null,
+    @SerialName("choices_offered") val choicesOffered: List<String>? = null,
+    @SerialName("multi_select") val multiSelect: Boolean = false
+)
+
+@Serializable
+data class PendingClarifyInfo(
+    val id: String,
+    val `object`: String = "clarify",
+    @SerialName("session_id") val sessionId: String? = null,
+    @SerialName("created_at") val createdAt: Long,
+    val questions: List<ClarifyQuestionInfo>
+)
+
+@Serializable
+data class ClarifyPendingResponse(val `object`: String = "list", val data: List<PendingClarifyInfo>)
+
+/** Jawab/cancel ka chhota ack — mila toh ok:true. */
+@Serializable
+data class ClarifyAck(val ok: Boolean)
+
 @Serializable
 data class ErrorBody(val message: String, val type: String)
 
@@ -167,7 +202,8 @@ fun Application.hermesModule(
     providerKeyStore: ProviderKeyStore? = null,
     providerConfigStore: ProviderConfigStore? = null,
     openAiClient: OpenAiClient? = null,
-    agent: HermesAgent? = null
+    agent: HermesAgent? = null,
+    clarifyStore: ClarifyStore? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -243,6 +279,134 @@ fun Application.hermesModule(
                     }
                 )
             )
+        }
+
+        /**
+         * §6a clarify — pending sawal padhna (asal gateway ka
+         * `clarify_gateway` pending store). Agent `clarify` tool se
+         * sawal pooch kar intezaar karta hai; koi bhi surface (aage
+         * chal kar chat dialog, abhi API client) yaha se sawal padh
+         * kar jawab bhej sakta hai. WAITING_UI: chat screen ka
+         * dialog abhi nahi bana.
+         */
+        get("/v1/clarify/pending") {
+            if (clarifyStore == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Clarify abhi nahi juda — store nahi mila.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+                return@get
+            }
+            call.respond(
+                ClarifyPendingResponse(
+                    data = clarifyStore.pendingQuestions.value.map { it.toInfo() }
+                )
+            )
+        }
+
+        /**
+         * §6a clarify — pending sawal ka jawab. Body:
+         * `{"answers": {"q0": "jaw" | ["a","b"] | null}}`
+         * (null = sawal chhoda/skipped; multi-select par list).
+         * Jawab milte hi intezaar karta tool natija bana kar aage
+         * badhta hai (outcome `submitted`).
+         */
+        post("/v1/clarify/{id}/answer") {
+            if (clarifyStore == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Clarify abhi nahi juda — store nahi mila.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+                return@post
+            }
+            val clarifyId = call.parameters["id"].orEmpty()
+            if (!clarifyStore.hasPending(clarifyId)) {
+                call.respond(
+                    HttpStatusCode.NotFound,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
+                            type = "not_found"
+                        )
+                    )
+                )
+                return@post
+            }
+            val body = try {
+                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+            } catch (e: Exception) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
+                            type = "invalid_request_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            val answersObj = body["answers"] as? JsonObject
+            if (answersObj == null) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "body me `answers` object chahiye: {\"answers\": {\"q0\": \"...\"}}",
+                            type = "invalid_request_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            val answers: Map<String, kotlinx.serialization.json.JsonElement?> =
+                answersObj.entries.associate { (qid, value) -> qid to value }
+            val accepted = clarifyStore.answer(clarifyId, answers)
+            call.respond(if (accepted) ClarifyAck(ok = true) else ClarifyAck(ok = false))
+        }
+
+        /**
+         * §6a clarify — pending sawal ko radd karna. Tool ka
+         * intezaar outcome `cancelled` ke saath khatm hota hai.
+         */
+        post("/v1/clarify/{id}/cancel") {
+            if (clarifyStore == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Clarify abhi nahi juda — store nahi mila.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+                return@post
+            }
+            val clarifyId = call.parameters["id"].orEmpty()
+            val cancelled = clarifyStore.cancel(clarifyId)
+            if (!cancelled) {
+                call.respond(
+                    HttpStatusCode.NotFound,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
+                            type = "not_found"
+                        )
+                    )
+                )
+                return@post
+            }
+            call.respond(ClarifyAck(ok = true))
         }
 
         /**
@@ -370,6 +534,22 @@ fun Application.hermesModule(
         }
     }
 }
+
+/** Pending clarify ka API roop — store ki entry se seedha. */
+private fun PendingClarify.toInfo(): PendingClarifyInfo = PendingClarifyInfo(
+    id = id,
+    sessionId = sessionId,
+    createdAt = createdAtMs,
+    questions = questions.map { q ->
+        ClarifyQuestionInfo(
+            qid = q.qid,
+            question = q.question,
+            choices = q.choices,
+            choicesOffered = q.choicesOffered,
+            multiSelect = q.multiSelect
+        )
+    }
+)
 
 /**
  * /v1/models ke liye model ids — Kadam 2 ki fetch_models fallback-soch.

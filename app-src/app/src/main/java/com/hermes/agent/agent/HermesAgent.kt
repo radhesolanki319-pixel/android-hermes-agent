@@ -19,10 +19,14 @@ import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.Toolsets
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
@@ -126,6 +130,14 @@ class HermesAgent(
     /** Ek session par ek samay ek hi turn (FINAL_PLAN §3c — saada lock). */
     private val turnLocks = ConcurrentHashMap<String, Mutex>()
 
+    /**
+     * §1 title generator — do charan (turant derived + background
+     * model upgrade). Upgrade apne scope me chalti hai taaki turn
+     * uska intezaar na kare (asal daemon-thread wala roop).
+     */
+    private val titleScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val titleGenerator = SessionTitleGenerator(sessionDao, openAiClient)
+
     /** Chal rahe turns — beech me rokne ke liye (InterruptBus Kadam 5 me). */
     private val activeJobs = ConcurrentHashMap<String, Job>()
 
@@ -188,6 +200,7 @@ class HermesAgent(
 
         // 1) Session — na ho toh banao (system prompt hash ke saath).
         var session = sessionDao.getSession(sessionId)
+        val isNewSession = session == null
         if (session == null) {
             val hash = SessionDB.hashSystemPrompt(systemPrompt)
             sessionDao.insertSystemPrompt(
@@ -204,6 +217,20 @@ class HermesAgent(
                 startedAt = nowSeconds()
             )
             sessionDao.insertSession(session)
+        }
+
+        // 1b) §1 title — charan 1: naye session par turant derived
+        // title (pehle message ki pehli line; bina model, kabhi
+        // fail nahi). Model bulane se PEHLE lagta hai — provider
+        // chunav aage fail ho toh bhi session ka naam rehta hai
+        // (asal `apply_instant_title`). Title ki gadbad turn ko
+        // kabhi nahi rokti.
+        if (isNewSession) {
+            try {
+                titleGenerator.applyInstantTitle(sessionId, request.userText)
+            } catch (e: Exception) {
+                // Fail-open — title na lage toh bhi turn chalega.
+            }
         }
 
         // 2) Model/provider chunav — precedence jaali. Na mile toh turn
@@ -399,6 +426,20 @@ class HermesAgent(
         // Kadam 4: turn khatm — memory commit (likhai pehle hi
         // persist hai; yaha sirf chakkar poora hota hai).
         memoryManager?.commitTurn(sessionId)
+        // §1 title — charan 2: pehla exchange poora hone par
+        // background me model se title upgrade (session ke apne
+        // chune provider/model se — `resolved`; koi default nahi).
+        // Asal niyam jaisa: derived placeholder teesre exchange
+        // tak upgrade ka mauka pata hai; `llm`/`user` darje ka
+        // title kabhi nahi badalta (jaanch generator ke andar).
+        if (finalMessage != null) {
+            val userTurns = history.count { it.role == "user" }
+            if (userTurns in 1..3) {
+                titleScope.launch {
+                    titleGenerator.upgradeTitle(sessionId, request.userText, resolved)
+                }
+            }
+        }
         return when {
             finalMessage != null -> TurnResult(
                 sessionId = sessionId,
