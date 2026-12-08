@@ -93,7 +93,7 @@ data class TurnRequest(
     val systemPrompt: String? = null,
     /** Session ka source ("api" / "app") — naya session banne par. */
     val source: String = "api",
-    val maxIterations: Int = DEFAULT_MAX_ITERATIONS
+    val maxIterations: Int = HermesAgent.DEFAULT_MAX_ITERATIONS
 )
 
 class HermesAgent(

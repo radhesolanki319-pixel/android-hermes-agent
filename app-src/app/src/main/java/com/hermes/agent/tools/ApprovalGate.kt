@@ -82,6 +82,25 @@ class ApprovalGate {
 
         /** Lagatar itni baar mana hone par aage ke requests khud mana. */
         const val DENIAL_BREAKER_LIMIT: Int = 3
+
+        private val HARDLINE_PATTERNS = listOf(
+            Regex("""(^|[;&|]\s*)(sudo\s+)?rm\s+(-[a-z]*r[a-z]*f|--recursive\s+--force)\s+/(?:\s|$|;)"""),
+            Regex("""(^|[;&|]\s*)(sudo\s+)?rm\s+--no-preserve-root"""),
+            Regex("""(^|[;&|]\s*)(sudo\s+)?(mkfs|dd)\b[^|]*\s+of=/dev/"""),
+            Regex("""(^|[;&|]\s*)(sudo\s+)?(shutdown|reboot|poweroff|halt)\b"""),
+            Regex("""\:\(\)\s*\{\s*\:\s*\|\s*\:\s*&\s*\}\s*;"""),
+            Regex("""(^|[;&|]\s*)>\s*/dev/(sd|nvme|hd)[a-z0-9]*\b""")
+        )
+
+        private val DANGEROUS_PATTERNS = listOf(
+            Regex("""\b(curl|wget)\b[^|]*\|\s*(sh|bash)\b"""),
+            Regex("""\bchmod\s+(-r\s+)?777\b"""),
+            Regex("""\bgit\s+reset\s+--hard\b"""),
+            Regex("""(^|[;&|]\s*)(sudo\s+)?(rm|mv|cp)\b[^;&|]*(~|[$]home)/\.ssh"""),
+            Regex("""(^|[;&|]\s*)(sudo\s+)?(tee|sed\s+-i|cp|mv)\b[^;&|]*\.env\b"""),
+            Regex(""">\s*/etc/"""),
+            Regex("""(^|[;&|]\s*)(sudo\s+)?chmod\s+(-r\s+)?(777|a\+rwx)\s+/""")
+        )
     }
 
     /**
@@ -192,24 +211,4 @@ class ApprovalGate {
         return DANGEROUS_PATTERNS.any { it.containsMatchIn(c) }
     }
 
-    companion object {
-        private val HARDLINE_PATTERNS = listOf(
-            Regex("""(^|[;&|]\s*)(sudo\s+)?rm\s+(-[a-z]*r[a-z]*f|--recursive\s+--force)\s+/(?:\s|$|;)"""),
-            Regex("""(^|[;&|]\s*)(sudo\s+)?rm\s+--no-preserve-root"""),
-            Regex("""(^|[;&|]\s*)(sudo\s+)?(mkfs|dd)\b[^|]*\s+of=/dev/"""),
-            Regex("""(^|[;&|]\s*)(sudo\s+)?(shutdown|reboot|poweroff|halt)\b"""),
-            Regex(""":\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;"""),
-            Regex("""(^|[;&|]\s*)>\s*/dev/(sd|nvme|hd)[a-z0-9]*\b""")
-        )
-
-        private val DANGEROUS_PATTERNS = listOf(
-            Regex("""\b(curl|wget)\b[^|]*\|\s*(sh|bash)\b"""),
-            Regex("""\bchmod\s+(-r\s+)?777\b"""),
-            Regex("""\bgit\s+reset\s+--hard\b"""),
-            Regex("""(^|[;&|]\s*)(sudo\s+)?(rm|mv|cp)\b[^;&|]*(~|\$home)/\.ssh"""),
-            Regex("""(^|[;&|]\s*)(sudo\s+)?(tee|sed\s+-i|cp|mv)\b[^;&|]*\.env\b"""),
-            Regex(""">\s*/etc/"""),
-            Regex("""(^|[;&|]\s*)(sudo\s+)?chmod\s+(-r\s+)?(777|a\+rwx)\s+/""")
-        )
-    }
 }
