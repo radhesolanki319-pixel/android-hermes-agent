@@ -20,6 +20,21 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   settings ke andar ja sakte hain). Kadam 9 ka chat test WAITING_USER
   hai (settings me key user daalega) — woh point side karke chat
   screen ka kaam aage badhao.
+- ✅ **CHAT WALA CHEHRA BAN GAYA (2026-12-08 ~13:15 IST):**
+  `ChatActivity` (nayi) ab app ki launcher screen hai — saaf chat
+  (user/agent bulbule, saada text, neeche "Message" dabba + Bhejo
+  button; upar sirf Settings + "Engine jaanch" ke chhote button —
+  purani MainActivity waisi ki waisi maujood, wahi se khulti hai).
+  Baat seedha in-process agent se hoti hai
+  (`hermesAgent.runConversation(TurnRequest(sessionId, userText,
+  source="app"))`, HTTP server beech me nahi); ek hi chat session
+  (id SharedPreferences me, agent khud session banata hai), khulte
+  hi purani baat-cheet DB se wapas dikhti hai; turn ke dauraan
+  "likh raha hai…" bulbula; provider set na ho toh chat me saaf
+  line — Settings me key lagao. Koi key/default code me nahi.
+  **Build ka natija CI se aayega** (local compile VM par nahi
+  hota — pakki baat); khud jaanch: file dobara padhi, manifest XML
+  parse OK, ChatActivity hi ekmatra LAUNCHER hai.
 
 - ⭐ **PEHLA SAFAL BUILD (build #9, 2026-12-08 ~08:48 IST):** CI poori
   tarah pass — APK bana aur Release `build-9` me gaya:
@@ -522,3 +537,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   notification delivery → hisaab) + WorkManager 15-min tick + exact
   alarm + boot receiver + jobs UI (is run). Subah ka run — user ko
   update jayega (Kadam 8 + build #9 ka phone-saboot baaki).
+- 2026-12-08 ~13:15 IST — Chat wala chehra: ChatActivity launcher
+  bani (saaf bulbule + Message dabba), in-process agent turn,
+  MainActivity "Engine jaanch" se khulti hai (is run). Build natija
+  CI se aayega.

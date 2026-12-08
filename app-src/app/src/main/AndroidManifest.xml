@@ -32,14 +32,21 @@
         android:label="Hermes Agent"
         android:supportsRtl="true">
 
+        <!-- Chat wala chehra — app ki asal pehli (launcher) screen. -->
         <activity
-            android:name=".MainActivity"
+            android:name=".ChatActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Engine jaanch wali purani screen — ChatActivity ke
+             "Engine jaanch" button se khulti hai. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true" />
 
         <!-- Kadam 7 — Settings: pehchan (persona) + provider/model/key + camera anumati. -->
         <activity

@@ -15,9 +15,10 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Saada pehla screen — sirf server ki halat dikhata hai.
- * Asli chat screen baad ke kadamo me aayegi; Kadam 1 ka saboot yahi hai:
- * app khule, server khada ho, /health jawab de.
+ * Engine jaanch wali screen — sirf server ki halat dikhata hai.
+ * Asli pehli screen ab ChatActivity hai (chat wala chehra); yeh
+ * screen waha ke "Engine jaanch" button se khulti hai. Kadam 1 ka
+ * saboot yahi tha: app khule, server khada ho, /health jawab de.
  */
 class MainActivity : Activity() {
 
