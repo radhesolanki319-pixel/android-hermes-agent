@@ -5,9 +5,24 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~07:55 IST)
+## Haal (2026-12-08 ~08:50 IST)
 
-- **Chal raha kadam: Kadam 6** — Skills (sirf padhna) — code poora, phone-saboot baaki.
+- ⭐ **PEHLA SAFAL BUILD (build #9, 2026-12-08 ~08:48 IST):** CI poori
+  tarah pass — APK bana aur Release `build-9` me gaya:
+  `app-debug.apk` 5.65 MB, package `com.hermes.agent`, v0.1.0 (VC 1).
+  Muse ke computer par utaar kar jaancha gaya, user ko bheja gaya —
+  **Kadam 9 ka phone-saboot ab user ke install par hai** (app kholne par
+  server health dikhega).
+  - Rukawaton ki kahani: build #1-#4 Room KSP @Fts5 [MissingType] par
+    atke → FTS table Room se bahar karke raw SQL + triggers se bani
+    (SessionManager me raw search). Build #5-#6 asal Kotlin compile ki
+    chhoti galtiyon par (ApprovalGate do companion, TurnRequest const) —
+    theek hue. Build #6-#7 me APK bana par Actions artifact quota
+    bhara tha (purane projects ke 154 artifacts ~17 GB saaf kiye) —
+    isliye delivery ab **Release** se hoti hai (workflow me
+    `permissions: contents: write` + gh release step).
+- **Chal raha kadam: Kadam 7** — Persona (code), uske baad Kadam 8
+  (background) aur Kadam 9 ka baaki saboot (chat round-trip phone par).
 - **Is run (2026-12-08 ~07:55 IST) — Kadam 6 poora (code):**
   - ⭐ **Khula sawal #4 PAKKA (Rin ki skills ka format):** Rin ki
     **3,787 SKILL.md** files jaanchi — zyada tar bilkul wahi standard
