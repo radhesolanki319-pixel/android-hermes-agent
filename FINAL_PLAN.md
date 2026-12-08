@@ -309,3 +309,22 @@ Plan ka kram ek soch par tika hai: **sabse badi gutthi pehle**
 haath-pair, phir kalaayein aur pehchan, aur background sabse baad.
 Har kadam saboot ke saath band hoga — aur user ki provider/model/key
 aur uski yaadein, har kadam par, bina reset ke aage badhengi.
+
+---
+
+## ⚠️ SCOPE CORRECTION (2026-12-08 ~13:38 IST, user order — sabse upar)
+
+User ne saaf kaha: use **pura ka pura asal Hermes agent** reverse-engineer
+karke native Android ke liye rebuild chahiye tha — "Hermes jaisa" doosra
+agent NAHI. Is plan ke chhote-scope wale faisle (chhota schema, TUI/web/
+dashboard chodna, terminal seemit) user ki asal maang ke khilaf gaye —
+woh scope ab **RAD** hai.
+
+Naya niyam:
+1. Hermes ke HAR module/tool ki poori parity list banegi (kya hai, native
+   me hai ya nahi, nahi hai toh kab banega).
+2. Jo hissa phone par chal sakta hai, woh native banega — bina chhante.
+3. Jo hissa asal me phone par chal hi nahi sakta, woh list me saaf
+   wajah ke saath likha jayega — chup chaap nahi chhodega.
+4. Kaam tab tak "poora" nahi mana jayega jab tak parity list ke saare
+   "ban sakta hai" wale hisse ban na jayein aur chat test pass na ho.

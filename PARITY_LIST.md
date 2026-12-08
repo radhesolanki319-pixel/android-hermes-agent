@@ -1,0 +1,442 @@
+# PARITY LIST — Asal Hermes vs Native Android App
+
+*Yeh list user ke order (2026-12-08) par bani hai: pura ka pura asal
+Hermes agent reverse-engineer karke native Android ke liye rebuild
+karna hai — "Hermes jaisa" doosra agent NAHI. Is list me Hermes ka
+HAR hissa hai, aur har hisse ke saamne saaf likha hai ki native app
+me woh hai ya nahi. Koi hissa chup-chaap nahi chhoda gaya hai.*
+
+**Nishan:**
+- ✅ **HAI** — native app me bana hua hai (Kotlin file ka naam saath me)
+- 🔨 **NAHI — BANEGA** — abhi nahi hai, par Android par ban sakta hai
+- 🚫 **NAHI CHAL SAKTA** — asal roop me Android par chal hi nahi sakta
+  (pakki takneeki wajah saath me)
+
+**Ginati ka tareeka:** har hissa ek line = ek ginati. Kuch jagah
+samooh bana kar ek line rakhi hai (jaise browser ke 18 tools ek
+line me) — waha asli ginati line me likhi hai.
+
+---
+
+## Kul Hisaab (upar ki badi tasveer)
+
+| | Ginati |
+|---|---|
+| **Kul hisse (poora Hermes)** | **206** |
+| ✅ HAI (native me ban chuke) | **52** (lagbhag 25%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **137** (lagbhag 66%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **17** (lagbhag 8%) |
+
+**Seedhi baat:** abhi native app me Hermes ka sirf jad/core wala
+hissa hai — agent loop, memory, session, kuch tools, skills padhna,
+persona, cron, chat screen. Baaki 137 hisse ban sakte hain aur
+banaane baaki hain. Sirf 17 hisse aise hain jo asal me phone par
+chal hi nahi sakte (desktop/terminal/Python wale roop) — unki wajah
+neeche har line me likhi hai.
+
+**Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
+1. **Tools** — asal Hermes me ~90+ tools hain; native me sirf 12 hain.
+2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
+3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
+4. **Providers** — 44 me se sirf 3 bane hain.
+5. **Plugins ka poora sansar** — image/video banana, web search ke 11 providers, Kanban, MCP — sab baaki.
+
+---
+
+## 1. Agent Loop (dimag — `agent/`, `run_agent.py`)
+
+Asal: 277 Python files sirf `agent/` folder me, upar se root ki
+`run_agent.py`. Native: `agent/HermesAgent.kt` + 3 sahayak files.
+
+- ✅ Conversation loop (context → model bulana → tool round → finalize) — `agent/HermesAgent.kt`
+- ✅ Retry ki neeti (rate-limit, auth fail, khali jawab par ilaaj) — `agent/RetryPolicy.kt`
+- ✅ Compression Tier 1 (purane tool results ko bina kharche kaatna) — `agent/TurnCompressor.kt`
+- ✅ System prompt jodna (persona + memory + skills index ek saath) — `agent/HermesAgent.kt`
+- ✅ Beech me turn rokna (interrupt) — `tools/InterruptBus.kt`, `HermesAgent.cancelTurn()`
+- ✅ Iteration budget (ek turn me model ko kitni baar bulana) — `HermesAgent.kt` (DEFAULT_MAX_ITERATIONS)
+- ✅ Settings badlo toh agle turn se nayi key/model (har call par taaza chunav) — `agent/ModelSelection.kt`
+- 🔨 Streaming jawab (model ke jawab tukdo-tukdo me aana) — client me SSE wala hissa hai (`providers/OpenAiClient.kt`), par agent loop aur server use istemal nahi karte; server `stream:true` par abhi mana karta hai
+- 🔨 Compression Tier 2 (model se purani baat ka saar banwana) — `agent/conversation_compression*.py` ka kaam
+- 🔨 Micro/native compaction (provider ke apne compaction ka istemal)
+- 🔨 Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan)
+- 🔨 Auxiliary model ke kaam (saste model se title banana, saar, vision jaanch — `agent/auxiliary_*.py` ki poori fauj)
+- 🔨 Background review / self-improving (turn ke baad agent khud skills aur memory sudhaare — `agent/background_review.py`)
+- 🔨 Learning graph (seekhne ka naksha — `agent/learning_graph*.py`)
+- 🔨 Subagent delegation (agent apne chhote agent bana kar kaam baante — `delegate_task`, `agent/subagent_lifecycle.py`, `tools/async_delegation*.py`)
+- 🔨 MoA — Mixture of Agents (kai models se salah karke jawab — `agent/moa_*.py`)
+- 🔨 Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`)
+- 🔨 Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`)
+- 🔨 Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`)
+- 🔨 Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath)
+- 🔨 Codex Responses API wala rasta (`agent/codex_responses_adapter.py`)
+- 🚫 Codex app-server wala rasta — wajah: yeh ek alag desktop binary ko subprocess me chalata hai; woh binary Android par hai hi nahi
+- 🔨 Gemini native adapter (`agent/gemini_native_adapter.py`)
+- 🔨 Bedrock / Vertex adapters (`agent/bedrock_adapter.py`, `vertex_adapter.py`)
+- 🔨 Fast mode (`agent/fast_mode.py`)
+- 🔨 Chhote rakshak: repetition guard, empty-response guard, think scrubber, error classifier
+- 🔨 Session ka title khud banana (`agent/title_generator.py`)
+- 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
+- 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
+
+**Ilaaka ginati: 29 hisse — ✅ 7, 🔨 21, 🚫 1**
+
+---
+
+## 2. Session aur State (`hermes_state*.py` — 33 files, `hermes_core/`)
+
+- ✅ SessionDB ka mool (sessions, messages, system_prompts tables + FTS5) — `core/SessionDB.kt`
+- ✅ WAL mode (ek saath padhna-likhna) — Room/SQLite WAL, `core/SessionDB.kt`
+- ✅ Messages ki FTS5 khoj — raw SQL FTS5 table + triggers, khoj `core/SessionManager.kt` me
+- ✅ Session fork/branch (baat ki shaakha banana) — `core/SessionManager.kt`
+- ✅ Session ka naam badalna (rename/title) — `core/SessionManager.kt`
+- ✅ Tokens ka usage hisaab — `core/SessionDB.kt`
+- 🔨 `session_model_usage` aur `state_meta` jaisi alag tables (model-ke-hisaab se kharcha)
+- 🚫 Gateway routing / heartbeats / session leases wali tables — wajah: yeh kai-process wale gateway ke liye hain; app ek hi process hai, inka kaam hi nahi banta
+- 🔨 Session rewind / checkpoint (baat ko peeche ke mod par le jana — `hermes_state_rewind.py`)
+- 🔨 Session export/import (baat ko bahar nikaalna, dusri jagah daalna — `hermes_state_portability.py`)
+- 🔨 Session timeline (`hermes_state_timeline.py`)
+- 🔨 Telegram session store wala hissa (`hermes_state_telegram.py`) — messaging ke saath banega
+- 🔨 Purane (Python wale) sessions ka migration naye app me — purani baatein naye DB me laana
+
+**Ilaaka ginati: 13 hisse — ✅ 6, 🔨 6, 🚫 1**
+
+---
+
+## 3. Memory (yaad — `tools/memory_tool*.py`, `agent/memory_*.py`, `plugins/memory/`)
+
+- ✅ Built-in memory store (MEMORY.md / USER.md files) — `memory/MemoryStore.kt`
+- ✅ `memory` tool (model yaad padhe/likhe) — `memory/MemoryTool.kt`
+- ✅ Memory ka turn chakkar (turn se pehle yaad prompt me, turn ke baad commit) — `memory/MemoryManager.kt` (saada roop)
+- ✅ Memory guidance (prompt me yaad rakhne ki hidayat) — `memory/MemoryGuidance.kt`
+- ✅ Purani yaado ka migration — `memory/MemoryMigration.kt`
+- 🔨 MemoryProvider plugin contract (bahari memory providers jodne ka darwaza — `agent/memory_provider.py`)
+- 🔨 Holographic memory provider (apna bada store + khoj — `plugins/memory/holographic/`)
+- 🔨 ByteRover memory provider (cloud) — API se ban sakta hai
+- 🔨 RetainDB memory provider (cloud) — API se ban sakta hai
+- 🔨 Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa)
+- 🔨 Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`)
+
+**Ilaaka ginati: 11 hisse — ✅ 5, 🔨 6, 🚫 0**
+
+---
+
+## 4. Persona aur Config (`persona_config.py`, `hermes_cli/config*.py`)
+
+- ✅ Persona (naam, user ka naam, tone, bhasha) — `persona/PersonaManager.kt`
+- ✅ persona.yaml import/export — `persona/PersonaManager.kt` (PersonaStore)
+- ✅ SOUL.md import — `PersonaSettingsActivity.kt` (Kadam 7)
+- ✅ Gemini-3-only niyam (saaf on/off config ke roop me) — `persona/GeminiModelRule.kt`
+- 🔨 Poora config.yaml system (saikdo settings, unki migrations aur jaanch — `hermes_cli/config*.py` ki lambi kataar)
+- 🔨 Profiles (ek saath kai alag profiles — alag persona, alag yaad, alag skills)
+- 🔨 i18n / locales (kai bhashao me UI aur jawab ka dhancha — `locales/`, `agent/i18n*.py`)
+
+**Ilaaka ginati: 7 hisse — ✅ 4, 🔨 3, 🚫 0**
+
+---
+
+## 5. Providers (model companies — `providers/`, `plugins/model-providers/`)
+
+Asal me **44 provider profiles** hain. Native me sirf **3** hain.
+
+- ✅ ProviderProfile contract (profile sirf bayan kare, client agent banaye) — `providers/ModelProvider.kt`, `providers/ProviderProfiles.kt`
+- ✅ `custom` profile (apna OpenAI-compatible endpoint) — `providers/ProviderProfiles.kt`
+- ✅ `freellmapi` profile (user ka apna) — `providers/ProviderProfiles.kt`
+- ✅ `openrouter` profile — `providers/ProviderProfiles.kt`
+- 🔨 Baaki **41 profiles**: anthropic, gemini, deepseek, groq, xai, zai, kimi-coding, deepinfra, fireworks, mistral, minimax, novita, nvidia, huggingface, alibaba, azure-foundry, bedrock, vertex, copilot, nous, router, xiaomi, stepfun, upstage, arcee, ai-gateway, actual, commandcode, gmi, kilocode, meta-ai, nebius, ollama-cloud, openai-codex, opencode-zen, qwen-oauth, solstice, tencent-tokenhub, alibaba-coding-plan, lmstudio, copilot-acp — har ek Kotlin me dobara likhna hoga
+- ✅ fetch_models (server se taaza model list, na mile toh rakhi hui list) — `providers/ProviderProfiles.kt`
+- 🔨 OAuth se judne wale providers (qwen-oauth, copilot, codex login, xai OAuth — browser login wala rasta)
+- 🔨 Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai
+- 🚫 Provider discovery ka asal roop (folder scan karke Python plugin import karna) — wajah: profiles Python code me hain; Android par Python plugin code chal hi nahi sakta. Har profile Kotlin me dobara likhna hi ekmatra rasta hai (upar wali line)
+
+**Ilaaka ginati: 9 hisse — ✅ 5, 🔨 3, 🚫 1**
+
+---
+
+## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
+
+Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
+hain. Native app me **4 toolsets** (file, android, memory, skills)
+aur **12 tools** hain.
+
+### 6a. Core tools
+
+- ✅ `read_file` — `tools/FileTools.kt`
+- ✅ `write_file` — `tools/FileTools.kt`
+- ✅ `patch` — `tools/FileTools.kt`
+- ✅ `search_files` — `tools/FileTools.kt`
+- ✅ `memory` — `memory/MemoryTool.kt`
+- ✅ `skill_view` — `skills/SkillTool.kt`
+- ✅ Approval system (khatarnak kaam se pehle anumati) — `tools/ApprovalGate.kt`
+- 🔨 `skills_list` tool — andar skills index prompt me jata hai, par tool ke roop me nahi hai
+- 🔨 `skill_manage` tool (skill banana/badalna/mitana)
+- 🔨 `terminal` tool — **kathin hai, par naamumkin nahi:** app ke apne sandbox me seemit shell ban sakta hai; Android ki W^X seema ki wajah se poora system shell nahi milega, par app-ke-andar ka shell mumkin hai
+- 🔨 `process_manage` (peeche chalte process chalana/sambhalna — `tools/process_registry*.py`)
+- 🔨 `web_search` — kisi search provider ke API se banega (neeche §12 ke web plugins dekho)
+- 🔨 `web_extract` (web page padh kar saar nikaalna)
+- 🔨 `vision_analyze` (photo samajhna) — vision model ke API se banega
+- 🔨 `image_generate` — image providers se banega (§12)
+- 🔨 `video_analyze`
+- 🔨 `video_generate` + `xai_video_edit` + `xai_video_extend`
+- 🔨 `text_to_speech` — Android ke apne TTS se ya cloud providers se (§11 voice)
+- 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family)
+- 🔨 `todo_list` (kaam ki soochi)
+- 🔨 `session_search` tool (model purani baatein khoje) — andar khoj hai (`SessionManager`), tool roop nahi
+- 🔨 `clarify` (agent beech me sawal poochhe)
+- 🔨 `execute_code` (code chalana) — sandbox me seemit roop ban sakta hai
+- 🔨 `cronjob_manage` tool (model khud cron job banaye) — cron UI hai, tool nahi
+- 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
+- 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
+- 🔨 Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
+- 🔨 `manage_connections` (judе hue accounts ki haalat/anumati)
+- 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
+- 🔨 `react_to_message` tool
+- 🔨 Discord tools (`discord`, `discord_admin` toolsets)
+- 🔨 Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment
+- 🔨 Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker
+- 🔨 `x_search` (X/Twitter khoj, xAI se)
+- 🔨 MCP tools (bahari MCP servers ke auzaar — §13)
+- 🚫 `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi
+- 🚫 Setup/tour/tip wale GUI tools (setup_choose, start_chat, show_tip) — wajah: desktop GUI ke onboarding auzaar hain; phone app me yeh kaam app ke apne UI se hoga, tool ke roop me inka astitva nahi banta
+- 🔨 Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`)
+- 🔨 Checkpoint manager (file badlav ke checkpoint, galti par undo — `tools/checkpoint_*.py`)
+- 🔨 Approval ke dusre roop: smart approval, yolo mode, gateway par intezaar wala approval (`tools/approval_*.py` ki family)
+
+### 6b. Android tools (`tools/android_tools.py` — kul **15** tools)
+
+⚠️ **Purani notes me sirf 7 ginaye gaye the — asal file me 15
+register hain.** Neeche poori list hai.
+
+- ✅ `android_torch` — `tools/AndroidTools.kt`
+- ✅ `android_battery` — `tools/AndroidTools.kt`
+- ✅ `android_clipboard` — `tools/AndroidTools.kt`
+- ✅ `android_vibrate` — `tools/AndroidTools.kt`
+- ✅ `android_camera` — `tools/AndroidCameraTool.kt`
+- ✅ `android_media` — `tools/AndroidMediaTool.kt`
+- 🔨 `android_notification` (notification bhejna/padhna)
+- 🔨 `android_toast` (screen par chhota sandesh dikhana)
+- 🔨 `android_tts` (phone se bulwana)
+- 🔨 `android_wifi` (wifi ki jaankari/badalna)
+- 🔨 `android_telephony` (call/SIM ki jaankari)
+- 🔨 `android_system_status` (phone ki haalat)
+- 🔨 `android_volume` (awaaz badalna)
+- 🔨 `freellm_ai_query` (FreeLLM se seedha sawal)
+- 🚫 `android_display` — wajah: yeh ek `screen-boost` script par tika hai jo Termux ka poora path hardcode karti hai, aur Android aam app ko display calibration badalne ki anumati hi nahi deta
+
+### 6c. Terminal ke peeche ke maahaul (`tools/environments/`)
+
+- 🚫 Docker environment — wajah: phone par Docker daemon chal hi nahi sakta
+- 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
+- 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
+
+**Ilaaka ginati: 58 hisse — ✅ 13, 🔨 40, 🚫 5**
+
+---
+
+## 7. Skills System (`skills/`, `tools/skill_*.py`, `tools/skills_*.py`)
+
+- ✅ SKILL.md format: folder scan + frontmatter padhna — `skills/SkillFrontmatter.kt`, `skills/SkillManager.kt`
+- ✅ `<available_skills>` index system prompt me — `skills/SkillManager.kt`
+- ✅ Platforms/prerequisites ki chhaant (jo skill Android par nahi chal sakti, woh dikhti hi nahi) — `SkillManager.isAndroidEligible()`
+- 🔨 Saath aane wali skills app ke andar band karna — asal repo me **58 SKILL.md** (12 samoohe: apple, autonomous-ai-agents, creative, devops, email, media, note-taking, productivity, research, social-media, software-development, web); native me reader hai, par skills app ke saath seed nahi hui
+- 🔨 Optional skills — **154 SKILL.md** (`optional-skills/`)
+- 🔨 Rin ki 3,786 skills phone me daal kar chalana — format wahi hai, seed karna baaki hai
+- 🔨 Skill banana/badalna/mitana + uski suraksha jaanch (`tools/skill_manager_tool.py`, `_security_scan_skill`)
+- 🔨 Skills Hub (online skills khojna aur lagaana — GitHub, ClawHub aadi srot; `tools/skills_hub_*.py`)
+- 🔨 Skill usage ka hisaab (usage, ledger, provenance — kisne banayi)
+- 🔨 Skills guard / linter (bahar se aayi skill ki jaanch — `tools/skills_guard.py`, `skill_linter.py`)
+- 🔨 Skill bundles aur skill commands (skill ko seedha bulana)
+- 🔨 Curator (samay-samay par skills ki safai, duplicate hatana — `hermes_cli/curator.py`)
+
+**Ilaaka ginati: 12 hisse — ✅ 3, 🔨 9, 🚫 0**
+
+---
+
+## 8. Gateway aur API Server (`gateway/` — 187 files)
+
+- ✅ API server ke mool routes (`/v1/chat/completions`, `/v1/models`, `/health`) — `gateway/HermesApiServer.kt` (Ktor, port 8642)
+- ✅ Server ki key Keystore me surakshit — `gateway/ServerKeyStore.kt`, `gateway/KeystoreCrypto.kt`
+- ✅ Foreground service (app peeche ho toh bhi server/agent zinda) — `service/HermesService.kt`
+- 🔨 Streaming SSE jawab server se — abhi server `stream:true` par saaf mana karta hai
+- 🔨 `/v1/responses` wala rasta (ResponseStore ke saath)
+- 🔨 `/v1/runs` wala rasta (lambe kaam: events, beech me steer karna, rokna, approval)
+- 🔨 `/api/sessions` ka poora HTTP CRUD
+- 🔨 `/v1/skills` aur `/api/jobs` wale HTTP routes
+- 🔨 `/v1/capabilities` (client ko server ki suvidhaon ki list)
+- 🔨 Multiplex profiles (ek server, kai profiles — `/p/<profile>/...`)
+- 🔨 Approval ka SSE rasta (gateway par approval ka intezaar)
+- 🔨 Hosted rooms (`gateway/platforms/api_server_room_*.py`)
+- 🔨 Outbound webhooks (ghatna hone par bahar sandesh bhejna — `agent/outbound_webhooks.py`)
+- 🔨 Hooks system (ghatnaon par apne script chalana — `hermes_cli/hooks.py`)
+
+**Ilaaka ginati: 14 hisse — ✅ 3, 🔨 11, 🚫 0**
+
+---
+
+## 9. Messaging Darwaze (platforms — `gateway/platforms/`, `plugins/platforms/`)
+
+Asal Hermes **28 alag darwazon** se baat kar sakta hai. Native app
+me inme se **ek bhi nahi** hai — sirf andar ka API server (§8) hai,
+jisse app khud baat karti hai.
+
+- 🔨 Telegram (`plugins/platforms/telegram/`)
+- 🔨 WhatsApp (`plugins/platforms/whatsapp/`)
+- 🔨 Discord (`plugins/platforms/discord/`)
+- 🔨 Slack (`plugins/platforms/slack/`)
+- 🔨 Baaki plugin adapters — **kul 17**: Matrix, Mattermost, Email, SMS, Teams, Google Chat, LINE, IRC, DingTalk, Feishu, WeCom, ntfy, SimpleX, Photon, Raft, Buzz, A2A
+- 🔨 Gateway ke andar bane adapters — **kul 7**: Signal, BlueBubbles (iMessage — iske liye Mac relay chahiye hota hai), Weixin, WhatsApp Cloud, Yuanbao, QQBot, Webhook
+- 🔨 DM pairing (anjaan user ko surakshit tareeke se jodna — `hermes_cli/pairing.py`)
+- 🔨 Authorization (kaun user jawab paane ka haqdaar hai — `gateway/authz_mixin.py`)
+
+**Ilaaka ginati: 8 hisse — ✅ 0, 🔨 8, 🚫 0**
+
+---
+
+## 10. Cron (samay wale kaam — `cron/`, 41 files)
+
+- ✅ Cron jobs banana/schedule/chalana — `cron/` package (CronJob, CronStore, CronRunner)
+- ✅ Cron expression + aasan bhasha wala schedule ("roz subah 9 baje") — `cron/CronSchedule.kt`
+- ✅ Phone restart ke baad bhi schedule bachna — boot receiver + `cron/CronScheduler.kt`
+- ✅ Kaam ka nateeja notification me — `cron/CronRunner.kt`
+- 🔨 Nateeje ki delivery messaging platforms par (Telegram aadi par bhejna — `cron/scheduler_delivery*.py`)
+- 🔨 Cron ke saath script chalana (`cron/scheduler_script.py`)
+- 🔨 Blueprints / suggestions (taiyaar cron sujhaav — `cron/blueprint_*.py`, `suggestion_*.py`)
+- 🔨 Cron provider plugin (Chronos — `plugins/cron_providers/chronos`)
+
+**Ilaaka ginati: 8 hisse — ✅ 4, 🔨 4, 🚫 0**
+
+---
+
+## 11. CLI, UI aur Awaaz (`cli.py`, `hermes_cli/`, `ui-tui/`, `web/`, `apps/`)
+
+- ✅ Chat screen (app ki apni) — `ChatActivity.kt` (saaf chat, "Message" wala dabba)
+- 🔨 Slash commands — asal CLI me **~85 commands** hain (/new, /branch, /compress, /rollback, /model, /skills, /memory, /goal, /plan, /moa, /voice, /cron, /kanban aur bohot se); app ki chat me ek bhi nahi hai
+- 🚫 CLI REPL (terminal me chalne wali chat — `cli.py`) — wajah: yeh desktop terminal ka program hai (prompt_toolkit par bana); Android app ke andar uska asal roop chal hi nahi sakta — usi kaam ke liye app ki chat screen hai
+- 🚫 Terminal UI (`ui-tui/`, Ink/TypeScript) — wajah: terminal ke andar ki screen hai; phone app ki apni screen iski jagah hai
+- 🚫 TUI gateway (`tui_gateway/`, JSON-RPC backend) — wajah: yeh TUI/desktop ko khilane ke liye hai; app seedha agent se baat karti hai, is beech-wale ki zaroorat hi nahi banti
+- 🚫 Web dashboard (`web/` + `hermes_cli/web_server*.py`) — wajah: asal roop Python/FastAPI server + desktop browser ki website hai; Android par woh roop nahi chal sakta — phone par app khud hi dashboard hai
+- 🚫 Desktop app (`apps/desktop`, Electron) — wajah: Electron desktop program hai, Android par chal hi nahi sakta
+- 🔨 Voice mode (bol kar baat karna) — Android ke SpeechRecognizer/TTS se ban sakta hai
+- 🔨 Wake word (naam lekar jagana — `tools/wake_word*.py`)
+- 🔨 TTS ke providers (Edge, ElevenLabs, OpenAI, Mistral, Piper, NeuTTS — `tools/tts_*.py` family)
+- 🔨 Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`)
+- 🔨 Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`)
+
+**Ilaaka ginati: 12 hisse — ✅ 1, 🔨 6, 🚫 5**
+
+> Note: upar TTS providers ko ek alag line di hai, isliye is
+> ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
+
+---
+
+## 12. Plugins ka Sansar (`plugins/` — 370 files)
+
+- 🚫 Plugin loader/system ka asal roop — wajah: asal plugins **Python code** hote hain jo import hokar chalte hain; Android par Python plugin chal hi nahi sakta. Naye hisse Kotlin me likh kar app update se aayenge — design ka khayal wahi rahega, roop badlega
+- 🔨 Image generation providers — **kul 8**: OpenAI, OpenAI-Codex, xAI, fal, Krea, DeepInfra, Meta-AI, OpenRouter (`plugins/image_gen/`)
+- 🔨 Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`)
+- 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
+- 🔨 Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`)
+- 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar)
+- 🔨 Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`)
+- 🔨 Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`)
+- 🔨 Observability — Langfuse (`plugins/observability/langfuse`)
+- 🔨 Disk-cleanup plugin (storage saaf karna)
+- 🔨 Security-guidance plugin (suraksha hidayatein)
+- 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
+- 🔨 Context engine plugin (`plugins/context_engine/`)
+
+**Ilaaka ginati: 13 hisse — ✅ 0, 🔨 12, 🚫 1**
+
+---
+
+## 13. MCP (`tools/mcp_*.py`, `mcp_serve.py`, `optional-mcps/`)
+
+- 🔨 MCP client (bahari MCP servers se jud kar unke auzaar chalana — OAuth ke saath)
+- 🔨 MCP server (Hermes khud MCP server banke dusre programs ko auzaar de — `mcp_serve.py`)
+- 🔨 Optional MCPs ki catalog — **67 taiyaar servers** ki list (Notion, Linear, Stripe, Sentry, Figma aadi — `optional-mcps/`)
+
+**Ilaaka ginati: 3 hisse — ✅ 0, 🔨 3, 🚫 0**
+
+---
+
+## 14. ACP / Editor Bridge (`acp_adapter/`)
+
+- 🔨 ACP adapter (code editors ko Hermes ko apna agent banane dena) — protocol ban sakta hai, par phone par iska istemal lagbhag nahi; isliye kataar me sabse peeche
+
+**Ilaaka ginati: 1 hissa — ✅ 0, 🔨 1, 🚫 0**
+
+---
+
+## 15. Dev, Eval aur Sahayak Hisse
+
+- 🚫 Dev/eval auzaar (`batch_runner.py`, `mini_swe_runner.py`, `evals/`, `trajectory_compressor.py`) — wajah: yeh Hermes ko **banane aur parakhne** ke auzaar hain, agent ke hisse nahi; phone app me inka kaam hi nahi banta
+- 🚫 `pm/` (apna package manager — uv/Python sambhalna) — wajah: Android par Python/uv hai hi nahi; app apna install/update khud sambhalti hai
+- 🔨 Self-update system (`hermes update` ka Android roop — GitHub Release se app update)
+- 🔨 Doctor / diagnostics (app ki sehat jaanch — `hermes_cli/doctor_*.py` ka roop)
+- 🔨 Backup / restore (yaadein, sessions, settings ka backup — `hermes_cli/backup*.py` ka roop)
+- 🔨 FTS5 CJK extension (`native/fts5_cjk` — Cheeni/Japani/Koriyai search) — JNI se ban sakta hai; Hinglish/English ke liye zaroorat nahi, par ban sakta hai
+
+**Ilaaka ginati: 6 hisse — ✅ 0, 🔨 4, 🚫 2**
+
+---
+
+## 16. Machine ki Pehchan (`hermes_platform/`)
+
+- ✅ Machine/OS ki pehchan — Android ke apne APIs se seedha (app khud Android hai, har hissa wahi istemal karta hai)
+- 🚫 Termux adapter (`hermes_platform/termux_adapter.py`) — wajah: nayi app me Termux hai hi nahi; uske saare kaam (battery, storage) Android ke seedhe APIs se hote hain
+
+**Ilaaka ginati: 2 hisse — ✅ 1, 🔨 0, 🚫 1**
+
+---
+
+## Aakhri Kul Hisaab (dobara jaanch ke saath)
+
+| Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
+|---|---|---|---|---|
+| 1. Agent loop | 29 | 7 | 21 | 1 |
+| 2. Session/State | 13 | 6 | 6 | 1 |
+| 3. Memory | 11 | 5 | 6 | 0 |
+| 4. Persona/Config | 7 | 4 | 3 | 0 |
+| 5. Providers | 9 | 5 | 3 | 1 |
+| 6. Tools | 58 | 13 | 40 | 5 |
+| 7. Skills | 12 | 3 | 9 | 0 |
+| 8. Gateway/API server | 14 | 3 | 11 | 0 |
+| 9. Messaging darwaze | 8 | 0 | 8 | 0 |
+| 10. Cron | 8 | 4 | 4 | 0 |
+| 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
+| 12. Plugins | 13 | 0 | 12 | 1 |
+| 13. MCP | 3 | 0 | 3 | 0 |
+| 14. ACP | 1 | 0 | 1 | 0 |
+| 15. Dev/sahayak | 6 | 0 | 4 | 2 |
+| 16. Machine pehchan | 2 | 1 | 0 | 1 |
+| **KUL** | **206** | **52** | **137** | **17** |
+
+---
+
+## Purani notes se aage mili baatein (jo pehle chhoot gayi thi)
+
+1. **`android_tools.py` me 7 nahi, 15 tools hain** — notification,
+   toast, tts, wifi, telephony, system_status, volume aur
+   freellm_ai_query purani padhai me chhoot gaye the.
+2. **Messaging ka sansar notes se kahin bada hai** — plugins me 21
+   adapters + gateway ke andar 7 aur (Signal, BlueBubbles, Weixin,
+   WhatsApp Cloud, Yuanbao, QQBot, Webhook) = kul 28 darwaze.
+3. **Poore ke poore system notes me halke me liye gaye:** Kanban
+   (tools + plugin + CLI + dashboard), MoA, Goals, credential pool,
+   MCP (client + server + 67 servers ki catalog), web search ke 11
+   providers, image ke 8 aur video ke 4 providers, Google Meet bot,
+   Teams pipeline, Langfuse, achievements, curator, learning graph,
+   journey/insights, outbound webhooks, hooks, checkpoints/rewind,
+   session export/import, hosted rooms, multiplex profiles.
+4. **CLI ki taakat:** ~85 slash commands aur `hermes` command ke
+   ~64 subcommands (`hermes_cli/subcommands/`) — app me inka koi
+   roop abhi nahi hai.
+5. **Skills ki sahi ginati:** repo ke andar bundled **58 SKILL.md**
+   hain (331 woh files hain jinme references/scripts bhi gine the),
+   aur `optional-skills/` me **154 SKILL.md** alag se hain.
+6. **`assistant/` folder is copy me khaali hai** — andar kuch nahi
+   mila.
+7. **`hermes_state_*.py` kul 33 files** hain aur gateway ke
+   `run_*.py` **29 files** — dono purane andazo se zyada hain.
+8. **Native server abhi streaming nahi deta** — `stream:true` bhejne
+   par server saaf mana karta hai; yeh parity list me pehli baar
+   saaf pakda gaya.
