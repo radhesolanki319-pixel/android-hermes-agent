@@ -153,6 +153,8 @@ class ToolRegistry(
                 with(ToolJson) { args.string("path") }?.let { "file: $it" } ?: ""
             "memory" ->
                 with(ToolJson) { args.string("action") }?.let { "memory $it" } ?: "memory"
+            "terminal" ->
+                with(ToolJson) { args.string("command") }?.take(80)?.let { "terminal: $it" } ?: "terminal"
             else -> ""
         }
         return listOf(name, detail).filter { it.isNotBlank() }.joinToString(" — ")

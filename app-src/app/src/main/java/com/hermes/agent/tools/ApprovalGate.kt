@@ -129,15 +129,18 @@ class ApprovalGate {
                     ApprovalRisk.ALLOWED
                 }
             }
-            // Terminal tool BAAD ME hai (FINAL_PLAN §2) — uska command
-            // yahi classify hoga jab woh aayega (classifyCommand dekho).
+            // Terminal tool (PARITY_LIST §6a) — uska command yahi classify
+            // hota hai (classifyCommand dekho).
+            "terminal" -> {
+                val command = with(ToolJson) { parseArgs(argsJson).string("command") }
+                if (command == null) ApprovalRisk.ALLOWED else classifyCommand(command)
+            }
             else -> ApprovalRisk.ALLOWED
         }
     }
 
     /**
-     * Aane wale terminal command ka darja (BAAD ME wale terminal tool
-     * ke liye pehle se tayyar — abhi koi caller nahi).
+     * Aane wale terminal command ka darja (terminal tool ke liye).
      * Hardline: kabhi nahi. Dangerous: anumati se.
      */
     fun classifyCommand(command: String): ApprovalRisk {

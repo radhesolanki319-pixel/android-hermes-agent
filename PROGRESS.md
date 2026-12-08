@@ -5,8 +5,61 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~15:55 IST)
+## Haal (2026-12-08 ~18:15 IST)
 
+- **Is run (2026-12-08 ~18:15 IST) — §6a `terminal` + `process_manage` POORE (code):**
+  kul **25 tools** (23 → 25). PARITY_LIST ginati: **✅ 65, 🔨 124, 🚫 17**
+  (kul 206; line-ginati se milayi — legend ki 3 lines alag).
+  - `tools/TerminalTool.kt` (naya): `terminal` — `/system/bin/sh`
+    (mksh) ProcessBuilder se, app ke `agent-files` sandbox ke andar.
+    `cd`/`export` call ke baad bhi rehte hain — driver script (EXIT trap
+    se `pwd` + `export -p` wapas; `exit`/`exec` par trap nahi chalta).
+    Foreground timeout default 180s, max 600s (asal jaisa); zyada par
+    khud background + notify. Output 100k cap (aage 40k + peeche 60k),
+    poori output `agent-files/terminal-output/term_<id>.txt` me (model
+    `read_file` se padh sakta hai). PTY NAHI (saaf galti). Khatarnak
+    command ApprovalGate se (`classifyCommand` — hardline kabhi nahi,
+    dangerous par anumati). Koi secret env me nahi (keys Keystore me).
+  - `tools/ProcessRegistry.kt` (naya): background processes — reader
+    coroutine (output log file me, 1 MB cap), poll (nayi output),
+    log (page wali), wait (timeout par partial output), kill (pehle
+    SIGTERM 5s, phir SIGKILL), write/submit (stdin), close (EOF),
+    notify (khatm hone par), watch pattern (ek pattern par ek
+    notification, 15s rate-limit), heartbeat (min 60s). Taaza 64
+    natije; app band hote hi process marta hai (saaf likha).
+  - `tools/ProcessManageTool.kt` (naya): `process_manage` — list/poll/
+    log/wait/kill/write/submit/close; handoff par saaf galti (subagent
+    abhi nahi bana). Session id poora ya anokha prefix.
+  - Wiring: `Toolsets.TERMINAL` + API_SERVER me; `ApprovalGate.classify`
+    me `"terminal"` branch; `HermesApp` me `processRegistry` + dono tools
+    register (kul 25 tools).
+  - Khud jaanch: driver script ka asal shell test (dash par) — `export`
+    + `cd` doosri call me mile (FOO=bar123, PWD=subdir), `cd /` pakda
+    gaya (Kotlin side wapas root par lauta deta hai); DRIVER string ka
+    kotlinc test — `$0`–`$4` literal rehte hain; saari 52 .kt files
+    braces/parens balanced; dono schema JSON parse OK; koi TODO baaki
+    nahi; code me koi baked key nahi. **Local compile nahi ho sakta (VM
+    par Gradle daemon nahi chalta — pakki baat); compile ki jaanch CI par
+    hogi jab workflow lagega.**
+  - ⚠️ **Isi run ke beech doosra instance bhi chala (17:58–18:05 IST):**
+    usne CI-fix commits kiye — `1017eec` (SessionSearchTool windows
+    pre-compute + NR getNci() — galat rasta), `674f45f` (extra brace),
+    `ce4beea` (NR ka SAHI fix — CellIdentityNr safe cast). Mera NR wala
+    sudhaar uske `ce4beea` se byte-barabar nikla, isliye woh file ab
+    HEAD jaisi hi hai (koi duplicate commit nahi). `674f45f` ka build
+    fail hua (getNci wala), `ce4beea` ka build is run ke dauraan chal
+    raha tha.
+- **CI BUILD FAIL KI ASAL WAJAH (2026-12-08 ~18:00 IST, javap se pakki):**
+  `3582709` ka build bhi fail tha — NR `nci/pci/tac` abhi bhi unresolved.
+  Wajah smart cast NAHI thi: Android-34 `android.jar` me
+  `CellInfoNr.getCellIdentity()` **base `CellIdentity`** lautata hai —
+  LTE/WCDMA/GSM/CDMA jaisa covariant override is stub me NAHI hai.
+  Sahi fix: identity ko khud `CellIdentityNr` me cast karo (`as?`, na
+  mile toh note). Yeh fix `ce4beea` me hai (upar dekho). Seekh: CI
+  error ki line dekh kar andaza mat lagao — SDK stub `javap` se jaancho.
+  (SessionSearchTool wale errors `7acbf09` ke draft ke the — `1017eec`
+  ne windows pre-compute karke sudhaare; pehle run ki "4 galti sudhaari"
+  wali baat commit me nahi aayi thi, isliye CI ne purana draft dekha.)
 - **Is run (2026-12-08 ~16:05 IST) — CI BUILD FAIL PAKDA + SUDHAARA:**
   pichle run ka commit `322cf38` (Kadam 5 follow-up) CI par **FAIL**
   hua — `compileDebugKotlin` me 3 errors, teeno
@@ -570,7 +623,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. **Key entry UI Kadam 7 me ban gaya** (settings screen — provider/model/key). Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
 | 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
-| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. |
+| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. **§6a follow-up #2 POORA (2026-12-08 ~18:15 IST):** `terminal` (sandbox shell, cd/export persist) + `process_manage` (background: poll/log/wait/kill/write/submit/close, notify/watch/heartbeat) — kul 25 tools. |
 | 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
 | 7 — Persona | 🔶 Chal raha | **Code poora** — Persona (JARVIS/Boss defaults hu-ba-hu) + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf on/off config (default band) + settings screen (pehchan + provider/key + camera anumati). Bacha: **phone par asal saboot** (settings se naam/tone badalne par agle turn ke jawab me badlaav + persona file import karke pehchan hu-ba-hu + Gemini 1.x/2.x model par niyam) — CI build ke baad. |
 | 8 — Background kaam | 🔶 Chal raha | **Code poora** — schedule parser (once/interval/cron + natural phrases; mirror test 170 cases pass) + jobs/executions store (jobs.json) + runner (claim → agent turn → notification delivery → hisaab) + WorkManager 15-min tick + exact alarm + boot receiver + jobs UI. Bacha: **phone par asal saboot** (tay waqt par kaam chale + natija notification/session me mile + restart ke baad schedule bache) — CI build ke baad. Seema: script/monitor/context_from jobs nahi bante; deliver sirf local; per-job toolsets/reasoning abhi lagu nahi. |
@@ -589,11 +642,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- **§6a core tools, list ke order se (aage)** — `terminal` /
-  `process_manage` (seemit sandbox shell — kathin hissa),
-  `web_search` / `web_extract` (§12 ke providers ke saath); phir
-  `vision_analyze`, `image_generate`, `todo_list`, `clarify`,
-  `execute_code` (seemit sandbox).
+- **§6a core tools, list ke order se (aage)** — `web_search` /
+  `web_extract` (§12 ke providers ke saath); phir `vision_analyze`,
+  `image_generate`, `todo_list`, `clarify`, `execute_code` (seemit
+  sandbox). `terminal` / `process_manage` **poore ho gaye (is run)**.
 - Kadam 6 follow-up (skills seed): Hermes ki 58 sakriya skills (+154
   optional — user se poochna ho toh WAITING_USER me) aur Rin ki 3,787
   skills ko app ke `filesDir/skills` me bharne ka tareeka (assets ya
@@ -662,3 +714,13 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   AndroidTools2.kt:571-573 par fail tha (NR branch me smart cast nahi
   laga — `nci`/`pci`/`tac` unresolved); andar explicit cast se theek
   kiya, `&&` guard barkarar (is run).
+- 2026-12-08 ~17:58–18:05 IST — doosre instance ke CI-fix commits:
+  `1017eec` (SessionSearchTool windows pre-compute + NR getNci — galat
+  rasta), `674f45f` (extra brace), `ce4beea` (NR ka sahi fix —
+  CellIdentityNr safe cast; javap se pakka ki SDK stub me covariant
+  override nahi hai).
+- 2026-12-08 ~18:15 IST — §6a `terminal` + `process_manage` poore
+  (code): sandbox shell (cd/export persist, driver script ka shell test
+  pass) + background registry (poll/log/wait/kill/write/submit/close,
+  notify/watch/heartbeat) — kul 25 tools; PARITY_LIST ✅ 65 / 🔨 124 /
+  🚫 17 (is run).

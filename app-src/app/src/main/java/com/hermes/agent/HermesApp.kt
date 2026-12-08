@@ -30,6 +30,9 @@ import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
 import com.hermes.agent.tools.InterruptBus
+import com.hermes.agent.tools.ProcessManageTool
+import com.hermes.agent.tools.ProcessRegistry
+import com.hermes.agent.tools.TerminalTool
 import com.hermes.agent.tools.ToolRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +72,9 @@ class HermesApp : Application() {
     /** Chal rahe turn ko beech me rokna — Kadam 5. */
     val interruptBus: InterruptBus by lazy { InterruptBus() }
 
+    /** Background terminal processes ka hisaab — PARITY_LIST §6a. */
+    val processRegistry: ProcessRegistry by lazy { ProcessRegistry(this, appScope) }
+
     /** App bhar ke background kaam (jaise cronjob `run`) ke liye scope. */
     val appScope: CoroutineScope by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -83,6 +89,8 @@ class HermesApp : Application() {
      * Kadam 6: `skill_view` bhi — skills toolset API server ko dikhta hai.
      * PARITY_LIST §6a: `skills_list` + `session_search` +
      * `cronjob_manage` bhi — kul 23 tools.
+     * PARITY_LIST §6a (terminal): `terminal` + `process_manage` bhi —
+     * kul 25 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -96,6 +104,8 @@ class HermesApp : Application() {
             registry.register(
                 CronJobTool(cronStore, { cronRunner }, providerConfigStore, appScope)
             )
+            registry.register(TerminalTool(this, fileToolsRoot, processRegistry))
+            registry.register(ProcessManageTool(processRegistry))
             registry.registerAll(FileTools(fileToolsRoot).all())
             val androidTools = AndroidTools(this)
             registry.registerAll(androidTools.all())

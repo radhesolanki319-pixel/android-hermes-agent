@@ -23,19 +23,19 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **63** (lagbhag 31%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **126** (lagbhag 61%) |
+| ✅ HAI (native me ban chuke) | **65** (lagbhag 32%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **124** (lagbhag 60%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **17** (lagbhag 8%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 129
+session, tools, skills padhna, persona, cron, chat screen. Baaki 124
 hisse ban sakte hain aur banaane baaki hain. Sirf 17 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai.
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 23 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 25 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -155,8 +155,8 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **6 toolsets** (file, android, memory, skills,
-cronjob, session_search) aur **23 tools** hain.
+hain. Native app me **7 toolsets** (file, android, memory, skills,
+cronjob, session_search, terminal) aur **25 tools** hain.
 
 ### 6a. Core tools
 
@@ -169,8 +169,8 @@ cronjob, session_search) aur **23 tools** hain.
 - ✅ Approval system (khatarnak kaam se pehle anumati) — `tools/ApprovalGate.kt`
 - ✅ `skills_list` tool — `skills/SkillsListTool.kt` (category chhaant ke saath; naam + description + category, asal Tier 1 listing jaisi)
 - 🔨 `skill_manage` tool (skill banana/badalna/mitana)
-- 🔨 `terminal` tool — **kathin hai, par naamumkin nahi:** app ke apne sandbox me seemit shell ban sakta hai; Android ki W^X seema ki wajah se poora system shell nahi milega, par app-ke-andar ka shell mumkin hai
-- 🔨 `process_manage` (peeche chalte process chalana/sambhalna — `tools/process_registry*.py`)
+- ✅ `terminal` tool (seemit sandbox shell — `/system/bin/sh` ProcessBuilder se; cwd/`export` call ke baad bhi rehte hain; foreground timeout 180s default, 600s max, usse zyada par khud background; output 100k cap + poori file; PTY NAHI; ApprovalGate se khatarnak command ki jaanch) — `tools/TerminalTool.kt`
+- ✅ `process_manage` (background processes: list/poll/log/wait/kill/write/submit/close; handoff NAHI — subagent abhi nahi bana; notify/watch/heartbeat notification; log 1 MB cap; taaza 64 natije) — `tools/ProcessRegistry.kt` + `tools/ProcessManageTool.kt`
 - 🔨 `web_search` — kisi search provider ke API se banega (neeche §12 ke web plugins dekho)
 - 🔨 `web_extract` (web page padh kar saar nikaalna)
 - 🔨 `vision_analyze` (photo samajhna) — vision model ke API se banega
@@ -228,7 +228,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 24, 🔨 29, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 26, 🔨 27, 🚫 5**
 
 ---
 
@@ -397,7 +397,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 5 | 3 | 1 |
-| 6. Tools | 58 | 24 | 29 | 5 |
+| 6. Tools | 58 | 26 | 27 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -408,7 +408,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **63** | **126** | **17** |
+| **KUL** | **206** | **65** | **124** | **17** |
 
 ---
 

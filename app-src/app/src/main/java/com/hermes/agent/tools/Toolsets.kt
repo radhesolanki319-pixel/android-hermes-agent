@@ -33,6 +33,9 @@ object Toolsets {
     /** Session khoj wale auzaar (`session_search` — PARITY_LIST §6a). */
     const val SESSION_SEARCH = "session_search"
 
+    /** Terminal wale auzaar (`terminal` + `process_manage` — PARITY_LIST §6a). */
+    const val TERMINAL = "terminal"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -44,9 +47,11 @@ object Toolsets {
      * model skill kabhi load hi nahi kar payega.
      * PARITY_LIST §6a: `cronjob` aur `session_search` bhi yaha hain —
      * model khud job banaye aur purani baat-cheet khoje.
+     * PARITY_LIST §6a (terminal): `terminal` bhi yaha hai — model shell
+     * chalaye (sandbox ke andar) aur background processes sambhale.
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL)
 }
