@@ -226,7 +226,6 @@ class SessionSearchTool(private val sessionManager: SessionManager) : ToolHandle
                         if (hydrate) {
                             windows[meta.id]?.let { put("window", it) }
                         }
-                        }
                     })
                 }
             })
