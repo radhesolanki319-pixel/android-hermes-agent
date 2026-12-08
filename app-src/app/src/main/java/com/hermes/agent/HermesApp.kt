@@ -15,6 +15,9 @@ import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.skills.SkillTool
+import com.hermes.agent.cron.CronRunner
+import com.hermes.agent.cron.CronScheduler
+import com.hermes.agent.cron.CronStore
 import com.hermes.agent.tools.AndroidCameraTool
 import com.hermes.agent.tools.AndroidMediaTool
 import com.hermes.agent.tools.AndroidTools
@@ -121,6 +124,26 @@ class HermesApp : Application() {
             openAiClient = openAiClient,
             agent = hermesAgent
         )
+    }
+
+    /** Cron jobs ka store — filesDir/cron/jobs.json (FINAL_PLAN Kadam 8). */
+    val cronStore: CronStore by lazy { CronStore(this) }
+
+    /** Cron tick — due jobs chalana + delivery (FINAL_PLAN Kadam 8). */
+    val cronRunner: CronRunner by lazy {
+        CronRunner(
+            context = this,
+            store = cronStore,
+            agent = hermesAgent,
+            sessionManager = sessionManager
+        )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
+        // rehta hai taaki naya job turant schedule ho sake.
+        CronScheduler.ensureScheduled(this)
     }
 
     companion object {

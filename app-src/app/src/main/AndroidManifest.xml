@@ -11,6 +11,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Kadam 8 — Cron: restart par schedule dobara lagana + exact alarm.
+         SCHEDULE_EXACT_ALARM normal permission hai (API 31+); user
+         settings se band kar de toh sirf WorkManager tick bachta hai. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
     <!-- Kadam 5 — Android tools ke liye. CAMERA dangerous hai: user se
          runtime me maangi jayegi (Kadam 7 settings); na mile toh torch
          aur camera tools model ko dikhenge hi nahi (check_fn niyam).
@@ -39,6 +45,27 @@
         <activity
             android:name=".PersonaSettingsActivity"
             android:exported="false" />
+
+        <!-- Kadam 8 — Tay-samay wale kaam (cron jobs) ki screen. -->
+        <activity
+            android:name=".cron.CronJobsActivity"
+            android:exported="false" />
+
+        <!-- Kadam 8 — Exact alarm baja toh due jobs chalao (app ka apna
+             explicit intent — exported=false). -->
+        <receiver
+            android:name=".cron.CronAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Kadam 8 — Phone restart par tick + alarm dobara lagao
+             (system broadcast — exported=true chahiye). -->
+        <receiver
+            android:name=".cron.CronBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- 8642 server ko app band hone ke baad bhi zinda rakhne wala
              foreground service (FINAL_PLAN Kadam 1). -->

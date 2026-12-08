@@ -21,8 +21,71 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
     bhara tha (purane projects ke 154 artifacts ~17 GB saaf kiye) —
     isliye delivery ab **Release** se hoti hai (workflow me
     `permissions: contents: write` + gh release step).
-- **Chal raha kadam: Kadam 8** — Background kaam (cron ka badlav),
-  uske baad Kadam 9 ka baaki saboot (chat round-trip phone par).
+- **Chal raha kadam: Kadam 8** — Background kaam (cron ka badlav) — **code poora**, phone-saboot baaki.
+- **Is run (2026-12-08 ~12:00 IST) — Kadam 8 poora (code):**
+  - `cron/CronSchedule.kt` (naya): schedule parser asal `jobs.py:parse_schedule`
+    hu-ba-hu — once (ISO timestamp / "in 30m"), interval ("30m" / "every 2h"),
+    cron (5-field expr + natural phrases "every monday 9am" / "weekdays at 9am"
+    / "weekend at noon") + 5-field cron next-run (field-stepping; DOM/DOW
+    OR niyam croniter jaisa; naam JAN-DEC/MON-SUN; 5 saal seema).
+    **Mirror test (notes/cron_mirror_test.py): 170 cases** (17 exprs × 10
+    anchors, stepping vs brute-force minute scan) **+ 8 natural phrases —
+    sab pass.** Pehli run me 35 mismatch mile — **bug Python mirror ke
+    month-jump me tha** (do mahine kood raha tha, Jan/Feb skip); Kotlin
+    ka `plusMonths(1)` sahi tha, mirror theek karke dobara chalaya toh
+    170/170 pass.
+  - `cron/CronJob.kt` (naya): job record asal `create_job` jaisa (id/name/
+    prompt/skills/model/provider/baseUrl/schedule/repeat/enabled/state/
+    next_run_at/last run+status+error/last_failure/failure_streak/deliver/
+    attach_to_session/reasoning_effort/failure_deliver) + execution record
+    (claimed → running → completed/failed/unknown; claim TTL 300s).
+    `resolvedSchedule()` — stored kind+value se schedule (run ke waqt);
+    "in 30m" dobara parse karne par waqt khisakta, isliye yeh zaroori tha.
+  - `cron/CronStore.kt` (naya): `filesDir/cron/jobs.json` + `executions.json`
+    (asal jobs.json jaisa; atomic temp+rename write; Mutex lock — ek-process
+    app, file-lock ki zaroorat nahi); create (beeta one-shot mana; script/
+    monitor/context_from/workdir par saaf mana — Android par shell/cwd
+    nahi), pause/resume (next_run dobara), schedule update, due list,
+    executions (terminal max 1000), atke runs recover (TTL 300s).
+  - `cron/CronRunner.kt` (naya): tick — recover → due jobs ek-ek karke
+    (ek samay ek tick, Mutex); har job: claim → agent turn (nayi session
+    ya attach_to_session; model/provider pin request precedence se; skills
+    prompt-hint) → session title "[Cron] <naam>" → delivery notification
+    (asal `deliver=local`: natija session me + notification; fail par
+    failure text + lagatar 3 fail par nudge) → hisaab (last run/status,
+    failure streak, repeat ginti, agla run; repeat poora → completed;
+    schedule kharab → recoverable `error` state). Ek job ki gadbad dusre
+    ko nahi rokti.
+  - `cron/CronScheduler.kt` (naya): **WorkManager 15-min tick** (minimum
+    periodic seema) + **AlarmManager exact alarm** agle due job par
+    (`setExactAndAllowWhileIdle`, Doze me bhi; SCHEDULE_EXACT_ALARM
+    anumati na ho toh sirf tick); **CronBootReceiver** restart par tick +
+    alarm dobara (schedule restart ke baad bhi bachta hai — Kadam 8 ka
+    saboot). Chhoote hue runs skip hote hain, replay nahi (phone reality —
+    ek din band phone 96 baar ek hi kaam nahi chalata; asal se saaf farak,
+    code me likha hai).
+  - `cron/CronJobsActivity.kt` (naya) + MainActivity me button: job banana
+    (naam/prompt/schedule/provider/model/repeat), list (schedule, agla run,
+    halat, aakhri natija/galti, lagatar fail), pause/resume, abhi chalao,
+    delete.
+  - Wiring: HermesApp me `cronStore` + `cronRunner` lazy + `onCreate` me
+    `ensureScheduled`; gradle me `work-runtime-ktx:2.9.0`; manifest me
+    RECEIVE_BOOT_COMPLETED + SCHEDULE_EXACT_ALARM + receivers + activity.
+  - Khud jaanch: saari nayi/badli files dobara padhi — 4 galti pakdi aur
+    sudhaari (HermesApp se AndroidCameraTool import hat gaya tha; manifest
+    me Kadam 5 comment toota tha — XML toot jata; "in 30m" re-parse drift;
+    deliver ka bekaar param); braces/parens balanced (sahi stripper se
+    saari 43 files); manifest XML parse OK; grep se pakka kiya code me koi
+    baked key nahi hai, aur Kadam 8 ka koi TODO baaki nahi.
+    **Local compile nahi ho sakta (VM par Gradle daemon nahi chalta —
+    pakki baat); compile ki jaanch CI par hogi jab workflow lagega.**
+  - Kadam 8 ki seema (saaf likhi, chhupayi nahi): per-job `enabled_toolsets`
+    aur `reasoning_effort` record me rehte hain, abhi lagu nahi hote
+    (agent loop hamesha API-server set + profile default); script/monitor/
+    context_from/workdir wale job bante hi nahi; `deliver` sirf local
+    (Telegram/Discord BAAD ME — FINAL_PLAN §7).
+  - Subah ka run (06:30–21:30 ke beech) — user ko update jayega: Kadam 8
+    code-poora + pehla safal build #9 ka phone-saboot abhi baaki.
 - **Is run (2026-12-08 ~10:00 IST) — Kadam 7 poora (code):**
   - `persona/PersonaManager.kt` (dobara likha): `Persona` data class +
     `PersonaStore` (saaf SharedPreferences — secret nahi) + manager.
@@ -375,7 +438,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up (agli baari ya uske baad):** asal file ke baaki 8 Android tools (notification, toast, tts, wifi, telephony, system_status, volume, freellm_query) — Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. |
 | 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
 | 7 — Persona | 🔶 Chal raha | **Code poora** — Persona (JARVIS/Boss defaults hu-ba-hu) + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf on/off config (default band) + settings screen (pehchan + provider/key + camera anumati). Bacha: **phone par asal saboot** (settings se naam/tone badalne par agle turn ke jawab me badlaav + persona file import karke pehchan hu-ba-hu + Gemini 1.x/2.x model par niyam) — CI build ke baad. |
-| 8 — Background kaam | ⬜ Shuru nahi | WorkManager/AlarmManager cron badlav. **Agli baari ka kaam.** |
+| 8 — Background kaam | 🔶 Chal raha | **Code poora** — schedule parser (once/interval/cron + natural phrases; mirror test 170 cases pass) + jobs/executions store (jobs.json) + runner (claim → agent turn → notification delivery → hisaab) + WorkManager 15-min tick + exact alarm + boot receiver + jobs UI. Bacha: **phone par asal saboot** (tay waqt par kaam chale + natija notification/session me mile + restart ke baad schedule bache) — CI build ke baad. Seema: script/monitor/context_from jobs nahi bante; deliver sirf local; per-job toolsets/reasoning abhi lagu nahi. |
 | 9 — Aakhri jaanch | ⬜ Shuru nahi | `HERMES_TEST_REPORT.md` — 8642 round-trip asal phone par, Jenna se jod kar. |
 
 ## WAITING_USER (side karke baaki kaam chalta rahega)
@@ -391,20 +454,17 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- Kadam 8 shuru karo: Background kaam — WorkManager/AlarmManager se
-  tay-samay wale kaam (cron expression parse karke); kaam ka nateeja app
-  ke andar (notification/session me) pahunchaana. Python wala tick-loop
-  nahi uthega. Pehle `cron/` ki asal soch notes se padh lo (kaise
-  schedule banta hai, kaise chalta hai).
-- Kadam 5 follow-up (baaki 8 Android tools: notification, toast, tts,
-  wifi, telephony, system_status, volume, freellm_query) Kadam 7 ke baad
-  ya uske saath — freellm_query/wifi/telephone ko anumati ke saath dekhna.
+- **Kadam 5 follow-up (baaki 8 Android tools)** — asal file ke baaki 8 tools
+  (notification, toast, tts, wifi, telephony, system_status, volume,
+  freellm_query); Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query
+  aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. (Kadam 8 code-poora
+  hai; Kadam 9 ka phone-saboot workflow par atka hai — isliye code-kaam yahi aage badhega.)
 - Kadam 6 follow-up (skills seed): Hermes ki 58 sakriya skills (+154
   optional — user se poochna ho toh WAITING_USER me) aur Rin ki 3,787
   skills ko app ke `filesDir/skills` me bharne ka tareeka (assets ya
   first-run copy); bina seed ke pehli baar index khaali rahega.
-- Kadam 1–6 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
-  uska intezaar kiye bina Kadam 7 aage badhega.
+- Kadam 1–8 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
+  uska intezaar kiye bina code-kaam aage badhega.
 
 ## Run log (chhota)
 
@@ -442,3 +502,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   (pehchan + provider/model/key entry + camera anumati) + agent wiring
   (is run). Subah ka run — user ko update jayega (Kadam 7 + build #9
   ka phone-saboot baaki).
+- 2026-12-08 ~12:00 IST — Kadam 8 code poora: schedule parser (once/
+  interval/cron + natural phrases; mirror test 170 cases + 8 phrases
+  pass) + jobs/executions store + runner (claim → agent turn →
+  notification delivery → hisaab) + WorkManager 15-min tick + exact
+  alarm + boot receiver + jobs UI (is run). Subah ka run — user ko
+  update jayega (Kadam 8 + build #9 ka phone-saboot baaki).

@@ -48,6 +48,13 @@ class MainActivity : Activity() {
                 startActivity(Intent(this@MainActivity, PersonaSettingsActivity::class.java))
             }
         }
+        // Kadam 8 — Tay-samay wale kaam (cron jobs).
+        val cronButton = Button(this).apply {
+            text = "Scheduled jobs (cron)"
+            setOnClickListener {
+                startActivity(Intent(this@MainActivity, com.hermes.agent.cron.CronJobsActivity::class.java))
+            }
+        }
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -56,6 +63,7 @@ class MainActivity : Activity() {
             addView(refreshButton)
             addView(copyKeyButton)
             addView(settingsButton)
+            addView(cronButton)
         }
         setContentView(layout)
 

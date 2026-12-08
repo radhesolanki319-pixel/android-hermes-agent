@@ -74,4 +74,9 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
+
+    // WorkManager — cron tick (har 15 min, minimum periodic seema)
+    // + Doze me bhi chalne wala kaam (FINAL_PLAN Kadam 8). AlarmManager
+    // ka exact alarm iske saath chalta hai (CronScheduler).
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 }
