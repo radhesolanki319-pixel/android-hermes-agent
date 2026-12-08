@@ -567,10 +567,15 @@ class AndroidTools2(private val context: Context) {
                                 put("rsrq_db", info.cellSignalStrength.rsrq)
                             }
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info is CellInfoNr -> {
+                                // ⚠️ CI build fail (#48020280153): compound
+                                // condition me smart cast nahi lagta — `info`
+                                // ki `cellIdentity` base type ki reh jati
+                                // hai, isliye andar explicit cast zaroori hai.
+                                val nrIdentity = (info as CellInfoNr).cellIdentity
                                 put("type", "NR")
-                                put("nci", info.cellIdentity.nci)
-                                put("pci", info.cellIdentity.pci)
-                                put("tac", info.cellIdentity.tac)
+                                put("nci", nrIdentity.nci)
+                                put("pci", nrIdentity.pci)
+                                put("tac", nrIdentity.tac)
                             }
                             info is CellInfoWcdma -> {
                                 put("type", "WCDMA")

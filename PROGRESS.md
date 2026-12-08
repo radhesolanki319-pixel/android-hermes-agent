@@ -7,6 +7,20 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Haal (2026-12-08 ~15:55 IST)
 
+- **Is run (2026-12-08 ~16:05 IST) — CI BUILD FAIL PAKDA + SUDHAARA:**
+  pichle run ka commit `322cf38` (Kadam 5 follow-up) CI par **FAIL**
+  hua — `compileDebugKotlin` me 3 errors, teeno
+  `tools/AndroidTools2.kt:571-573` par: `Unresolved reference: nci /
+  pci / tac` (NR cell branch). Wajah: `when` ki compound condition
+  (`SDK_INT >= Q && info is CellInfoNr`) me smart cast nahi lagta —
+  `info.cellIdentity` base `CellIdentity` type ki reh gayi (LTE wali
+  saada `is` branch me yahi wajah se koi error nahi tha). Sudhaar:
+  branch ke andar explicit cast — `val nrIdentity =
+  (info as CellInfoNr).cellIdentity`, phir `nrIdentity.nci/pci/tac`.
+  `&&` guard waisa ka waisa hai (API 29 se pehle ke phone par
+  `CellInfoNr` class load hi nahi hogi). ⚠️ Mera `7acbf09` wala build
+  bhi isi error par fail hoga (fix se pehle queue hua tha) — is fix
+  wale commit ka naya build hi sahi natija dega.
 - **Is run (2026-12-08 ~15:55 IST) — §6a core tools, pehle 3 POORE (code):**
   asal `skills_tool.py` / `session_search_tool.py` /
   `cronjob_tools.py` padh kar (tools/AGENTS.md bhi — handler JSON
@@ -644,3 +658,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   background me) — kul 23 tools; PARITY_LIST ✅ 63 / 🔨 126 / 🚫 17;
   lazy-init cycle (toolRegistry→cronRunner→hermesAgent) pakad kar
   provider-lambda se sudhaara (is run).
+- 2026-12-08 ~16:05 IST — CI fail pakda + sudhaara: `322cf38` ka build
+  AndroidTools2.kt:571-573 par fail tha (NR branch me smart cast nahi
+  laga — `nci`/`pci`/`tac` unresolved); andar explicit cast se theek
+  kiya, `&&` guard barkarar (is run).
