@@ -4,6 +4,7 @@ import android.app.Application
 import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
+import com.hermes.agent.core.SessionSearchTool
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.gateway.ServerKeyStore
 import com.hermes.agent.memory.MemoryManager
@@ -15,6 +16,8 @@ import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.skills.SkillTool
+import com.hermes.agent.skills.SkillsListTool
+import com.hermes.agent.cron.CronJobTool
 import com.hermes.agent.cron.CronRunner
 import com.hermes.agent.cron.CronScheduler
 import com.hermes.agent.cron.CronStore
@@ -28,6 +31,9 @@ import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.ToolRegistry
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import java.io.File
 
 /**
@@ -63,6 +69,11 @@ class HermesApp : Application() {
     /** Chal rahe turn ko beech me rokna — Kadam 5. */
     val interruptBus: InterruptBus by lazy { InterruptBus() }
 
+    /** App bhar ke background kaam (jaise cronjob `run`) ke liye scope. */
+    val appScope: CoroutineScope by lazy {
+        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    }
+
     /**
      * Tool registry — Kadam 5: `memory` (Kadam 4) + file tools +
      * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media)
@@ -70,6 +81,8 @@ class HermesApp : Application() {
      * telephony/system_status/volume + freellm_ai_query) — kul 20 tools.
      * Display tool NAHI hai (FINAL_PLAN §3d).
      * Kadam 6: `skill_view` bhi — skills toolset API server ko dikhta hai.
+     * PARITY_LIST §6a: `skills_list` + `session_search` +
+     * `cronjob_manage` bhi — kul 23 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -78,6 +91,11 @@ class HermesApp : Application() {
         ).also { registry ->
             registry.register(MemoryTool(memoryManager))
             registry.register(SkillTool(skillManager))
+            registry.register(SkillsListTool(skillManager))
+            registry.register(SessionSearchTool(sessionManager))
+            registry.register(
+                CronJobTool(cronStore, { cronRunner }, providerConfigStore, appScope)
+            )
             registry.registerAll(FileTools(fileToolsRoot).all())
             val androidTools = AndroidTools(this)
             registry.registerAll(androidTools.all())

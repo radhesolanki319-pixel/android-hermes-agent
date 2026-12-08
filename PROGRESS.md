@@ -5,8 +5,52 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~13:55 IST)
+## Haal (2026-12-08 ~15:55 IST)
 
+- **Is run (2026-12-08 ~15:55 IST) — §6a core tools, pehle 3 POORE (code):**
+  asal `skills_tool.py` / `session_search_tool.py` /
+  `cronjob_tools.py` padh kar (tools/AGENTS.md bhi — handler JSON
+  string lautata hai; check_fn sirf reachability/opt-in; toolset hi
+  surface gate hai) teen tools bane — **kul 23 tools** (20 → 23).
+  PARITY_LIST ginati: **✅ 63, 🔨 126, 🚫 17** (kul 206; line-ginati
+  se milayi — legend ki 3 lines alag).
+  - `skills/SkillsListTool.kt` (naya): `skills_list` — Tier 1 listing
+    (naam + description + category; category chhaant; (category, name)
+    kram — asal `_sort_skills` jaisa). Plugin skills nahi (Python
+    plugin Android par chal hi nahi sakta).
+  - `core/SessionSearchTool.kt` (naya): `session_search` — chaaro roop:
+    discovery (FTS5 rank + sort newest/oldest + detail adaptive/full +
+    after/before ISO ya relative "7d"/"24h" + exclude_session_ids
+    lineage samet), scroll (anchor ke dono taraf window 1–20),
+    read (poori session, 200 seema), browse (taaza sessions).
+    `SessionManager.getMessages()` joda (scroll/read ke liye).
+    `profile` par saaf galti (ek hi profile hai); FTS5 MATCH kharab
+    ho toh saaf galti + aasan sawal ki salah.
+  - `cron/CronJobTool.kt` (naya): `cronjob_manage` — create/list/
+    update/pause/resume/remove/run. `run` asal jaisa BACKGROUND me
+    (appScope launch — tool turant wapas; natija notification +
+    session me). Transient prompt ke liye `CronRunner.runJobNow`
+    me `extraPrompt` param joda (stored prompt nahi badalta).
+    Schema me model/provider/base_url NAHI (asal handler jaisa —
+    pin user ka haq hai); `pinned` sirf user ke saaf kehne par
+    Settings ka provider/model lock karta hai. Script/monitor/
+    no_agent/context_from/workdir/attach_to_session par saaf galti
+    (Android par nahi chalte); deliver abhi sirf local (aur value
+    local par girti hai, note ke saath).
+  - Wiring: `Toolsets` me naye `cronjob` + `session_search` toolsets
+    (API_SERVER me bhi); HermesApp me teeno register + `appScope`
+    (SupervisorJob + Default). ⚠️ Lazy-init cycle pakda aur sudhaara:
+    toolRegistry → cronRunner → hermesAgent → toolRegistry — isliye
+    CronJobTool ko runner seedha nahi, `() -> CronRunner` provider
+    ke roop me milta hai (execute ke waqt resolve hota hai).
+  - Khud jaanch: teeno nayi files dobara padhi — 4 galti pakdi aur
+    sudhaari (deliver-note galat waqt par; failure_deliver null vs
+    local; categories array ka roop; windowJson ka bekaar fallback).
+    Saari 49 .kt files braces/parens balanced (sahi stripper se);
+    teeno schema JSON parse OK; koi TODO baaki nahi; code me koi
+    baked key nahi. **Local compile nahi ho sakta (VM par Gradle
+    daemon nahi chalta — pakki baat); compile ki jaanch CI par hogi
+    jab workflow lagega.**
 - **Is run (2026-12-08 ~13:55 IST) — Kadam 5 follow-up POORA (code):**
   asal `android_tools.py` ke baaki **8 Android tools** ban gaye —
   ab Android ke **15 me se 15** tools native me hain (display ko
@@ -512,7 +556,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 | 2 — Provider layer | 🔶 Chal raha | **Code poora** — contract + 3 profiles + OkHttp client + Keystore key storage + /v1/models wiring. **Key entry UI Kadam 7 me ban gaya** (settings screen — provider/model/key). Bacha: **phone par asal saboot** (FreeLLMAPI se live model list + model-call) — CI build ke baad. |
 | 3 — Agent loop (dimag) | 🔶 Chal raha | **Code poora** — turn loop, retry neeti, compression Tier 1, precedence jaali, `/v1/chat/completions` asal handler. Bacha: **phone par asal saboot** (mock model se poora turn test + asal model se tool maangne wala sawal + lambi baat par compression) — CI build ke baad. Streaming abhi nahi (stream:true par saaf 400). |
 | 4 — Memory + Session poora roop | 🔶 Chal raha | **Code poora** — file-backed MEMORY.md/USER.md store (khula sawal #2/#5 pakke: file-backed; default built-in only), memory_guidance hu-ba-hu, turn-chakkar (prefetch → prompt → commit), `memory` tool, migration, FTS5 search + WAL, session fork/rename/search. Bacha: **phone par asal saboot** (restart par yaadein wapas + ek session ki yaad dusre me na ghuse + FTS5 search) — CI build ke baad. |
-| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up (agli baari ya uske baad):** asal file ke baaki 8 Android tools (notification, toast, tts, wifi, telephony, system_status, volume, freellm_query) — Phase 3 note me 7 likha tha, asal me 14 hain; freellm_query aur wifi/telephone ko anumati/jaanch ke saath dekhna hoga. |
+| 5 — Tools (auzaar) | 🔶 Chal raha | **Code poora** — ToolRegistry + toolsets chhaant + 4 file tools (sandbox) + Android ke 6 tools seedhe APIs se (torch → CameraManager, PowerManager NAHI; display NAHI) + ApprovalGate + InterruptBus. Bacha: **phone par asal saboot** (har tool ka alag test — torch jale, battery % sahi, clipboard set/get, photo bane; khatarnak kaam par dialog + "na" par ruke; beech me roka hua turn saaf ruke) — CI build ke baad. **Kadam 5 follow-up POORA (2026-12-08 ~13:55 IST):** baaki 8 Android tools bhi ban gaye — Android ke 15/15 tools native me hain. |
 | 6 — Skills (sirf padhna) | 🔶 Chal raha | **Code poora** — frontmatter parser + scan + Android chhaant + `<available_skills>` block (asal hu-ba-hu) + `skill_view` tool + agent/app wiring. **Khula sawal #4 pakka:** Rin ki 3,787 skills standard format me hain (sirf 4 variant); `disable-model-invocation` filter nahi. Bacha: **phone par asal saboot** (asal skill load hokar sahi kaam par istemal ho + na-chalne-wali skill chhaant me bahar) — CI build ke baad. **Kadam 6 follow-up:** skills ka seed — Hermes ki 58 sakriya (+154 optional) aur Rin ki 3,787 skills ko `filesDir/skills` me bharna (assets/first-run copy); bina seed ke pehli baar index khaali rahega. |
 | 7 — Persona | 🔶 Chal raha | **Code poora** — Persona (JARVIS/Boss defaults hu-ba-hu) + SOUL.md primary + persona.yaml/SOUL.md import + Gemini-3-only saaf on/off config (default band) + settings screen (pehchan + provider/key + camera anumati). Bacha: **phone par asal saboot** (settings se naam/tone badalne par agle turn ke jawab me badlaav + persona file import karke pehchan hu-ba-hu + Gemini 1.x/2.x model par niyam) — CI build ke baad. |
 | 8 — Background kaam | 🔶 Chal raha | **Code poora** — schedule parser (once/interval/cron + natural phrases; mirror test 170 cases pass) + jobs/executions store (jobs.json) + runner (claim → agent turn → notification delivery → hisaab) + WorkManager 15-min tick + exact alarm + boot receiver + jobs UI. Bacha: **phone par asal saboot** (tay waqt par kaam chale + natija notification/session me mile + restart ke baad schedule bache) — CI build ke baad. Seema: script/monitor/context_from jobs nahi bante; deliver sirf local; per-job toolsets/reasoning abhi lagu nahi. |
@@ -531,16 +575,16 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Agli baari (next run)
 
-- **§6a core tools, list ke order se** — andar maujood cheezon ka
-  tool roop pehle (sasta kaam): `skills_list` (index prompt me hai,
-  tool nahi), `session_search` (khoj SessionManager me hai, tool
-  nahi), `cronjob_manage` (cron UI hai, tool nahi); phir
-  `terminal` / `process_manage` (seemit sandbox shell — kathin
-  hissa), `web_search` / `web_extract` (§12 ke providers ke saath).
+- **§6a core tools, list ke order se (aage)** — `terminal` /
+  `process_manage` (seemit sandbox shell — kathin hissa),
+  `web_search` / `web_extract` (§12 ke providers ke saath); phir
+  `vision_analyze`, `image_generate`, `todo_list`, `clarify`,
+  `execute_code` (seemit sandbox).
 - Kadam 6 follow-up (skills seed): Hermes ki 58 sakriya skills (+154
   optional — user se poochna ho toh WAITING_USER me) aur Rin ki 3,787
   skills ko app ke `filesDir/skills` me bharne ka tareeka (assets ya
   first-run copy); bina seed ke pehli baar index khaali rahega.
+  (`skills_list` tool ab hai — seed bharte hi model ko soochi dikhegi.)
 - Kadam 1–8 ka phone-saboot WAITING_USER #1 (workflow) par atka rahega —
   uska intezaar kiye bina code-kaam aage badhega.
 
@@ -595,3 +639,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   volume + freellm_ai_query) — Android ke 15/15 tools native me;
   PARITY_LIST ✅ 60 / 🔨 129 / 🚫 17; atka hua push `c75ef02` bhi
   GitHub par pahunch gaya (is run).
+- 2026-12-08 ~15:55 IST — §6a core tools (pehle 3): `skills_list` +
+  `session_search` (chaaro roop) + `cronjob_manage` (7 actions, run
+  background me) — kul 23 tools; PARITY_LIST ✅ 63 / 🔨 126 / 🚫 17;
+  lazy-init cycle (toolRegistry→cronRunner→hermesAgent) pakad kar
+  provider-lambda se sudhaara (is run).

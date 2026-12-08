@@ -80,12 +80,16 @@ class CronRunner(
         }
     }
 
-    /** Ek job turant chalao (UI se "abhi chalao" bhi yahi bulata hai). */
-    suspend fun runJobNow(jobId: String): Boolean {
+    /**
+     * Ek job turant chalao (UI se "abhi chalao" bhi yahi bulata hai).
+     * `extraPrompt` — sirf is run ke liye context (asal run-action
+     * jaisa: stored prompt se judta hai, save nahi hota).
+     */
+    suspend fun runJobNow(jobId: String, extraPrompt: String? = null): Boolean {
         val job = store.getJob(jobId) ?: return false
         if (job.id in runningJobs) return false
         return tickLock.withLock {
-            runJob(job, System.currentTimeMillis())
+            runJob(job, System.currentTimeMillis(), extraPrompt)
         }
     }
 
@@ -93,7 +97,7 @@ class CronRunner(
      * Ek job chalao — claim → agent turn → deliver → hisaab.
      * True = run safal (delivery samet); False = fail.
      */
-    private suspend fun runJob(job: CronJob, nowMillis: Long): Boolean {
+    private suspend fun runJob(job: CronJob, nowMillis: Long, extraPrompt: String? = null): Boolean {
         runningJobs.add(job.id)
         val executionId = UUID.randomUUID().toString().replace("-", "").take(12)
         val scheduledInstant = job.nextRunAt
@@ -120,11 +124,17 @@ class CronRunner(
 
             // Prompt — job ki skills hint ke roop me (agent ke global
             // skills index ke upar; per-job skills filter BAAD ME).
+            // `extraPrompt` sirf is run ka hai — stored prompt nahi badalta.
             val userText = buildString {
                 append(job.prompt)
                 if (job.skills.isNotEmpty()) {
                     append("\n\n[Is kaam ke liye skills: ")
                     append(job.skills.joinToString(", "))
+                    append("]")
+                }
+                if (!extraPrompt.isNullOrBlank()) {
+                    append("\n\n[Is baar ke liye extra context (sirf is run ke liye, save nahi hoga): ")
+                    append(extraPrompt.trim())
                     append("]")
                 }
             }

@@ -24,8 +24,14 @@ object Toolsets {
     /** Memory wale auzaar. */
     const val MEMORY = "memory"
 
-    /** Skills wale auzaar (Kadam 6 — `skill_view` yaha hai). */
+    /** Skills wale auzaar (Kadam 6 — `skill_view` aur `skills_list` yaha hain). */
     const val SKILLS = "skills"
+
+    /** Cron jobs wale auzaar (`cronjob_manage` — PARITY_LIST §6a). */
+    const val CRONJOB = "cronjob"
+
+    /** Session khoj wale auzaar (`session_search` — PARITY_LIST §6a). */
+    const val SESSION_SEARCH = "session_search"
 
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
@@ -36,9 +42,11 @@ object Toolsets {
      * Kadam 6: `skills` bhi yaha hai — agent loop model ko sirf
      * API_SERVER wale toolsets dikhata hai, aur `skill_view` ke bina
      * model skill kabhi load hi nahi kar payega.
+     * PARITY_LIST §6a: `cronjob` aur `session_search` bhi yaha hain —
+     * model khud job banaye aur purani baat-cheet khoje.
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH)
 }

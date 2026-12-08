@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **60** (lagbhag 29%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **129** (lagbhag 63%) |
+| ✅ HAI (native me ban chuke) | **63** (lagbhag 31%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **126** (lagbhag 61%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **17** (lagbhag 8%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -35,7 +35,7 @@ jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai.
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 20 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 23 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -155,8 +155,8 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **4 toolsets** (file, android, memory, skills)
-aur **20 tools** hain.
+hain. Native app me **6 toolsets** (file, android, memory, skills,
+cronjob, session_search) aur **23 tools** hain.
 
 ### 6a. Core tools
 
@@ -167,7 +167,7 @@ aur **20 tools** hain.
 - ✅ `memory` — `memory/MemoryTool.kt`
 - ✅ `skill_view` — `skills/SkillTool.kt`
 - ✅ Approval system (khatarnak kaam se pehle anumati) — `tools/ApprovalGate.kt`
-- 🔨 `skills_list` tool — andar skills index prompt me jata hai, par tool ke roop me nahi hai
+- ✅ `skills_list` tool — `skills/SkillsListTool.kt` (category chhaant ke saath; naam + description + category, asal Tier 1 listing jaisi)
 - 🔨 `skill_manage` tool (skill banana/badalna/mitana)
 - 🔨 `terminal` tool — **kathin hai, par naamumkin nahi:** app ke apne sandbox me seemit shell ban sakta hai; Android ki W^X seema ki wajah se poora system shell nahi milega, par app-ke-andar ka shell mumkin hai
 - 🔨 `process_manage` (peeche chalte process chalana/sambhalna — `tools/process_registry*.py`)
@@ -180,10 +180,10 @@ aur **20 tools** hain.
 - 🔨 `text_to_speech` — Android ke apne TTS se ya cloud providers se (§11 voice)
 - 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family)
 - 🔨 `todo_list` (kaam ki soochi)
-- 🔨 `session_search` tool (model purani baatein khoje) — andar khoj hai (`SessionManager`), tool roop nahi
+- ✅ `session_search` tool (model purani baatein khoje) — `core/SessionSearchTool.kt` (discovery/scroll/read/browse — chaaro roop, FTS5)
 - 🔨 `clarify` (agent beech me sawal poochhe)
 - 🔨 `execute_code` (code chalana) — sandbox me seemit roop ban sakta hai
-- 🔨 `cronjob_manage` tool (model khud cron job banaye) — cron UI hai, tool nahi
+- ✅ `cronjob_manage` tool (model khud cron job banaye) — `cron/CronJobTool.kt` (create/list/update/pause/resume/remove/run; run background me, transient prompt ke saath)
 - 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
 - 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
 - 🔨 Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
@@ -228,7 +228,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 21, 🔨 32, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 24, 🔨 29, 🚫 5**
 
 ---
 
@@ -397,7 +397,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 5 | 3 | 1 |
-| 6. Tools | 58 | 21 | 32 | 5 |
+| 6. Tools | 58 | 24 | 29 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -408,7 +408,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **60** | **129** | **17** |
+| **KUL** | **206** | **63** | **126** | **17** |
 
 ---
 

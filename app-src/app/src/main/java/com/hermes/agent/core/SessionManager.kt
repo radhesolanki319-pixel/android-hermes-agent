@@ -116,5 +116,8 @@ class SessionManager(private val dao: SessionDao, private val db: SessionDB? = n
 
     suspend fun listRecent(limit: Int = 50): List<SessionEntity> = dao.listSessions(limit)
 
+    /** Ek session ke saare messages (scroll/read ke liye — `session_search` tool). */
+    suspend fun getMessages(sessionId: String): List<MessageEntity> = dao.getMessages(sessionId)
+
     suspend fun getSession(sessionId: String): SessionEntity? = dao.getSession(sessionId)
 }
