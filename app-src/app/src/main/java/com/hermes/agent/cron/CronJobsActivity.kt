@@ -136,7 +136,7 @@ class CronJobsActivity : Activity() {
     private fun loadJobs() {
         Thread {
             val jobs = try {
-                runBlocking { HermesApp.from(this).cronStore.loadJobs() }
+                runBlocking { HermesApp.from(this@CronJobsActivity).cronStore.loadJobs() }
             } catch (e: Exception) {
                 emptyList()
             }
@@ -155,7 +155,7 @@ class CronJobsActivity : Activity() {
     }
 
     private fun jobRow(job: CronJob): LinearLayout {
-        val text = TextView(this).apply {
+        val jobText = TextView(this).apply {
             textSize = 15f
             text = buildString {
                 append("• ${job.name}\n")
@@ -186,7 +186,7 @@ class CronJobsActivity : Activity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 24, 0, 24)
-            addView(text)
+            addView(jobText)
             addView(pauseResume)
             addView(runNow)
             addView(delete)
@@ -218,7 +218,7 @@ class CronJobsActivity : Activity() {
         Thread {
             val result = try {
                 val ok = runBlocking {
-                    HermesApp.from(this).cronRunner.runJobNow(job.id)
+                    HermesApp.from(this@CronJobsActivity).cronRunner.runJobNow(job.id)
                 }
                 if (ok) "Job chal gaya — natija notification + session me hai."
                 else "Job fail hua ya pehle se chal raha tha."
@@ -236,7 +236,7 @@ class CronJobsActivity : Activity() {
         Thread {
             val result = try {
                 val removed = runBlocking {
-                    HermesApp.from(this).cronStore.deleteJob(job.id)
+                    HermesApp.from(this@CronJobsActivity).cronStore.deleteJob(job.id)
                 }
                 CronScheduler.ensureScheduled(this)
                 if (removed) "Job delete ho gaya." else "Job mila nahi."
