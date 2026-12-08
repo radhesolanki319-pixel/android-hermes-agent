@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **77** (lagbhag 37%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **114** (lagbhag 55%) |
+| ✅ HAI (native me ban chuke) | **78** (lagbhag 38%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **113** (lagbhag 55%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 117
+session, tools, skills padhna, persona, cron, chat screen. Baaki 113
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -37,7 +37,7 @@ the; provider discovery aur plugin loader ke Android roop ban
 gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 35 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 36 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -157,9 +157,9 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **16 toolsets** (file, android, memory, skills,
+hain. Native app me **17 toolsets** (file, android, memory, skills,
 cronjob, session_search, terminal, web, todo, vision, image_gen,
-plugins, clarify, code_execution, tts, transcription) aur **35 tools** hain.
+plugins, clarify, code_execution, tts, transcription, video) aur **36 tools** hain.
 
 ### 6a. Core tools
 
@@ -178,7 +178,7 @@ plugins, clarify, code_execution, tts, transcription) aur **35 tools** hain.
 - ✅ `web_extract` (web page padh kar uska saaf text nikaalna) — `tools/WebTools.kt` (fetch + script/nav/header/footer saaf karke main text; head+tail truncation `char_limit` default 15000 asal jaisa; private/internal URL mana — SSRF; URL me secret wali query mana; PDF abhi nahi padh sakta — saaf galti)
 - ✅ `vision_analyze` (photo samajhna) — `tools/VisionTool.kt` (native fast path: tasveer seedha chune hue vision-capable model ko — URL/file/data: URL, region crop, 1568px downscale, JPEG base64; natija sirf text, pixels history me nahi; key sirf Settings se; video_analyze alag hissa, BAAD ME)
 - ✅ `image_generate` — `tools/ImageGenerateTool.kt` (text-to-image, chune hue provider ke OpenAI-compatible `/images/generations` se; koi default model nahi; tasveer `agent-files/images/` me save; edit/reference abhi nahi — saaf galti; 8 plugin providers §12 baad me)
-- 🔨 `video_analyze`
+- ✅ `video_analyze` — `tools/VideoAnalyzeTool.kt` (video URL/local file → base64 data URL → chune hue video-capable model ko seedha (native path — asal aux-only gate Android me nahi hai); asal MIME map + 50 MB base64 cap + 20 MB chetavni + asal prompt hu-ba-hu; `model` arg ya Settings model, koi default nahi; natija sirf text; `chatCompletionWithVideo` — `providers/OpenAiClient.kt`)
 - 🔨 `video_generate` + `xai_video_edit` + `xai_video_extend`
 - ✅ `text_to_speech` — `tools/TextToSpeechTool.kt` (phone ka built-in TextToSpeech engine, `synthesizeToFile` se WAV `agent-files/audio/` me; 4000 chars ke chunks, jumlo ki seema par — kabhi chupchaap kata nahi; speed 0.25–4.0; `instructions` local engine par lagu nahi — saaf likha; cloud providers §11 me baaki)
 - 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family) — **cloud rasta ban gaya:** `tools/TranscribeAudioTool.kt` + `providers/OpenAiClient.kt` (`audioTranscription` — chune hue provider ke `/audio/transcriptions` par multipart upload, model arg zaroori, key sirf Settings se, 25 MB cap) — **baaki:** local whisper / whisper.cpp (on-device binary nahi) + streaming transcription
@@ -231,7 +231,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 34, 🔨 19, 🚫 5**
+**Ilaaka ginati: 58 hisse — ✅ 35, 🔨 18, 🚫 5**
 
 ---
 
@@ -400,7 +400,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
-| 6. Tools | 58 | 34 | 19 | 5 |
+| 6. Tools | 58 | 35 | 18 | 5 |
 | 7. Skills | 12 | 3 | 9 | 0 |
 | 8. Gateway/API server | 14 | 3 | 11 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -411,7 +411,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **77** | **114** | **15** |
+| **KUL** | **206** | **78** | **113** | **15** |
 
 ---
 

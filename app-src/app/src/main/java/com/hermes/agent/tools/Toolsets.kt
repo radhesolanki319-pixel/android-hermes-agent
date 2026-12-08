@@ -66,6 +66,9 @@ object Toolsets {
     /** Disk safai wale auzaar (`disk_cleanup` — PARITY_LIST §12 disk-cleanup plugin ka Android roop). */
     const val DISK_CLEANUP = "disk_cleanup"
 
+    /** Video dekhne wale auzaar (`video_analyze` — PARITY_LIST §6a; asal toolset naam bhi `video` hai). */
+    const val VIDEO = "video"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -101,9 +104,12 @@ object Toolsets {
      * PARITY_LIST §12 (disk-cleanup): `disk_cleanup` bhi yaha hai —
      * model app ki storage haalat dekhe aur sirf app ke cache/temp
      * folders saaf kare (user files ko haath nahi).
+     * PARITY_LIST §6a (video): `video` bhi yaha hai — model video
+     * dekhe aur uske baare me sawal ka jawab de (chune hue
+     * video-capable model se; video_generate family §6a me 🔨 hai).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO)
 }

@@ -5,8 +5,46 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-08 ~21:55 IST)
+## Haal (2026-12-08 ~23:58 IST)
 
+- **Is run (2026-12-08 ~23:58 IST) — §6a `video_analyze` POORA (code):**
+  kul **37 tools** (36 → 37). PARITY_LIST ginati: **✅ 78, 🔨 113, 🚫 15**
+  (kul 206; line-ginati se milayi — legend ki 3 lines alag; §6: ✅ 35,
+  🔨 18, 🚫 5). Saath me "Baaki 117 hisse" wali purani line bhi sudhaari
+  (sahi ginati 113 thi — pehle ke updates me chhoot gayi thi).
+  - `tools/VideoAnalyzeTool.kt` (naya): `video_analyze` — asal
+    `vision_tools.py` ka schema + handler. Video URL (download) ya
+    local file (sirf `filesDir` ke andar — `FileSandbox` se bahar
+    BLOCKED) → base64 data URL → chune hue video-capable model ko
+    seedha (native path; asal aux-only gate Android me nahi hai —
+    `vision_analyze` wali hi choot). Asal MIME map hu-ba-hu
+    (mp4/webm/mov/avi→mp4/mkv→mp4/mpeg/mpg); base64 hard cap 50 MB
+    (isliye raw cap ~37 MB, encode se pehle hi roka jata hai);
+    20 MB se badi video par asal wali chetavni natije me; prompt
+    asal jaisa hu-ba-hu; `model` arg ya Settings model (koi default
+    nahi); natija sirf TEXT. `providers/OpenAiClient.kt` me
+    `chatCompletionWithVideo` joda (`video_url` part, 300s timeout).
+    Key sirf Settings/Keystore se; key na ho toh tool dikhta hi nahi.
+  - Wiring: `Toolsets.VIDEO` ("video" — asal toolset naam) + API_SERVER
+    + ALL me; `HermesApp` me register (kul 37 tools).
+  - Khud jaanch: nayi file dobara padhi — 2 galti pakdi aur sudhaari
+    (download ke baad format jaanch hoti thi — pehle kar di, taaki
+    galat format par download hi na ho; URL me `?token=...` ho toh
+    extension galat nikalta tha — query/fragment pehle hatayi;
+    bekaar temp-file wala dead code hataya); saari 65 .kt files
+    braces/parens balanced; schema JSON parse OK (required
+    video_url + question, asal jaisi); koi TODO baaki nahi; code me
+    koi baked key nahi. **Local compile nahi ho sakta (VM par Gradle
+    daemon nahi chalta — pakki baat); compile ki jaanch CI par hogi
+    jab workflow lagega.**
+  - ⚠️ **LOOP WATCHDOG — VM phir restart hua (CHAUTHI baar):**
+    `uptime` sirf 5 min (18:25 UTC) — dono loop mare hue mile (aakhri
+    ROUND START 17:11/17:12 UTC, uske baad ROUND END nahi). Dono
+    dobara chalaye aur **alag exec call se verify kiya** — mission
+    bash 1779 + claude 1781, 17-loop bash 1918 + claude 1921,
+    ROUND START 18:25:33/37 UTC. LOOP-STATUS file update ki.
+  - Raat ka run — user ko update nahi bheja (23:36 wale order se:
+    pure 206 pure hone tak koi update nahi).
 - **Is run (2026-12-08 ~21:55 IST) — §6a `execute_code` + `text_to_speech`
   POORE (code) + transcription family ka cloud rasta bana:**
   kul **35 tools** (32 → 35). PARITY_LIST ginati: **✅ 76, 🔨 115, 🚫 15**

@@ -44,6 +44,7 @@ import com.hermes.agent.tools.TextToSpeechTool
 import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.TranscribeAudioTool
+import com.hermes.agent.tools.VideoAnalyzeTool
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
@@ -147,6 +148,9 @@ class HermesApp : Application() {
      * (cloud rasta — local whisper nahi); kul 35 tools.
      * PARITY_LIST §12 (disk-cleanup): `disk_cleanup` bhi — storage
      * status + sirf app ke cache/temp ki safai; kul 36 tools.
+     * PARITY_LIST §6a (video): `video_analyze` bhi — video dekh kar
+     * uske baare me batana (chune hue video-capable model se);
+     * kul 37 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -190,6 +194,9 @@ class HermesApp : Application() {
                 )
             )
             registry.register(DiskCleanupTool(this, fileToolsRoot))
+            registry.register(
+                VideoAnalyzeTool(this, openAiClient, providerKeyStore, providerConfigStore)
+            )
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.

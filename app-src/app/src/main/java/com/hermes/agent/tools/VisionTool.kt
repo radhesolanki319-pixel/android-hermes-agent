@@ -47,7 +47,7 @@ import java.util.concurrent.TimeUnit
  *
  * Seema (saaf likhi): sirf wahi model dekh sakta hai jo vision
  * support karta ho — 400 aaye toh saaf galti batayi jati hai.
- * `video_analyze` alag hissa hai (§6a me 🔨, BAAD ME).
+ * `video_analyze` ab ban gaya hai (`tools/VideoAnalyzeTool.kt`).
  */
 class VisionTool(
     private val context: Context,

@@ -271,6 +271,71 @@ class OpenAiClient(
     }
 
     /**
+     * Ek video ke saath chat completion — `video_analyze` ke liye.
+     *
+     * Asal roop: `tools/vision_tools.py` ka `video_analyze_tool` —
+     * video base64 data URL ke roop me video-capable model ko jata
+     * hai. `chatCompletionWithImage` jaisa haath se bana JSON
+     * (`content` parts array: text + video_url) — agent loop ke DTOs
+     * ko chheda nahi. Video badi hoti hai isliye call timeout 300s
+     * hai (asal aux call ka min timeout 180s tha).
+     * Part type `video_url` OpenAI/Gemini-compatible endpoints par
+     * chalta hai; provider mana kare (400) toh saaf galti milegi.
+     */
+    suspend fun chatCompletionWithVideo(
+        baseUrl: String,
+        apiKey: String?,
+        model: String,
+        text: String,
+        videoDataUrl: String,
+        maxTokens: Int? = null
+    ): ChatCompletionResponse = withContext(Dispatchers.IO) {
+        val client = okHttp.newBuilder()
+            .callTimeout(VIDEO_ANALYSIS_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+        val bodyJson = buildJsonObject {
+            put("model", model)
+            putJsonArray("messages") {
+                addJsonObject {
+                    put("role", "user")
+                    putJsonArray("content") {
+                        addJsonObject {
+                            put("type", "text")
+                            put("text", text)
+                        }
+                        addJsonObject {
+                            put("type", "video_url")
+                            putJsonObject("video_url") {
+                                put("url", videoDataUrl)
+                            }
+                        }
+                    }
+                }
+            }
+            if (maxTokens != null) put("max_tokens", maxTokens)
+        }
+        val httpRequest = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/chat/completions")
+            .applyBearer(apiKey)
+            .post(
+                json.encodeToString(JsonObject.serializer(), bodyJson)
+                    .toRequestBody(JSON_MEDIA_TYPE)
+            )
+            .build()
+        client.newCall(httpRequest).execute().use { response ->
+            val body = response.body?.string() ?: ""
+            if (!response.isSuccessful) {
+                throw OpenAiClientException(
+                    response.code,
+                    "chat completions (video) failed: HTTP ${response.code} — " +
+                        body.take(ERROR_BODY_PREVIEW_CHARS)
+                )
+            }
+            json.decodeFromString<ChatCompletionResponse>(body)
+        }
+    }
+
+    /**
      * Audio transcription — `transcribe_audio` ke liye.
      *
      * OpenAI-compatible `/audio/transcriptions` (multipart: file +
@@ -375,6 +440,7 @@ class OpenAiClient(
     companion object {
         private const val FETCH_MODELS_TIMEOUT_SECONDS = 8L
         private const val TRANSCRIPTION_TIMEOUT_SECONDS = 300L
+        private const val VIDEO_ANALYSIS_TIMEOUT_SECONDS = 300L
         private const val ERROR_BODY_PREVIEW_CHARS = 300
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val AUDIO_MEDIA_TYPE = "audio/*".toMediaType()
