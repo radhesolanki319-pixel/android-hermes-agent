@@ -14,6 +14,7 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
+import android.telephony.CellIdentityNr
 import android.telephony.CellInfoCdma
 import android.telephony.CellInfoGsm
 import android.telephony.CellInfoLte
@@ -567,15 +568,29 @@ class AndroidTools2(private val context: Context) {
                                 put("rsrq_db", info.cellSignalStrength.rsrq)
                             }
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && info is CellInfoNr -> {
-                                // ⚠️ CI build fail (#48020280153): compound
-                                // condition me smart cast nahi lagta — `info`
-                                // ki `cellIdentity` base type ki reh jati
-                                // hai, isliye andar explicit cast zaroori hai.
-                                val nrIdentity = (info as CellInfoNr).cellIdentity
+                                // ⚠️ CI build fail (#48020280153 + #48040550703):
+                                // `CellInfoNr.getCellIdentity()` SDK stub me
+                                // base `CellIdentity` lautata hai — LTE/WCDMA
+                                // jaisa covariant override IS stub me NAHI hai
+                                // (javap se pakka: android-34 android.jar).
+                                // Isliye `nci/pci/tac` ke liye identity ko
+                                // khud `CellIdentityNr` me cast karna padta
+                                // hai — na property, na getNci() method call
+                                // base type par chalta hai. `as?` surakshit
+                                // hai: asal phone par yeh hamesha NR identity
+                                // hoti hai; na mile toh note ke saath NR.
+                                // && guard barkarar — purane phone par yeh
+                                // branch chalta hi nahi, class load nahi hogi.
+                                val nrIdentity =
+                                    (info as CellInfoNr).cellIdentity as? CellIdentityNr
                                 put("type", "NR")
-                                put("nci", nrIdentity.getNci())
-                                put("pci", nrIdentity.getPci())
-                                put("tac", nrIdentity.getTac())
+                                if (nrIdentity != null) {
+                                    put("nci", nrIdentity.nci)
+                                    put("pci", nrIdentity.pci)
+                                    put("tac", nrIdentity.tac)
+                                } else {
+                                    put("note", "NR cell identity CellIdentityNr roop me nahi mili")
+                                }
                             }
                             info is CellInfoWcdma -> {
                                 put("type", "WCDMA")
