@@ -129,6 +129,9 @@ data class TranscriptionResponse(
 )
 
 @Serializable
+data class ModelDto(val id: String = "")
+
+@Serializable
 data class ModelListResponse(val data: List<ModelDto> = emptyList())
 
 /** HTTP ya network ki gadbad — status code ke saath (retry neeti Kadam 3 me). */
