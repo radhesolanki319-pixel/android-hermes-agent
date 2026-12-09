@@ -878,7 +878,7 @@ class ProfileRegistry(private val rootDir: File) {
          */
         val IDENTITY_MARKERS: List<String> = listOf(
             "config.yaml", ".env", "SOUL.md", "profile.yaml",
-            "auth.json", "state.db", META_FILE_NAME
+            "auth.json", "state.db", "profile.json"
         )
 
         /** Bundled skills na seed karne ka nishan — asal `NO_BUNDLED_SKILLS_MARKER`. */

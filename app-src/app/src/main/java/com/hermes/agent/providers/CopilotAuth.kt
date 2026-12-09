@@ -211,8 +211,7 @@ class CopilotAuth(
     fun saveRawToken(rawToken: String) {
         val trimmed = rawToken.trim()
         val existing = keyStore.getOAuthTokens(PROVIDER_ID)
-        val sameRaw = existing != null && existing.accessToken == trimmed
-        val extras = if (sameRaw) existing.extras else emptyMap()
+        val extras = if (existing != null && existing.accessToken == trimmed) existing.extras else emptyMap()
         keyStore.setOAuthTokens(
             PROVIDER_ID,
             OAuthTokens(
