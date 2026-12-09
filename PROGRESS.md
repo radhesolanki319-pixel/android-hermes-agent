@@ -5,6 +5,87 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-10 ~00:33 IST)
+
+- **Is run — watchdog (mission loop mara mila, dobara chalaya; DUPLICATE loop pakda) + §15 ke 3 hisse ✅ flip (149/205):**
+  PARITY_LIST ginati ab **✅ 149, 🔨 41, 🚫 15 — KUL 205** (item-line
+  ginati: grep `^- ✅/🔨/🚫` 150/42/16 minus 3 legend lines; top table +
+  "Baaki 41" + §15 tally 3/1/2 + KUL row sab milaye).
+  - **Watchdog — VM restart NAHI hua** (uptime 10:23, boot ~08:32 UTC —
+    13th restart hi); **mission loop MARA mila** (aakhri ROUND START
+    18:18:17 UTC, ROUND END nahi, koi process nahi) — dobara chalaya.
+    ⚠️ **DUPLICATE LOOP pakda:** restart ke baad `ps` me DO loop dikhe
+    (bash 141682/claude 141689, ROUND START 18:19:58 UTC; bash 141878/
+    claude 141884, ROUND START 18:20:20 UTC) — doosra wala usi restart
+    command ka dohra launch lagta hai (exec drain-timeout ke baad runtime
+    ne dobara chalaya hoga). Duplicate ko **PID se maara** (kill 141878
+    141884 — `pkill -f` NAHI); pehla wala zinda rakha (bash 141682 /
+    claude 149854, ROUND START 18:55:38 UTC). Log me ROUND START 18:20:20
+    wala round bina ROUND END ke dikhega — woh mara hua duplicate hai.
+    17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya.
+    Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Loop ke flips (is run ke beech, uske apne commits):** §8 Hosted
+    rooms ✅ → 146 (commit 12ae73b, CI 48378999337 SUCCESS — uska
+    ProcessHandle fix d45775c bhi isi run me aaya; §8 POORA 14/14).
+    Loop ka round 18:55:38 UTC se abhi bhi chal raha hai (providers
+    rewrite + video-gen + browser/Kanban + skills — un files ko haath
+    nahi lagaya).
+  - **§15 ke 3 hisse ✅ — flip commit (CI 48379519574 SUCCESS):**
+    code commit b15dc1b + oracle tests — **Doctor 22/22 + 6 kt, Backup
+    22/22 + 7 kt, Self-update 12/12 + 1 kt** (neeche detail). Ginati
+    146 → **149/41/15**.
+  - **§15 Self-update (`tools/SelfUpdate.kt`):** `hermes update` ka
+    Android roop — GitHub Releases se APK (repo
+    radhesolanki319-pixel/android-hermes-agent). Semver compare (semver.org
+    §11 chain), build-N tags (`build-48371` — is repo ki CI releases),
+    decideUpdate (build unknown ho toh UNKNOWN), ABI asset select,
+    SHA-256 verify, channel validate (`release_channels.validate_name`
+    verbatim — asal function ke khilaf), state machine, pre-update backup
+    mode (--no-backup/--backup/QUICK default), --plan. Koi API key nahi.
+    Oracle `notes/selfupdate_test/` — channel validation asal Python se;
+    baaki spec reference (desktop updater git-based hai — usme version
+    compare hai hi nahi; header me saaf likha hai). Pakdi hui galti:
+    semver lexical compare `-16` lautata tha (oracle `-1` maangta hai) —
+    `if (a < b) -1 else 1` se theek kiya.
+  - **§15 Doctor (`tools/Doctor.kt`):** `doctor*.py` ka Android roop —
+    Finding/merge, `_print_summary` akshar-ba-akshar (numbered list ke
+    baad wala extra `\n` do baar chhoota tha — oracle se pakda, theek
+    kiya), check_bool/ensure_dir/warn_on_error, classify_http/keyed/audio
+    probes (tables verbatim: Firecrawl/FAL + openai/groq/elevenlabs),
+    login_row, format_bytes (`sizefmt` verbatim), unpruned_cache_hogs
+    (1 GiB), DOCTOR_CHECKS order (28 titles). Android checks: storage,
+    dirs (cron/sessions/logs/skills/memories), SOUL.md template logic,
+    state.db (zeroed + header magic), cron store, skills hub, memory
+    provider, profiles, xAI retirement (2026-05-15 — epoch constant
+    galat likha tha 1778880000, theek kiya 1778803200), session-reset;
+    desktop-only checks SKIP row bankar report me rehte hain. Live probes
+    opt-in (`--live` jaisa). Oracle `notes/doctor_test/` — **22/22**.
+  - **§15 Backup/restore (`tools/BackupRestore.kt`):** `backup.py` +
+    `backup_restore.py` + `backup_sqlite.py` + `archive_safe.py` ka
+    Android roop — shouldExclude (saare sets verbatim), normalizeArchiveParts,
+    profileRootEntry, importSkipped/importMemberRel, validate/detectPrefix,
+    retention (pre-update keep 5, pre-migration keep 5, incomplete sirf
+    newest 1), isZeroedHeader, verifySqliteIntegrity (header/size/PRAGMA/
+    schema-probe — SQLite execution Android `SQLiteDatabase` se aayega),
+    manifest.json (file_count/total_size/files) + traversal check,
+    full-zip write (DEFLATED-6) + restore (atomic temp+rename, corrupt
+    member pre-flight, secret files 0600, `.db` live-holder rule).
+    Oracle `notes/backup_test/` — **22/22** (zip round-trip: Kotlin zip
+    ko Python `zipfile` ne padha + Python zip ko Kotlin ne padha).
+    Seekh: (1) `File.setReadable/setWritable(ownerOnly=true)` is VM par
+    group bits nahi hatate — `Files.setPosixFilePermissions` (0600) se
+    theek kiya; (2) `InputStream.readAllBytes()` minSdk 26 par nahi hai —
+    Kotlin `readBytes()` use kiya; (3) retired-WAL dir ke andar ki files
+    asal code se bhi exclude NAHI hoti (sirf us naam ki FILE hoti hai) —
+    oracle ne yahi pakka kiya, comment ka daava galat nikla.
+  - ⚠️ **HermesApp wiring baaki hai** (Doctor.run/BackupRestore/SelfUpdate
+    standalone hain — `DoctorEnv` probe interface + factories taiyaar;
+    HermesApp.kt loop ke paas hai, isliye chheda nahi). Agle run/loop me
+    ek call se judenge. **Agla 🔨 §15 me sirf FTS5 CJK bacha hai** (JNI —
+    aakhri; uske baad §12/§13 messaging/MCP ya §11 slash commands —
+    jo loop na kar raha ho, dekh kar).
+  - User ko koi update nahi bheji (205 pure hone par hi).
+
 ## Haal (2026-12-09 ~23:30 IST)
 
 - **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + §10 cron script ✅ flip (144/205) + §12 video-gen providers ka kaam:**
@@ -2116,3 +2197,13 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-09 ~23:14 IST — §8 hooks flip (143/205)
 - Hooks system CI 48363327401 SUCCESS par flip: **143 ✅ / 47 🔨 / 15 🚫**. §8 me sirf 2 🔨 bache: multiplex profiles (worker chal raha hai) aur hosted rooms.
 - Chain: §8 multiplex profiles worker chal raha hai.
+
+## 2026-12-09 ~23:50 IST — Cron 22:03 run TIMEOUT + loop dobara chalaya
+- Cron run TIMEOUT (teesra lagatar): §12 video-gen providers — 4 providers (FAL, xAI, DeepInfra, OpenRouter) VideoGenProviders.kt + bindings + VideoGenerateTool wiring likhe, oracle/CI nahi chala, commit/flip baaki — agla run jaari rakhega. Cron ki ginati (144/46/15) purani thi; verified 143/47/15 (multiplex flip CI par atka hai).
+- Mission loop ROUND START 18:18:17 UTC ke baad band mila (na bash, na claude ps me) — 23:50 IST par dobara chalaya (bash 141682 / claude 141689, ROUND START 18:19:58 UTC — seedha ps se pakka).
+- Loop ki apni report me ginati galat likhi hai ("143 ✅, 63 🔨" — jod 221 banta hai) — meri line-count jaanch 143/47/15 hi sahi hai.
+
+## 2026-12-10 ~00:33 IST — §8 POORA (146/205)
+- Hosted rooms CI 48378999337 SUCCESS par flip: **146 ✅ / 44 🔨 / 15 🚫**. §8 Gateway/API server **14/14 poora** — pehla ilaaka jo bilkul khatm hua.
+- Seekh: parity line ka /v1/rooms premise galat tha — asal me woh endpoint hai hi nahi; asal surface RoomLink (room-members) hai. Capabilities.kt ki rooms_list/rooms_create entries abhi bhi galat /v1/rooms ki taraf ishara karti hain — sudhaar baaki.
+- Chain: §9 Telegram adapter worker chal raha hai.
