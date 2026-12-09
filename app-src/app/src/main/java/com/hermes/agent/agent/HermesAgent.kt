@@ -5,6 +5,7 @@ import com.hermes.agent.core.SessionDao
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionEntity
 import com.hermes.agent.memory.MemoryManager
+import com.hermes.agent.persona.Persona
 import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.providers.AnthropicClient
 import com.hermes.agent.providers.ApiModes
@@ -510,6 +511,92 @@ class HermesAgent(
     )
 
     /**
+     * System prompt ka chunav — API override sabse upar, phir
+     * persona, phir saada default (Kadam 7). Turn aur
+     * `seedPriorMessages` dono yahi istemal karte hain, taaki
+     * session ek hi prompt hash se bane.
+     */
+    private fun effectiveSystemPrompt(override: String?, persona: Persona? = null): String {
+        val resolvedPersona = persona ?: try {
+            personaManager?.load()
+        } catch (e: Exception) {
+            null
+        }
+        return override?.takeIf { it.isNotBlank() }
+            ?: resolvedPersona?.let { personaManager?.buildPromptBlock(it) }
+            ?: defaultSystemPrompt
+    }
+
+    /** Session na ho toh banao (system prompt hash ke saath) — turn aur seed, ek hi rasta. */
+    private suspend fun ensureSession(
+        sessionId: String,
+        systemPrompt: String,
+        source: String
+    ): SessionEntity {
+        val existing = sessionDao.getSession(sessionId)
+        if (existing != null) return existing
+        val hash = SessionDB.hashSystemPrompt(systemPrompt)
+        sessionDao.insertSystemPrompt(
+            com.hermes.agent.core.SystemPromptEntity(
+                hash = hash,
+                prompt = systemPrompt,
+                createdAt = nowSeconds()
+            )
+        )
+        val session = SessionEntity(
+            id = sessionId,
+            source = source,
+            systemPromptHash = hash,
+            startedAt = nowSeconds()
+        )
+        sessionDao.insertSession(session)
+        return session
+    }
+
+    /**
+     * §8 Responses route ke liye — request ke andar aayi purani
+     * baat ko session me daalo, taaki turn ke model call me woh
+     * history ke roop me jaye (asal `_handle_responses` ka
+     * history-merge: input ke aakhri se pehle wale messages, ya
+     * explicit `conversation_history`).
+     *
+     * Session na ho toh usi system prompt se banti hai jaisa turn
+     * banata hai. Chained session ki history pehle se DB me hoti
+     * hai — route stored history dobara seed nahi karta (duplicate
+     * se bachao), sirf explicit/input history yaha aati hai.
+     */
+    suspend fun seedPriorMessages(
+        sessionId: String,
+        messages: List<ChatMessage>,
+        systemPrompt: String? = null
+    ) {
+        if (messages.isEmpty()) return
+        ensureSession(sessionId, effectiveSystemPrompt(systemPrompt), source = "api")
+        for (message in messages) {
+            sessionDao.insertMessage(
+                MessageEntity(
+                    sessionId = sessionId,
+                    role = message.role,
+                    content = message.content,
+                    toolCallId = message.toolCallId,
+                    toolCalls = if (message.toolCalls.isEmpty()) null else json.encodeToString(
+                        message.toolCalls.map { toolCall ->
+                            buildJsonObject {
+                                put("id", toolCall.id)
+                                put("name", toolCall.name)
+                                put("arguments", toolCall.arguments)
+                            }
+                        }
+                    ),
+                    toolName = message.toolName,
+                    timestamp = nowSeconds()
+                )
+            )
+            sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+        }
+    }
+
+    /**
      * Asal turn — lock ke andar. `onEvent` ho toh streaming turn hai:
      * model call streaming hoti hai (tukde TextDelta se), tool round
      * ki khabar ToolCalls se, aur aakhir me TurnFinished. `onEvent`
@@ -538,30 +625,11 @@ class HermesAgent(
         } catch (e: Exception) {
             null
         }
-        val systemPrompt = request.systemPrompt?.takeIf { it.isNotBlank() }
-            ?: persona?.let { personaManager?.buildPromptBlock(it) }
-            ?: defaultSystemPrompt
+        val systemPrompt = effectiveSystemPrompt(request.systemPrompt, persona)
 
         // 1) Session — na ho toh banao (system prompt hash ke saath).
-        var session = sessionDao.getSession(sessionId)
-        val isNewSession = session == null
-        if (session == null) {
-            val hash = SessionDB.hashSystemPrompt(systemPrompt)
-            sessionDao.insertSystemPrompt(
-                com.hermes.agent.core.SystemPromptEntity(
-                    hash = hash,
-                    prompt = systemPrompt,
-                    createdAt = nowSeconds()
-                )
-            )
-            session = SessionEntity(
-                id = sessionId,
-                source = request.source,
-                systemPromptHash = hash,
-                startedAt = nowSeconds()
-            )
-            sessionDao.insertSession(session)
-        }
+        val isNewSession = sessionDao.getSession(sessionId) == null
+        val session = ensureSession(sessionId, systemPrompt, request.source)
 
         // §6a yolo restore — persisted bypass (metadataJson ka
         // `yolo_mode`) naye process me dobara chalu karo (asal

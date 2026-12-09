@@ -17,6 +17,7 @@ import io.ktor.server.request.path
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondTextWriter
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
@@ -79,7 +80,13 @@ class HermesApiServer(
     /** §6a clarify — pending sawal padhna/jawab dena (na ho toh 501). */
     private val clarifyStore: ClarifyStore? = null,
     /** §6a approval — pending anumati padhna/jawab dena (na ho toh 501). */
-    private val approvalGate: ApprovalGate? = null
+    private val approvalGate: ApprovalGate? = null,
+    /**
+     * §8 Responses — stored responses ka store (na ho toh in-memory
+     * store banta hai; HermesApp file-backed store de — pending
+     * wiring, tab tak restart ke paar snapshot nahi tikte).
+     */
+    private val responseStore: ResponseStore? = null
 ) {
     private var engine: ApplicationEngine? = null
 
@@ -91,7 +98,7 @@ class HermesApiServer(
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore)
         }.start(wait = false)
     }
 
@@ -263,7 +270,8 @@ fun Application.hermesModule(
     openAiClient: OpenAiClient? = null,
     agent: HermesAgent? = null,
     clarifyStore: ClarifyStore? = null,
-    approvalGate: ApprovalGate? = null
+    approvalGate: ApprovalGate? = null,
+    responseStore: ResponseStore? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -297,6 +305,22 @@ fun Application.hermesModule(
                     status = "ok",
                     service = "hermes-agent",
                     port = HermesApiServer.DEFAULT_PORT
+                )
+            )
+        }
+
+        /**
+         * §8 capabilities — bahari UI ko server ki suvidhaon ki list
+         * (asal `_handle_capabilities` ka Android roop). Har flag
+         * server ke sach ke hisaab se hai — jo abhi nahi bana woh
+         * false hai (details `gateway/Capabilities.kt` me).
+         */
+        get("/v1/capabilities") {
+            call.respond(
+                buildCapabilitiesPayload(
+                    model = providerConfigStore?.getSelectedModel() ?: "",
+                    authRequired = true,
+                    cors = false
                 )
             )
         }
@@ -873,6 +897,30 @@ fun Application.hermesModule(
                     )
                 }
             }
+        }
+
+        /**
+         * §8 Responses — POST /v1/responses (OpenAI Responses API).
+         * Asal `api_server_openai_routes.py` ka `_handle_responses`:
+         * input (string ya list), instructions (system prompt
+         * override), previous_response_id / conversation chaining,
+         * store (default true), stream (default false). Turn wahi
+         * agent loop chalata hai jo chat route chalata hai.
+         * Handler `gateway/ResponsesRoutes.kt` me hai.
+         */
+        val responsesHandler = ResponsesHandler(agent, responseStore)
+        post("/v1/responses") {
+            responsesHandler.handleCreate(call)
+        }
+
+        /** §8 Responses — GET /v1/responses/{id} (stored response). */
+        get("/v1/responses/{id}") {
+            responsesHandler.handleGet(call)
+        }
+
+        /** §8 Responses — DELETE /v1/responses/{id} (stored response hatao). */
+        delete("/v1/responses/{id}") {
+            responsesHandler.handleDelete(call)
         }
     }
 }
