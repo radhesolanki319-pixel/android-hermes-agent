@@ -55,16 +55,22 @@ data class ResolvedCall(
     val modelUpgradedFrom: String? = null,
     /**
      * Wire ka andaaz (§1 api_mode ladder) — [ApiModes.CHAT_COMPLETIONS],
-     * [ApiModes.ANTHROPIC_MESSAGES], [ApiModes.CODEX_RESPONSES] ya
+     * [ApiModes.ANTHROPIC_MESSAGES], [ApiModes.CODEX_RESPONSES],
      * [ApiModes.GEMINI_NATIVE] (base URL native Gemini ho toh;
      * asal Python me gemini ka api_mode chat_completions hi
      * rehta hai aur client base URL se badalta hai — yaha wahi
-     * faisla is naam se aata hai). Loop isi se client chun-ta
+     * faisla is naam se aata hai), [ApiModes.BEDROCK_CONVERSE]
+     * (provider bedrock ya bedrock-runtime host ho toh) ya
+     * [ApiModes.VERTEX] (provider vertex ya Vertex ka
+     * OpenAI-compatible base URL ho toh; asal Python me
+     * vertex ka api_mode bhi chat_completions hi rehta hai —
+     * yaha alag naam isliye hai kyunki OAuth token call ke
+     * samay mint hota hai). Loop isi se client chun-ta
      * hai; chunav `ApiModeResolver` karta hai (explicit config >
      * codex/xai provider-host > anthropic provider-host-suffix >
-     * host-mandated OpenAI/meta hosts > gemini native base >
-     * chat_completions). Isse koi provider/model/key default
-     * nahi banta.
+     * bedrock provider-host > vertex provider > host-mandated
+     * OpenAI/meta hosts > vertex/gemini base > chat_completions).
+     * Isse koi provider/model/key default nahi banta.
      */
     val apiMode: String = ApiModes.CHAT_COMPLETIONS
 )

@@ -8,6 +8,7 @@ import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.providers.AnthropicClient
 import com.hermes.agent.providers.ApiModes
+import com.hermes.agent.providers.BedrockClient
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.CodexResponsesClient
@@ -23,6 +24,7 @@ import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
 import com.hermes.agent.providers.ToolDefinitionDto
 import com.hermes.agent.providers.UsageDto
+import com.hermes.agent.providers.VertexClient
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.TodoStore
@@ -240,7 +242,20 @@ class HermesAgent(
      * `agent_runtime_helpers._gemini_native_client` ki soch;
      * provider ka api_mode asal me chat_completions hi rehta
      * hai); baaki raaste pehle jaise hi chalte hain. */
-    private val geminiNativeClient: GeminiNativeClient = GeminiNativeClient()
+    private val geminiNativeClient: GeminiNativeClient = GeminiNativeClient(),
+    /** §1 Bedrock Converse client — sirf tab chalta hai jab
+     * `ResolvedCall.apiMode` bedrock_converse ho (provider
+     * bedrock ho ya base URL bedrock-runtime host par ho);
+     * credentials sirf user ke saved AWS pair / Bedrock API
+     * key se, region/guardrail sirf user ke rakhe hue config
+     * se — kuch bhi default nahi hota। */
+    private val bedrockClient: BedrockClient = BedrockClient(),
+    /** §1 Vertex client — sirf tab chalta hai jab
+     * `ResolvedCall.apiMode` vertex ho; token user ke saved
+     * service-account JSON / ready token se call ke samay
+     * mint hota hai, project/region sirf user ke config /
+     * SA JSON / base URL se। */
+    private val vertexClient: VertexClient = VertexClient()
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -1173,6 +1188,47 @@ class HermesAgent(
     }
 
     /**
+     * §1 Bedrock Converse call — AWS pair (SigV4) ya Bedrock
+     * API key (bearer) sirf user ke saved store se; region /
+     * guardrail sirf user ke rakhe hue config se। Client ke
+     * andar cachePoint ki ek recovery pehle se hai; baaki
+     * retry/rotation purani neeti se upar chalti hai।
+     */
+    private suspend fun callBedrock(
+        current: ResolvedCall,
+        request: ChatCompletionRequest
+    ): com.hermes.agent.providers.ChatCompletionResponse {
+        return bedrockClient.chatCompletion(
+            baseUrl = current.baseUrl,
+            apiKey = current.apiKey,
+            request = request,
+            credentials = providerKeyStore.getAwsCredentials(current.profile.id),
+            regionOverride = providerConfigStore.getBedrockRegion(current.profile.id),
+            guardrail = providerConfigStore.getBedrockGuardrail(current.profile.id)
+        )
+    }
+
+    /**
+     * §1 Vertex call — token user ke saved key (service-
+     * account JSON / ready access token) se call ke samay
+     * mint hota hai; project/region sirf user ke config, SA
+     * JSON ya base URL se। 401 par token refresh ki recovery
+     * client ke andar hai।
+     */
+    private suspend fun callVertex(
+        current: ResolvedCall,
+        request: ChatCompletionRequest
+    ): com.hermes.agent.providers.ChatCompletionResponse {
+        return vertexClient.chatCompletion(
+            baseUrl = current.baseUrl,
+            apiKey = current.apiKey,
+            request = request,
+            regionOverride = providerConfigStore.getVertexRegion(current.profile.id),
+            projectOverride = providerConfigStore.getVertexProjectId(current.profile.id)
+        )
+    }
+
+    /**
      * Ek model call + retry loop. 429/5xx/network par RetryPolicy ke
      * hisaab se ruk kar dobara; khaali jawab par ek baar dobara.
      * Key wali galti par pehle credential pool rotation (§1) — dusri
@@ -1208,6 +1264,8 @@ class HermesAgent(
                         apiKey = current.apiKey,
                         request = request
                     )
+                    ApiModes.BEDROCK_CONVERSE -> callBedrock(current, request)
+                    ApiModes.VERTEX -> callVertex(current, request)
                     else -> openAiClient.chatCompletion(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
@@ -1371,6 +1429,21 @@ class HermesAgent(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
                         request = request
+                    )
+                    ApiModes.BEDROCK_CONVERSE -> bedrockClient.chatCompletionChunkStream(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request,
+                        credentials = providerKeyStore.getAwsCredentials(current.profile.id),
+                        regionOverride = providerConfigStore.getBedrockRegion(current.profile.id),
+                        guardrail = providerConfigStore.getBedrockGuardrail(current.profile.id)
+                    )
+                    ApiModes.VERTEX -> vertexClient.chatCompletionChunkStream(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request,
+                        regionOverride = providerConfigStore.getVertexRegion(current.profile.id),
+                        projectOverride = providerConfigStore.getVertexProjectId(current.profile.id)
                     )
                     else -> openAiClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,

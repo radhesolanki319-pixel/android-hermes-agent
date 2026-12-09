@@ -16,13 +16,29 @@ import java.net.URI
  *   6. host `api.anthropic.com` → `anthropic_messages`,
  *   7. URL ka aakhir `/anthropic` par → `anthropic_messages`
  *      (third-party Anthropic-compatible endpoints: MiniMax, DashScope),
- *   8. host-mandated wire (SABSE AAKHIR me — provider wale niyam
+ *   8. provider `bedrock` (ya uske aliases `aws`, `aws-bedrock`,
+ *      `amazon-bedrock`, `amazon`) ya host `bedrock-runtime.*`
+ *      + `amazonaws.com` → `bedrock_converse` (asal
+ *      `_resolve_api_mode` ka bedrock wala kadam; route
+ *      [BedrockClient] hai — raw HTTPS Converse wire,
+ *      SigV4/bearer auth),
+ *   9. provider `vertex` (ya uske aliases `google-vertex`,
+ *      `vertex-ai`, `gcp-vertex`, `vertexai`) → `vertex`:
+ *      asal Python me Vertex ka api_mode `chat_completions`
+ *      hi rehta hai (`vertex_adapter` sirf OAuth2 token +
+ *      asal base URL deta hai), par Android par token call
+ *      ke samay mint hota hai isliye loop ko alag naam
+ *      chahiye taaki woh [VertexClient] chun sake — wire
+ *      OpenAI-compatible hi hai,
+ *   10. host-mandated wire (SABSE AAKHIR me — provider wale niyam
  *      hamesha pehle jeet-te hain): asal OpenAI host family
  *      (`api.openai.com` ya uska subdomain) aur Responses-native
  *      hosts (`api.meta.ai`, `api.router.com`) → `codex_responses`
  *      (asal `hermes_cli.providers.host_mandated_api_mode`),
- *   9. warna `chat_completions` (OpenAI-compatible wire) — PAR
- *      base URL Gemini ki native REST API wala ho
+ *   11. warna `chat_completions` (OpenAI-compatible wire) — PAR
+ *      base URL Vertex ke OpenAI-compatible endpoint wala ho
+ *      (`aiplatform.googleapis.com` + `/endpoints/openapi`)
+ *      toh `vertex`, PAR base URL Gemini ki native REST API wala ho
  *      (`generativelanguage.googleapis.com` bina `/openai`
  *      suffix ke, ya Vertex express `aiplatform.googleapis.com`
  *      bina `/projects/` ke) toh `gemini_native`: asal
@@ -37,9 +53,12 @@ import java.net.URI
  *      hain (asal me bhi transport pehle tay hota hai).
  *
  * Android roop ki seemayein (saaf likhi hui):
- * - Explicit `bedrock_converse` ka rasta app me abhi bana hi nahi
- *   hai (§1 ka alag hissa hai) — woh explicit value mile toh ladder
- *   aage badhta hai, zabardasti galat wire nahi banti.
+ * - `bedrock_converse` aur `vertex` ke route ab bane hue
+ *   hain ([BedrockClient] / [VertexClient], HermesAgent ke
+ *   call branch me jude) — credentials sirf user ke saved
+ *   Settings/Keystore se aate hain (AWS pair ya Bedrock API
+ *   key; Vertex par service-account JSON / ready token),
+ *   kuch bhi baked ya default nahi hota।
  * - Python me host-wale niyam (3, 4, 6) sirf tab lagte hain jab
  *   provider naam na ho (seedha AIAgent construction). App me
  *   provider hamesha chuna hua hota hai, aur `custom` profile +
@@ -68,6 +87,17 @@ object ApiModes {
      * aata hai — vyavhaar asal jaisa hi hai।
      */
     const val GEMINI_NATIVE = "gemini_native"
+
+    /**
+     * Vertex AI route — asal Python me yeh alag api_mode
+     * NAHI hai (`vertex` provider `chat_completions` hi
+     * kehta hai; `vertex_adapter` sirf OAuth2 token + base
+     * URL deta hai)। Is app me token call ke samay mint
+     * hota hai, isliye loop ko client chunne ke liye alag
+     * naam chahiye — vyavhaar asal jaisa hi hai (wire
+     * OpenAI-compatible)।
+     */
+    const val VERTEX = "vertex"
 }
 
 object ApiModeResolver {
@@ -86,8 +116,10 @@ object ApiModeResolver {
         when (explicitApiMode?.trim()?.lowercase()) {
             ApiModes.ANTHROPIC_MESSAGES -> return ApiModes.ANTHROPIC_MESSAGES
             ApiModes.CODEX_RESPONSES -> return ApiModes.CODEX_RESPONSES
+            ApiModes.BEDROCK_CONVERSE -> return ApiModes.BEDROCK_CONVERSE
             ApiModes.GEMINI_NATIVE -> return ApiModes.GEMINI_NATIVE
-            ApiModes.CHAT_COMPLETIONS -> return geminiAware(baseUrl)
+            ApiModes.VERTEX -> return ApiModes.VERTEX
+            ApiModes.CHAT_COMPLETIONS -> return chatCompletionsAware(baseUrl)
         }
         val provider = providerId?.trim()?.lowercase().orEmpty()
         val url = baseUrl?.trim().orEmpty()
@@ -116,7 +148,17 @@ object ApiModeResolver {
         if (url.trimEnd('/').lowercase().endsWith("/anthropic")) {
             return ApiModes.ANTHROPIC_MESSAGES
         }
-        // 8) Host-mandated wire — sabse aakhir me (asal
+        // 8) Bedrock — provider bedrock/aliases ho ya runtime
+        // host amazonaws.com par ho (asal bedrock wala kadam,
+        // host-mandated se pehle)।
+        if (provider in BEDROCK_PROVIDERS || isBedrockRuntimeHost(host)) {
+            return ApiModes.BEDROCK_CONVERSE
+        }
+        // 9) Vertex — provider vertex/aliases ho।
+        if (provider in VERTEX_PROVIDERS) {
+            return ApiModes.VERTEX
+        }
+        // 10) Host-mandated wire — sabse aakhir me (asal
         // `host_mandated_api_mode` ka codex wala hissa): asal
         // OpenAI host family aur Responses-native hosts par
         // Responses hi ekmatra sahi wire hai.
@@ -125,10 +167,27 @@ object ApiModeResolver {
         ) {
             return ApiModes.CODEX_RESPONSES
         }
-        // 9) Aam OpenAI-compatible wire — par base URL Gemini
-        // native ho toh native client (upar wali note dekho)।
-        return geminiAware(baseUrl)
+        // 11) Aam OpenAI-compatible wire — par base URL
+        // Vertex wala ho toh Vertex route, Gemini native ho
+        // toh native client (upar wali note dekho)।
+        return chatCompletionsAware(baseUrl)
     }
+
+    /**
+     * chat_completions ka darwaza: pehle Vertex (uska
+     * OpenAI-compatible URL token-mint mangta hai), phir
+     * Gemini-aware (asal `is_native_gemini_base_url` par
+     * client badalne wali soch — key is faisle me kabhi
+     * nahi aati)। Vertex express (bina `/projects/` wala)
+     * Gemini native ke paas hi rehta hai — dono ki pehchan
+     * alag hai isliye takraav nahi hota।
+     */
+    private fun chatCompletionsAware(baseUrl: String?): String =
+        if (VertexRoutes.isVertexOpenAiBaseUrl(baseUrl)) {
+            ApiModes.VERTEX
+        } else {
+            geminiAware(baseUrl)
+        }
 
     /**
      * chat_completions ka darwaza: base URL Gemini ki native
@@ -143,6 +202,19 @@ object ApiModeResolver {
         } else {
             ApiModes.CHAT_COMPLETIONS
         }
+
+    /** Asal `bedrock` plugin ke naam + aliases (`plugins/model-providers/bedrock`)। */
+    private val BEDROCK_PROVIDERS = setOf("bedrock", "aws", "aws-bedrock", "amazon-bedrock", "amazon")
+
+    /** Asal `vertex` plugin ke naam + aliases (`plugins/model-providers/vertex`)। */
+    private val VERTEX_PROVIDERS = setOf("vertex", "google-vertex", "vertex-ai", "gcp-vertex", "vertexai")
+
+    /**
+     * Asal host-niyam: host `bedrock-runtime.` se shuru ho
+     * AUR `amazonaws.com` rakhta ho।
+     */
+    private fun isBedrockRuntimeHost(host: String): Boolean =
+        host.startsWith("bedrock-runtime.") && "amazonaws.com" in host
 
     private fun hostOf(baseUrl: String): String {
         if (baseUrl.isBlank()) return ""

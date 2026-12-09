@@ -3,6 +3,27 @@ package com.hermes.agent.providers
 import android.content.Context
 import android.content.SharedPreferences
 import com.hermes.agent.gateway.KeystoreCrypto
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+
+/**
+ * AWS key-pair credential (§1 Bedrock) — access key id + secret
+ * (+ chaaho toh session token)। Yeh SECRET hai, isliye
+ * [ProviderKeyStore] ke Keystore-encrypted hisse me JSON bankar
+ * rehta hai; [ProviderConfigStore] (saaf prefs) me kabhi nahi।
+ * Asal Python me yeh boto3 ke credential chain se aata hai
+ * (env `AWS_ACCESS_KEY_ID` wagairah) — Android par chain hai
+ * hi nahi, isliye user ka rakha hua pair hi ekmatra source hai।
+ */
+data class AwsCredentials(
+    val accessKeyId: String,
+    val secretAccessKey: String,
+    val sessionToken: String? = null
+)
 
 /**
  * Provider API keys + provider chunav ka rakhwala — FINAL_PLAN Kadam 2 (§3b).
@@ -31,6 +52,9 @@ class ProviderKeyStore(private val context: Context) {
 
     /** Wahi AES-256-GCM helper — server key se alag alias. */
     private val crypto = KeystoreCrypto(KEYSTORE_ALIAS)
+
+    /** AWS pair ke JSON ke liye (sirf andar ka shape padhna/likhna)। */
+    private val awsJson = Json { ignoreUnknownKeys = true }
 
     /**
      * Provider ki key rakho — user ke diye hue hisaab se.
@@ -173,6 +197,66 @@ class ProviderKeyStore(private val context: Context) {
     private fun poolCountKey(providerId: String) = "pool_count_$providerId"
     private fun poolIvKey(providerId: String, slot: Int) = "pool_iv_${providerId}_$slot"
     private fun poolCtKey(providerId: String, slot: Int) = "pool_ct_${providerId}_$slot"
+    private fun awsIvKey(providerId: String) = "aws_iv_$providerId"
+    private fun awsCtKey(providerId: String) = "aws_ct_$providerId"
+
+    // ---------------------------------------------------------------
+    // AWS key-pair (§1 Bedrock) — Keystore-encrypted JSON
+    //
+    // Provider ki aam key se alag rakha jata hai: Bedrock par
+    // aam key Bedrock API key (bearer token) ka slot hai, aur
+    // SigV4 ke liye chahiye wala pair is alag jagah rehta hai।
+    // Dono user hi rakhta hai; kuch bhi baked/reset nahi hota।
+    // ---------------------------------------------------------------
+
+    /** AWS pair rakho — null/khaali pair dene ka matlab mitana hai। */
+    @Synchronized
+    fun setAwsCredentials(providerId: String, credentials: AwsCredentials?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        if (credentials == null ||
+            credentials.accessKeyId.isBlank() || credentials.secretAccessKey.isBlank()
+        ) {
+            prefs.edit().remove(awsIvKey(id)).remove(awsCtKey(id)).apply()
+            return
+        }
+        val payload = awsJson.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("access_key_id", credentials.accessKeyId.trim())
+                put("secret_access_key", credentials.secretAccessKey.trim())
+                credentials.sessionToken?.takeIf { it.isNotBlank() }
+                    ?.let { put("session_token", it.trim()) }
+            }
+        )
+        val (ivB64, ctB64) = crypto.encrypt(payload)
+        prefs.edit()
+            .putString(awsIvKey(id), ivB64)
+            .putString(awsCtKey(id), ctB64)
+            .apply()
+    }
+
+    /** AWS pair lao — na ho ya kharab ho toh null (koi fallback nahi)। */
+    @Synchronized
+    fun getAwsCredentials(providerId: String): AwsCredentials? {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return null
+        val ivB64 = prefs.getString(awsIvKey(id), null) ?: return null
+        val ctB64 = prefs.getString(awsCtKey(id), null) ?: return null
+        val raw = crypto.decrypt(ivB64, ctB64)?.takeIf { it.isNotBlank() } ?: return null
+        val obj = try {
+            awsJson.parseToJsonElement(raw) as? JsonObject
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val accessKeyId = (obj["access_key_id"] as? JsonPrimitive)
+            ?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val secretAccessKey = (obj["secret_access_key"] as? JsonPrimitive)
+            ?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val sessionToken = (obj["session_token"] as? JsonPrimitive)
+            ?.contentOrNull?.takeIf { it.isNotBlank() }
+        return AwsCredentials(accessKeyId, secretAccessKey, sessionToken)
+    }
 
     companion object {
         private const val PREFS_NAME = "hermes_provider_keys"
@@ -370,6 +454,109 @@ class ProviderConfigStore(private val context: Context) {
         }.apply()
     }
 
+    // ---------------------------------------------------------------
+    // Bedrock / Vertex ki ghair-secret settings (§1) — region,
+    // guardrail, project। Yeh chunav hain, secret nahi (secret
+    // — AWS pair / SA JSON — Keystore wale hisse me rehta hai)।
+    // **Koi default nahi**: pehli baar sab null; region ka
+    // faisla client apni precedence se karta hai (asal
+    // `resolve_bedrock_region` / `_resolve_region`)।
+    // ---------------------------------------------------------------
+
+    /** Bedrock region override (jaise "eu-west-1") — na rakha ho toh null। */
+    fun getBedrockRegion(providerId: String): String? =
+        prefs.getString(KEY_BEDROCK_REGION_PREFIX + providerId.trim().lowercase(), null)
+            ?.takeIf { it.isNotBlank() }
+
+    fun setBedrockRegion(providerId: String, region: String?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        prefs.edit().apply {
+            if (region.isNullOrBlank()) remove(KEY_BEDROCK_REGION_PREFIX + id)
+            else putString(KEY_BEDROCK_REGION_PREFIX + id, region.trim().lowercase())
+        }.apply()
+    }
+
+    /**
+     * Bedrock guardrail (asal config.yaml `bedrock.guardrail`) —
+     * identifier + version dono rakhe hon tabhi banta hai;
+     * warna null (guardrailConfig bheja hi nahi jata)।
+     */
+    fun getBedrockGuardrail(providerId: String): BedrockGuardrail? {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return null
+        val identifier = prefs.getString(KEY_BEDROCK_GUARDRAIL_ID_PREFIX + id, null)
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val version = prefs.getString(KEY_BEDROCK_GUARDRAIL_VERSION_PREFIX + id, null)
+            ?.takeIf { it.isNotBlank() } ?: return null
+        return BedrockGuardrail(
+            identifier = identifier,
+            version = version,
+            streamProcessingMode = prefs
+                .getString(KEY_BEDROCK_GUARDRAIL_STREAM_MODE_PREFIX + id, null)
+                ?.takeIf { it.isNotBlank() },
+            trace = prefs.getString(KEY_BEDROCK_GUARDRAIL_TRACE_PREFIX + id, null)
+                ?.takeIf { it.isNotBlank() }
+        )
+    }
+
+    fun setBedrockGuardrail(providerId: String, guardrail: BedrockGuardrail?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        prefs.edit().apply {
+            if (guardrail == null) {
+                remove(KEY_BEDROCK_GUARDRAIL_ID_PREFIX + id)
+                remove(KEY_BEDROCK_GUARDRAIL_VERSION_PREFIX + id)
+                remove(KEY_BEDROCK_GUARDRAIL_STREAM_MODE_PREFIX + id)
+                remove(KEY_BEDROCK_GUARDRAIL_TRACE_PREFIX + id)
+            } else {
+                putString(KEY_BEDROCK_GUARDRAIL_ID_PREFIX + id, guardrail.identifier.trim())
+                putString(KEY_BEDROCK_GUARDRAIL_VERSION_PREFIX + id, guardrail.version.trim())
+                if (guardrail.streamProcessingMode.isNullOrBlank()) {
+                    remove(KEY_BEDROCK_GUARDRAIL_STREAM_MODE_PREFIX + id)
+                } else {
+                    putString(
+                        KEY_BEDROCK_GUARDRAIL_STREAM_MODE_PREFIX + id,
+                        guardrail.streamProcessingMode.trim()
+                    )
+                }
+                if (guardrail.trace.isNullOrBlank()) {
+                    remove(KEY_BEDROCK_GUARDRAIL_TRACE_PREFIX + id)
+                } else {
+                    putString(KEY_BEDROCK_GUARDRAIL_TRACE_PREFIX + id, guardrail.trace.trim())
+                }
+            }
+        }.apply()
+    }
+
+    /** Vertex region override (jaise "us-central1") — na rakha ho toh null (phir URL/SA > `global`)। */
+    fun getVertexRegion(providerId: String): String? =
+        prefs.getString(KEY_VERTEX_REGION_PREFIX + providerId.trim().lowercase(), null)
+            ?.takeIf { it.isNotBlank() }
+
+    fun setVertexRegion(providerId: String, region: String?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        prefs.edit().apply {
+            if (region.isNullOrBlank()) remove(KEY_VERTEX_REGION_PREFIX + id)
+            else putString(KEY_VERTEX_REGION_PREFIX + id, region.trim())
+        }.apply()
+    }
+
+    /** Vertex project override (asal `VERTEX_PROJECT_ID`) — na rakha ho toh null। */
+    fun getVertexProjectId(providerId: String): String? =
+        prefs.getString(KEY_VERTEX_PROJECT_PREFIX + providerId.trim().lowercase(), null)
+            ?.takeIf { it.isNotBlank() }
+
+    fun setVertexProjectId(providerId: String, projectId: String?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        prefs.edit().apply {
+            if (projectId.isNullOrBlank()) remove(KEY_VERTEX_PROJECT_PREFIX + id)
+            else putString(KEY_VERTEX_PROJECT_PREFIX + id, projectId.trim())
+        }.apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "hermes_provider_config"
         private const val KEY_SELECTED_PROVIDER = "selected_provider"
@@ -383,5 +570,12 @@ class ProviderConfigStore(private val context: Context) {
         private const val KEY_MOA_REFERENCE_TEMPERATURE = "moa_reference_temperature"
         private const val KEY_MOA_AGGREGATOR_TEMPERATURE = "moa_aggregator_temperature"
         private const val KEY_MOA_DEGRADED_POLICY = "moa_degraded_policy"
+        private const val KEY_BEDROCK_REGION_PREFIX = "bedrock_region_"
+        private const val KEY_BEDROCK_GUARDRAIL_ID_PREFIX = "bedrock_guardrail_id_"
+        private const val KEY_BEDROCK_GUARDRAIL_VERSION_PREFIX = "bedrock_guardrail_version_"
+        private const val KEY_BEDROCK_GUARDRAIL_STREAM_MODE_PREFIX = "bedrock_guardrail_stream_mode_"
+        private const val KEY_BEDROCK_GUARDRAIL_TRACE_PREFIX = "bedrock_guardrail_trace_"
+        private const val KEY_VERTEX_REGION_PREFIX = "vertex_region_"
+        private const val KEY_VERTEX_PROJECT_PREFIX = "vertex_project_"
     }
 }
