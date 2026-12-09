@@ -24,8 +24,8 @@ line me) — waha asli ginati line me likhi hai.
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
 | ✅ HAI (native me ban chuke) | **82** (lagbhag 40%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **109** (lagbhag 53%) |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **109** (lagbhag 52%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 8%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -160,7 +160,9 @@ Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
 hain. Native app me **17 toolsets** (file, android, memory, skills,
 cronjob, session_search, terminal, web, todo, vision, image_gen,
 plugins, clarify, code_execution, tts, transcription, video) aur **38 tools** hain
-(jinme `skill_manage` abhi stub hai — sirf "staged" sandesh lautata hai, asal kaam baaki).
+(jinme `skill_manage` abhi stub hai — skill create/edit/delete full support shuru nahi hua, bas approval staging).
+
+**Ilaaka ginati: 58 hisse — ✅ 35, 🔨 22, 🚫 5**
 
 ### 6a. Core tools
 
@@ -412,7 +414,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **82** | **109** | **15** |
+| **KUL** | **206** | **82** | **107** | **17** |
 
 ---
 

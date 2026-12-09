@@ -168,7 +168,12 @@ class HermesAgent(
     /** Kadam 6 (skills) — na ho toh turn bina skills index ke chalta hai. */
     private val skillManager: SkillManager? = null,
     /** §1 Tier 2 compression — na ho toh turn sirf Tier 1 se chalta hai. */
-    private val tier2Compressor: Tier2Compressor? = null
+    private val tier2Compressor: Tier2Compressor? = null,
+    /** §1 native compaction — Responses adapter (§1 Codex Responses
+     * wala hissa) aakar isse har request par bulayega; chat-completions
+     * raaste par `context_management` kabhi nahi bheja jata. Default
+     * session band (opt-in) rehti hai. */
+    private val nativeCompactionSession: NativeCompactionSession = NativeCompactionSession()
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -199,6 +204,15 @@ class HermesAgent(
         job.cancel()
         return true
     }
+
+    /**
+     * Native compaction ka session state — Responses adapter (§1 Codex
+     * Responses wala hissa) aakar isse capability resolve karega, har
+     * request par `contextManagement` lega aur provider error par
+     * `onProviderError` bulayega. Chat-completions raaste par iska
+     * koi istemal nahi hai.
+     */
+    fun nativeCompaction(): NativeCompactionSession = nativeCompactionSession
 
     /**
      * Poora turn chalao. Cancellation (cancelTurn ya caller scope) par

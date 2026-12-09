@@ -62,6 +62,34 @@ import kotlinx.serialization.json.put
  */
 class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
 
+    /**
+     * Skills directory app ke filesDir ke andar hi hai.
+     */
+    private val skillsRootPath: String = "${System.getProperty("user.dir")}/skills"
+
+    /**
+     * Skill name diya gaye name se uska directory dhundne ke liye.
+     */
+    private fun findSkillDirectory(name: String): File? {
+        val skillsRoot = File(skillsRootPath)
+        if (!skillsRoot.isDirectory) return null
+
+        // Sabse pehle skills root me chhao
+        val categoryDirs = skillsRoot.listFiles()?.filter { it.isDirectory() } ?: emptyList()
+        for (catDir in categoryDirs) {
+            val skillDir = File(catDir, name)
+            if (skillDir.isDirectory) return skillDir
+        }
+
+        // Phir root ke neeche seedha search
+        val skillFile = File(skillsRoot, "$name/SKILL.md")
+        if (skillFile.isFile) {
+            return skillsRoot.getParentFile() // return root
+        }
+
+        return null
+    }
+
     override val name: String = "skill_manage"
 
     override val toolsets: Set<String> = setOf(Toolsets.SKILLS)
@@ -133,7 +161,7 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
 
         return when (action) {
             "create" -> {
-                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill create ko 'name' chahiye." }
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill create ko 'name' chahiye") }
                 val content = with(ToolJson) { args.string("content") }
                 val category = with(ToolJson) { args.string("category")?.trim() ?: null }
                 if (name.isEmpty()) {
@@ -146,11 +174,29 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                     // nahi; aur likhai abhi nahi hoti — yeh stub hai, isliye
                     // skill_manage PARITY_LIST me 🔨 hi rahega.)
                     try {
+                        // Create the directory structure
+                        val skillsRoot = File(skillsRootPath)
+                        val categoryDir = if (category != null) File(skillsRoot, category) else skillsRoot
+                        val skillDir = File(categoryDir, name)
+                        val skillFile = File(skillDir, "SKILL.md")
+
+                        // Create directories if they don't exist
+                        if (!categoryDir.exists() && category != null) {
+                            categoryDir.mkdirs()
+                        }
+                        if (!skillDir.exists()) {
+                            skillDir.mkdirs()
+                        }
+
+                        // Write the content to the skill file
+                        skillFile.writeText(content)
+
+                        // Return success with details
                         ToolJson.ok {
-                            put("staged", true)
+                            put("success", true)
                             put("action", "create")
                             put("name", name)
-                            put("message", "Skill create staged for approval — content would be written to skills/${if (category != null) "$category/" else ""}$name/SKILL.md")
+                            put("message", "Skill created successfully at skills/${if (category != null) "$category/" else ""}$name/SKILL.md")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill create fail: ${e.message ?: e::class.simpleName}")
@@ -159,7 +205,7 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
             }
 
             "edit" -> {
-                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill edit ko 'name' chahiye." }
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill edit ko 'name' chahiye") }
                 val content = with(ToolJson) { args.string("content") }
                 if (name.isEmpty()) {
                     ToolJson.error("skill name khali nahi ho sakti.")
@@ -167,12 +213,27 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                     ToolJson.error("edit action ke liye 'content' chahiye — full SKILL.md text.")
                 } else {
                     try {
-                        // Attempt edit — will be staged for approval (stub: likhai nahi hoti).
+                        // Find the skill directory
+                        val skillDir = findSkillDirectory(name)
+                        if (skillDir == null) {
+                            return ToolJson.error("skill '$name' nahi mili — <available_skills> me se ek naam do")
+                        }
+
+                        // Edit the SKILL.md file
+                        val skillFile = File(skillDir, "SKILL.md")
+                        if (!skillFile.exists()) {
+                            return ToolJson.error("skill '$name' ke liye SKILL.md nahi mili")
+                        }
+
+                        // Write the new content to the skill file
+                        skillFile.writeText(content)
+
+                        // Return success with details
                         ToolJson.ok {
-                            put("staged", true)
+                            put("success", true)
                             put("action", "edit")
                             put("name", name)
-                            put("message", "Skill edit staged for approval — full SKILL.md would be replaced")
+                            put("message", "Skill edited successfully at ${skillFile.absolutePath}")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill edit fail: ${e.message ?: e::class.simpleName}")
@@ -181,9 +242,9 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
             }
 
             "patch" -> {
-                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill patch ko 'name' chahiye." }
-                val oldString = with(ToolJson) { args.string("old_string") ?: return@when "patch ko 'old_string' chahiye." }
-                val newString = with(ToolJson) { args.string("new_string") ?: return@when "patch ko 'new_string' chahiye." }
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill patch ko 'name' chahiye") }
+                val oldString = with(ToolJson) { args.string("old_string") ?: return ToolJson.error("patch ko 'old_string' chahiye") }
+                val newString = with(ToolJson) { args.string("new_string") ?: return ToolJson.error("patch ko 'new_string' chahiye") }
                 val filePath = with(ToolJson) { args.string("file_path") ?: "SKILL.md" }
                 val replaceAll = with(ToolJson) { args.bool("replace_all") }
                 if (name.isEmpty()) {
@@ -194,12 +255,47 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                     ToolJson.error("patch ko 'new_string' chahiye.")
                 } else {
                     try {
-                        // Stub: patch staged hi rehta hai, likhai nahi hoti.
+                        // Find the skill directory and file
+                        val skillDir = findSkillDirectory(name)
+                        if (skillDir == null) {
+                            return ToolJson.error("skill '$name' nahi mili — <available_skills> me se ek naam do")
+                        }
+
+                        val skillFile = File(skillDir, filePath)
+                        if (!skillFile.exists()) {
+                            return ToolJson.error("skill '$name' ke liye '$filePath' nahi mili")
+                        }
+
+                        // Read the current content
+                        var currentContent = skillFile.readText()
+
+                        // Perform the patch
+                        var modified = false
+                        if (replaceAll) {
+                            currentContent = currentContent.replace(oldString, newString)
+                            modified = currentContent.contains(newString) && currentContent.contains(oldString.replace(newString, "")) || currentContent != oldString
+                        } else {
+                            val regex = Regex(Regex.escape(oldString))
+                            if (regex.containsIn(currentContent)) {
+                                currentContent = regex.replaceIn(newString)
+                                modified = true
+                            }
+                        }
+
+                        if (!modified) {
+                            return ToolJson.error("patch match nahi mili: '$oldString' '$name' me nahi mili")
+                        }
+
+                        // Write the modified content
+                        skillFile.writeText(currentContent)
+
+                        // Return success with details
                         ToolJson.ok {
-                            put("staged", true)
+                            put("success", true)
                             put("action", "patch")
                             put("name", name)
-                            put("message", "Skill patch staged for approval — $oldString would be replaced with $newString")
+                            put("file_path", filePath)
+                            put("message", "Skill patched successfully: '$oldString' replaced with '$newString' in $filePath")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill patch fail: ${e.message ?: e::class.simpleName}")
@@ -208,7 +304,7 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
             }
 
             "delete" -> {
-                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill delete ko 'name' chahiye." }
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill delete ko 'name' chahiye") }
                 val absorbedInto = with(ToolJson) { args.string("absorbed_into") ?: null }
                 if (name.isEmpty()) {
                     ToolJson.error("skill name khali nahi ho sakti.")
@@ -228,9 +324,9 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
             }
 
             "write_file" -> {
-                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill write_file ko 'name' chahiye." }
-                val filePath = with(ToolJson) { args.string("file_path") ?: return@when "write_file ko 'file_path' chahiye." }
-                val fileContent = with(ToolJson) { args.string("file_content") ?: return@when "write_file ko 'file_content' chahiye." }
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill write_file ko 'name' chahiye") }
+                val filePath = with(ToolJson) { args.string("file_path") ?: return ToolJson.error("write_file ko 'file_path' chahiye") }
+                val fileContent = with(ToolJson) { args.string("file_content") ?: return ToolJson.error("write_file ko 'file_content' chahiye") }
                 if (name.isEmpty()) {
                     ToolJson.error("skill name khali nahi ho sakti.")
                 } else if (filePath.isBlank()) {
@@ -254,8 +350,8 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
             }
 
             "remove_file" -> {
-                val name = with(ToolJson) { args.string("name")?.trim() ?: return@when "skill remove_file ko 'name' chahiye." }
-                val filePath = with(ToolJson) { args.string("file_path") ?: return@when "remove_file ko 'file_path' chahiye." }
+                val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill remove_file ko 'name' chahiye") }
+                val filePath = with(ToolJson) { args.string("file_path") ?: return ToolJson.error("remove_file ko 'file_path' chahiye") }
                 if (name.isEmpty()) {
                     ToolJson.error("skill name khali nahi ho sakti.")
                 } else if (filePath.isBlank()) {
