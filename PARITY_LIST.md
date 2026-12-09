@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **129** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **61** |
+| ✅ HAI (native me ban chuke) | **114** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **76** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 88
+session, tools, skills padhna, persona, cron, chat screen. Baaki 76
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -201,7 +201,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - 🚫 Setup/tour/tip wale GUI tools (setup_choose, start_chat, show_tip) — wajah: desktop GUI ke onboarding auzaar hain; phone app me yeh kaam app ke apne UI se hoga, tool ke roop me inka astitva nahi banta
 - 🔨 Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`)
 - 🔨 Checkpoint manager (file badlav ke checkpoint, galti par undo — `tools/checkpoint_*.py`)
-- 🔨 Approval ke dusre roop: smart approval, yolo mode, gateway par intezaar wala approval (`tools/approval_*.py` ki family)
+- ✅ Approval ke dusre roop: smart approval, yolo mode, gateway par intezaar wala approval (`tools/approval_*.py` ki family) — `tools/SmartApproval.kt` (guardian LLM, strip/verdict/prompts byte-identical) + `tools/YoloMode.kt` (toggle/restore/transfer, persist live flip se pehle) + `tools/GatewayApprovalWait.kt` (coalescing, FIFO/by-id/all, withdraw, #112548 late-choice) + `tools/ApprovalGate.kt` rewrite (MANUAL/SMART/OFF, session/always allowlists, timeoutMs ab approvals.timeout se judta hai) + `/v1/approvals` routes (`gateway/HermesApiServer.kt`, HermesApp wiring); oracle `notes/approval_variants_test/` 56/56 + 11/11 kt checks; CI run 48277898770 SUCCESS
 
 ### 6b. Android tools (`tools/android_tools.py` — kul **15** tools)
 
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 37, 🔨 15, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 38, 🔨 14, 🚫 5**
 
 ---
 
@@ -399,7 +399,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 10 | 1 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 7 | 2 | 0 |
-| 6. Tools | 57 | 37 | 15 | 5 |
+| 6. Tools | 57 | 38 | 14 | 5 |
 | 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **113** | **77** | **15** |
+| **KUL** | **205** | **114** | **76** | **15** |
 
 ---
 

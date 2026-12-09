@@ -5,7 +5,136 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
-## Haal (2026-12-09 ~13:55 IST)
+## Haal (2026-12-09 ~16:15 IST)
+
+- **Is run — watchdog (VM 13th restart) + §6a "Approval ke dusre roop" ✅:**
+  PARITY_LIST ginati ab **✅ 114, 🔨 76, 🚫 15 — KUL 205** (line-ginati se
+  jaancha: grep 115/77/16 minus 3 legend lines 10–12; final table ke
+  section sums bhi 114/76/15; top table + "Baaki 76" + §6 tally 38/14/5 +
+  KUL row sab milaye).
+  - **Watchdog — VM 13th restart:** ~08:32 UTC restart; mission loop mara
+    mila, dobara chalaya (bash 13405 / claude 13407, ROUND START
+    09:21:14 UTC, alag exec se `ps` dekh kar zinda confirm). 17-loop ALL
+    DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry
+    `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Loop ne is run me flip kiye:** Holographic ✅ (CI 48271628108),
+    ByteRover ✅ (CI 48272795495), RetainDB ✅ (CI 48274955123), Egress
+    ✅ (CI 48277499376). Uska 09:36 wala round 502 provider error
+    (rate_limited/auth) par khatm hua (ROUND END 09:56:00 UTC); naya round
+    09:56:15 UTC se, phir 10:07:36 UTC se ek aur round (QueryRewrite ki
+    taraf). Loop ki files ko haath nahi lagaya — sirf HermesApp.kt:619 par
+    `approvalGate` param joda (loop ne HermesApp.kt commit kar diya tha,
+    isliye safe tha).
+  - **§6a code (commit `1d3c982`, CI 48277898770 SUCCESS) + flip:**
+    `tools/SmartApproval.kt` (guardian LLM — strip/verdict/prompts
+    byte-identical), `tools/YoloMode.kt` (toggle/restore/transfer, persist
+    live flip se pehle), `tools/GatewayApprovalWait.kt` (coalescing,
+    FIFO/by-id/all, withdraw, #112548 late-choice), `tools/ApprovalGate.kt`
+    rewrite (MANUAL/SMART/OFF, session/always allowlists, `timeoutMs` ab
+    asal `approvals.timeout` se judta hai — pehle param ignore hota tha),
+    `/v1/approvals` routes (`gateway/HermesApiServer.kt`, HermesApp wiring),
+    `agent/AuxiliaryModels.kt` (`AuxTask.APPROVAL`), `agent/HermesAgent.kt`
+    (gate wiring + yolo restore + `currentResolvedBySession`),
+    `tools/ToolRegistry.kt` (`approvalGate()` + `gatedExecute` sessionId +
+    `deniedMessage`).
+  - **Oracle PASS — `notes/approval_variants_test/` (Main.kt + oracle.py +
+    run_test.sh): 56/56 CASE barabar + 11/11 Kotlin-only checks** (smart
+    assess, gate smart-deny/session/always, breaker, coalesce, timeout,
+    withdraw, yolo, hardline). Oracle ne 3 asli galtiyan pakdi aur sudhari:
+    (1) `ApprovalGate.requestApproval` me `continue` inline-lambda me
+    (kotlinc error — explicit null-check se sudhara); (2) yolo `isEnabled`
+    frozen ko gin raha tha — asal `is_session_yolo_enabled` sirf
+    per-session set dekhta hai, frozen sirf bypass check me
+    (`isBypassActive` naya); (3) detect descriptions galat the — asal
+    "copy/move file into sensitive credential/SSH/shell-rc path" aur
+    "overwrite system config" (pehle "access to SSH keys" / "write to
+    system config path" likha tha). Ek test expectation bhi galat thi:
+    human "once" approve ke baad breaker tally saaf hoti hai (asal: any
+    approval resets) — count 1 prompt ke waqt, 0 approve ke baad.
+  - **Table gadbad (loop ki, is run me sudhari):** Egress flip commit
+    `05fdc23` ne top table me **129/61** likh diya tha jabki line-ginati
+    113/77 thi (commit message sahi tha, table galat); "Baaki 88" bhi
+    stale tha. Is flip me top table + Baaki + §6 tally + KUL row sab
+    line-ginati se milaye.
+  - **Jaani hui kami (subset, jaan-bujh kar):** `detectDangerous` sirf 7
+    patterns ka chhota subset hai — asal `approval_detection.py` me parser
+    limit, verification-artifact cleanup, quote-masking, execution-flag
+    findings, gateway-lifecycle splice bhi hain (yahaan nahi). `rm
+    ~/.ssh/...` copy/move pattern me nahi (asal me bhi sirf cp|mv/install
+    hain). Hardline list bhi chhoti hai. `settled` hook / observer hooks /
+    terminal batch nahi hain (app me unka koi counterpart nahi).
+  - **Agli baari:** loop QueryRewrite par hai — usse takrana nahi. Agle
+    solid hisse list order se (§8 `/v1/capabilities` ya §10 cron script —
+    dono ke liye asal Python route/script pehle check karna hoga).
+    WAITING_USER: kuch nahi.
+
+## Pehle — 2026-12-09 ~14:50 IST
+
+- **Is run (2026-12-09 ~14:50 IST) — watchdog + 2 oracle verifications (timeline ✅, memory provider ✅) + migration verify:**
+  PARITY_LIST ginati ab **✅ 107, 🔨 83, 🚫 15 — KUL 205** (line-ginati se jaancha:
+  grep 108/84/16 minus 3 legend lines 10–12; KUL row 413 milti hai).
+  Loop ne is run me timeline ✅ (CI 48267148659 SUCCESS) + migration ✅
+  (CI 48268115654 SUCCESS) flip kiye; MemoryProvider code commit `a52d119`
+  ho gaya, uska flip CI pass ke baad loop karega.
+  - **Watchdog — VM 12th restart:** uptime 1 min (08:33 UTC) par dono loop
+    mare mile; dobara chalaye — mission bash 1738 / claude 1740 (ROUND START
+    08:33:52 UTC), 17-loop bash 1880 / claude 1883 (ROUND START 08:33:59 UTC),
+    alag exec se `ps` dekh kar zinda confirm. Mission round 08:45:21 UTC se
+    chal raha hai (claude 5343) — browser/kanban tools + §3 memory par kaam.
+  - **§2 timeline VERIFY — oracle PASS (12/12):** `notes/session_timeline_test/`
+    (oracle.py + Main.kt + run_test.sh) — asal Python
+    `get_session_timeline` / `get_session_messages_around` ko fake DB par
+    chala kar expected; Kotlin asal `SessionTimeline.kt` ko stub Room/DAO
+    par chala kar diff. Dedupe collapse (rep = badi id, sortId = chhoti id),
+    merged/end-marker summary preview, 120-cap truncation (119 + "…"),
+    steer andar / hidden/synthetic/blank/inactive/model-only bahar,
+    pagination cursors (5 → 12 → null), anchor-not-representative null —
+    sab barabar. Constants byte-barabar: 5 summary constants, 11 synthetic
+    texts, 3 prefixes, synthetic regex. Ek jaana edge: nested summary (live
+    ask khud summary prefix se shuru) par Python projected content deta hai,
+    Kotlin live content — asal data me nahi hota, note karke chhoda.
+    Seekh: VM ka stdout POSIX locale me ASCII hai — kotlinc class me "…"
+    sahi tha (char 8230), `println` use "?" bana raha tha; test me UTF-8
+    bytes khud likhne pade + `-Dstdout.encoding=UTF-8`.
+  - **§3 MemoryProvider VERIFY — oracle PASS:** `notes/memory_provider_test/`
+    — `is_trivial_prompt` battery 60 inputs (NBSP/em-space edges samet —
+    Kotlin `trim()` NBSP bhi hatata hai, isliye koi farak nahi) +
+    `is_core_memory_provider` 12 + registry 9 checks (case-insensitive find,
+    isAvailable gate, core sentinel → null) — loop ki files ke khilaf.
+    Loop ne BuiltinMemoryProvider + Registry + MemoryManager wiring bhi
+    likha (fail-open fan-out, builtin pehle, external baad; prompt jod
+    "\n\n" — caller bhi "\n\n" jodta hai, isliye antim prompt badla nahi).
+  - **§2 migration VERIFY (read):** `SessionMigration.kt` — SCHEMA_SQL se
+    column naam mile (sessions/messages/session_model_usage, rewind_count
+    samet), read-only source (scratch copy WAL sidecars samet ya OPEN_READONLY),
+    idempotent skip, parent/cycle rules, counts dobara gine, metadataJson me
+    display_kind/display_metadata/_compressed_summary bachte hain (timeline
+    ke liye zaroori). CI 48268115654 SUCCESS — loop ne flip kar diya.
+  - **17-loop DESIGN EXIT (dobara restart NAHI):** round 08:57:18 UTC par
+    ALL DONE — 17-report me SAARA KAAM KHATAM, script us marker par break
+    karta hai (by design). Dobara chalana bekaar hoga (ek poora Claude round
+    khaali jayega) — isliye restart nahi kiya; mission loop hi continuous
+    kaam karta hai. Agli baar bhi 17-loop ko sirf tab restart karo jab uska
+    kaam baaki ho.
+  - **Loop collision seekh (is run):** loop mere saath hi timeline +
+    memory provider par kaam kar raha tha — meri duplicate
+    `SessionTimelineLogic.kt` ban gayi thi, use hata diya (loop wali hi
+    rakhi); memory provider par bhi loop pehle pahunch gaya — maine apna
+    version nahi likha, usi ki verification ki. Aage: koi item shuru karne
+    se pehle `git status` + loop log dekh kar confirm karo loop us par to
+    nahi; uncommitted loop files ko haath mat lagao.
+  - ⚠️ **PARITY_LIST.md lines 26–28 stale table:** "✅ 118 (102 + 16 browser
+    tools)" / "🔨 72" / "🚫 15" — line-ginati (107/83/15) aur KUL row 413 se
+    nahi milta; loop ke agle flip me sudharna hai (is run me loop ka round
+    chal raha tha, isliye file nahi chhedi).
+  - **Is run me koi commit/push NAHI:** loop ka round live tha aur woh
+    baar-baar push karta hai — beech me push karne se uska push fail ho
+    sakta tha. PROGRESS.md ka project-repo sync bhi loop ke agle commit
+    par chhoda. WAITING_USER: kuch nahi. Agli baari: MemoryProvider flip
+    (CI pass ke baad), phir §3 holographic/byterover/retaindb ya §2 telegram
+    store — jo loop na kar raha ho, woh dekh kar.
+
+## Pichhla haal (2026-12-09 ~13:55 IST)
 
 - **Is run (2026-12-09 ~13:55 IST) — §1 plan mode + learn prompt AUR fast mode POORE (code):**
   PARITY_LIST ginati ab **✅ 95, 🔨 95, 🚫 15 — KUL 205**. §1: ✅ 21,
