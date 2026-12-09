@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **96** (lagbhag 47%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **94** (lagbhag 46%) |
+| ✅ HAI (native me ban chuke) | **97** (lagbhag 47%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **93** (lagbhag 45%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 95
+session, tools, skills padhna, persona, cron, chat screen. Baaki 93
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -39,7 +39,7 @@ gaye hain — §5 aur §12.)
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me 40 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
-3. **Agent loop ki gehri suvidhayein** — goals (mission loop ka kaam chal raha hai), Anthropic-native api_mode, Codex Responses, Gemini/Bedrock adapters, tool guardrails — sab baaki.
+3. **Agent loop ki gehri suvidhayein** — Codex Responses (code ban gaya, CI jaanch baaki), Gemini/Bedrock adapters, tool guardrails — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
 5. **Plugins ka poora sansar** — image/video banana, web search ke 11 providers, MCP — sab baaki (Kanban tools mission loop ne bana liye hain — §6a).
 
@@ -66,7 +66,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Learning graph (seekhne ka naksha — `agent/learning_graph*.py`) — `agent/LearningGraph.kt` + `LearningGraphRender.kt` + `LearningMutations.kt` (skill nodes + memory cards + edges/stats; memory fingerprint Python se exact match) + `skills/SkillUsageStore.kt` (.usage.json); CI run 48253457152 SUCCESS
 - ✅ Subagent delegation (agent apne chhote agent bana kar kaam baante — `delegate_task`, `agent/subagent_lifecycle.py`, `tools/async_delegation*.py`) — `agent/SubagentLifecycle.kt` + `tools/DelegateTaskTool.kt` (batch tasks, depth cap 1, iteration budget, background delegation + result/list/stop; child ka apna filtered registry, Settings ke provider/model se) + HermesApp `buildChildAgent`; CI run 48253457152 SUCCESS
 - ✅ MoA — Mixture of Agents (kai models se salah karke jawab — `agent/moa_*.py`) — `agent/Moa.kt` (advisory view + parallel fan-out + aggregator synthesis; sirf user-configured models, 2 se kam par band, koi default nahi) + `providers/ProviderKeyStore.kt` MoA config + HermesAgent wiring; CI run 48253457152 SUCCESS
-- 🔨 Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`)
+- ✅ Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`) — `agent/Goals.kt` (GoalContract/GoalGate/GoalState/GoalStore/GoalJudge/GoalManager/GoalService/GoalCommandDispatcher + goal_kick_prompt + Kanban goal loop; HermesApp wiring + AuxiliaryModels GOAL_JUDGE task; commit 74a4ae9; CI run 48255955590 SUCCESS)
 - ✅ Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`) — `agent/PlanPrompts.kt` (asal strings akshar-ba-akshar; oracle 136 cases — plan + learn prompts sha-match) + `agent/PlanMode.kt` (mission loop ki wiring: `/plan`/`/learn` trigger — message ke shuru ka token; plan save hone ke baad `clarify` se Execute/Revise/Discard wala approval sawal; bina saaf "Execute the plan" jawab ke amal nahi). Slash commands ka dispatch §11 me aayega — trigger abhi agent ke darwaze par hai
 - ✅ Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`) — `providers/CredentialPool.kt` (4 chunav strategies, 401/429/402 par rotation + cooldown, DEAD keys alag; state fingerprint se, key value kabhi store nahi) + `providers/ProviderKeyStore.kt` multi-key slots + `agent/ModelSelection.kt`/`HermesAgent.kt` wiring; ek key par purana vyavhaar; CI run 48251646315 SUCCESS
 - ✅ Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath) — `providers/AnthropicClient.kt` (Messages API wire: content blocks, tool_use/tool_result badlav, thinking kwargs, cache markers, SSE streaming) + `providers/ApiMode.kt` (resolver ladder) + `agent/ModelSelection.kt` apiMode + HermesAgent route branch; key/model sirf Settings se; CI run 48255955590 SUCCESS
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 22, 🔨 6, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 23, 🔨 5, 🚫 1**
 
 ---
 
@@ -394,7 +394,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 22 | 6 | 1 |
+| 1. Agent loop | 29 | 23 | 5 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **96** | **94** | **15** |
+| **KUL** | **205** | **97** | **93** | **15** |
 
 ---
 

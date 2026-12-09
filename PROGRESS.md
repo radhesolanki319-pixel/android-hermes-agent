@@ -1555,3 +1555,21 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   workers se video_generate + prompt caching bane. Dono Claude Code loop
   zinda — mission loop ka naya round 12:24 IST se Kanban par (uncommitted
   KanbanShowTool.kt). User ko update nahi bheja (205 pure hone par hi).
+
+- 2026-12-09 ~13:45 IST — §1 Goals system ka flip chhoota hua mila, poora kiya
+  (cron run): `agent/Goals.kt` (2392 lines — GoalContract/GoalGate/
+  GoalState/GoalStore/GoalJudge/GoalManager/GoalService/
+  GoalCommandDispatcher + goal_kick_prompt + Kanban goal loop) commit
+  74a4ae9 se repo me tha aur HermesApp wiring + AuxiliaryModels
+  GOAL_JUDGE samet CI-passed tree (CI 48255955590 SUCCESS) me tha, par
+  PARITY_LIST.md me line 69 abhi bhi 🔨 thi — flip chhoot gaya tha.
+  File padh kar jaancha (goals.py ka contract/state/store/judge/
+  manager/command + subgoal + kick prompt sab hai; gateway heartbeat/
+  drain bulane wala alag hissa hai, `/heartbeat` aur `/loop` alag
+  managers hain — Goals.kt ki header me saaf likha hai), phir line 69
+  ✅ ki. PARITY_LIST ✅ 97 / 🔨 93 / 🚫 15 — line-ginati se milayi
+  (98/94/16 raw minus 3 legend). Mission loop ka 13:10 wala round
+  abhi bhi chal raha hai (Kanban tools + skills seeding — uske
+  uncommitted files ko haath nahi lagaya); Codex Responses ka code
+  commit 38de40c me aa gaya, uski CI (48257678989) chal rahi hai —
+  line 73 ka flip CI pass ke baad.
