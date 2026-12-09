@@ -311,7 +311,11 @@ class HermesAgent(
      * api_request_error, on_session_start) fire-and-forget bhejna
      * (asal `agent/outbound_webhooks.py`); null = BAND (purana
      * vyavhaar — koi bahari POST nahi). */
-    private val outboundWebhooks: OutboundWebhooks? = null
+    private val outboundWebhooks: OutboundWebhooks? = null,
+    /** §8 hooks system — asal `PluginManager.invoke_hook` ka bus
+     * ([HookBus]) + shell-hook config model ([ShellHooks.kt]); null =
+     * BAND (koi hook nahi — asal bina-plugin wala vyavhaar). */
+    private val hookBus: HookBus? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -705,6 +709,12 @@ class HermesAgent(
         // karta — queue me dal kar turant wapas aata hai).
         if (isNewSession) {
             outboundWebhooks?.fire(
+                "on_session_start",
+                mapOf("session_id" to JsonPrimitive(sessionId))
+            )
+            // §8 hooks system — on_session_start observer (asal
+            // lifecycle wala fire-site; bus par darj Kotlin hooks).
+            hookBus?.fire(
                 "on_session_start",
                 mapOf("session_id" to JsonPrimitive(sessionId))
             )
@@ -1207,7 +1217,7 @@ class HermesAgent(
                 // badhta hai. Hook na ho / seema khatm ho toh gate
                 // band — jawab bilkul pehle jaisa final.
                 val verifyNudge = PreVerifyGate.nudge(
-                    hook = preVerifyHook,
+                    hook = preVerifyHook ?: hookBus?.asPreVerifyHook(),
                     sessionId = sessionId,
                     platform = guardrailPlatform,
                     model = resolved.model,
@@ -1777,17 +1787,18 @@ class HermesAgent(
             try {
                 // §8 outbound webhooks — pre_api_request (asal
                 // turn_api_request wala fire-site; har prayas par).
-                outboundWebhooks?.fire(
-                    "pre_api_request",
-                    mapOf(
-                        "session_id" to JsonPrimitive(sessionId),
-                        "model" to JsonPrimitive(current.model),
-                        "provider" to JsonPrimitive(current.profile.id),
-                        "base_url" to JsonPrimitive(current.baseUrl),
-                        "api_mode" to JsonPrimitive(current.apiMode),
-                        "retry_count" to JsonPrimitive(attempt)
-                    )
+                val preApiKwargs = mapOf(
+                    "session_id" to JsonPrimitive(sessionId),
+                    "model" to JsonPrimitive(current.model),
+                    "provider" to JsonPrimitive(current.profile.id),
+                    "base_url" to JsonPrimitive(current.baseUrl),
+                    "api_mode" to JsonPrimitive(current.apiMode),
+                    "retry_count" to JsonPrimitive(attempt)
                 )
+                outboundWebhooks?.fire("pre_api_request", preApiKwargs)
+                // §8 hooks system — pre_api_request observer (wahi
+                // kwargs, bus par darj Kotlin hooks ke liye).
+                hookBus?.fire("pre_api_request", preApiKwargs)
                 val apiStartedAtMs = System.currentTimeMillis()
                 // §1 middleware — request + execution parat ke
                 // saath asal dispatch (kuch darj na ho toh seedha
@@ -1795,19 +1806,19 @@ class HermesAgent(
                 // chunav executeModelCall ke andar hai.
                 val response = executeModelCall(current, request, sessionId, attempt)
                 // §8 outbound webhooks — post_api_request.
-                outboundWebhooks?.fire(
-                    "post_api_request",
-                    mapOf(
-                        "session_id" to JsonPrimitive(sessionId),
-                        "model" to JsonPrimitive(current.model),
-                        "provider" to JsonPrimitive(current.profile.id),
-                        "base_url" to JsonPrimitive(current.baseUrl),
-                        "api_mode" to JsonPrimitive(current.apiMode),
-                        "retry_count" to JsonPrimitive(attempt),
-                        "duration_ms" to JsonPrimitive(System.currentTimeMillis() - apiStartedAtMs),
-                        "status" to JsonPrimitive("ok")
-                    )
+                val postApiKwargs = mapOf(
+                    "session_id" to JsonPrimitive(sessionId),
+                    "model" to JsonPrimitive(current.model),
+                    "provider" to JsonPrimitive(current.profile.id),
+                    "base_url" to JsonPrimitive(current.baseUrl),
+                    "api_mode" to JsonPrimitive(current.apiMode),
+                    "retry_count" to JsonPrimitive(attempt),
+                    "duration_ms" to JsonPrimitive(System.currentTimeMillis() - apiStartedAtMs),
+                    "status" to JsonPrimitive("ok")
                 )
+                outboundWebhooks?.fire("post_api_request", postApiKwargs)
+                // §8 hooks system — post_api_request observer.
+                hookBus?.fire("post_api_request", postApiKwargs)
                 // Key chal gayi — pool me uska error-haal saaf karo.
                 credentialPool?.markSuccess(current.profile.id, current.apiKey, current.model)
                 val choice = response.choices.firstOrNull()
@@ -1844,18 +1855,18 @@ class HermesAgent(
             } catch (e: Exception) {
                 // §8 outbound webhooks — api_request_error (asal
                 // turn_api_error wala fire-site; retry faisle se pehle).
-                outboundWebhooks?.fire(
-                    "api_request_error",
-                    mapOf(
-                        "session_id" to JsonPrimitive(sessionId),
-                        "model" to JsonPrimitive(current.model),
-                        "provider" to JsonPrimitive(current.profile.id),
-                        "api_mode" to JsonPrimitive(current.apiMode),
-                        "retry_count" to JsonPrimitive(attempt),
-                        "error_type" to JsonPrimitive(e::class.simpleName ?: "Exception"),
-                        "error_message" to JsonPrimitive(e.message ?: "")
-                    )
+                val apiErrorKwargs = mapOf(
+                    "session_id" to JsonPrimitive(sessionId),
+                    "model" to JsonPrimitive(current.model),
+                    "provider" to JsonPrimitive(current.profile.id),
+                    "api_mode" to JsonPrimitive(current.apiMode),
+                    "retry_count" to JsonPrimitive(attempt),
+                    "error_type" to JsonPrimitive(e::class.simpleName ?: "Exception"),
+                    "error_message" to JsonPrimitive(e.message ?: "")
                 )
+                outboundWebhooks?.fire("api_request_error", apiErrorKwargs)
+                // §8 hooks system — api_request_error observer.
+                hookBus?.fire("api_request_error", apiErrorKwargs)
                 // §1 fast mode — 429 + fast-limit header 0 ka matlab
                 // org ke paas is model par fast capacity hi nahi hai:
                 // `speed` bhejna band karke ek baar normal speed se
@@ -2211,7 +2222,7 @@ class HermesAgent(
         state: GuardrailTurnState
     ): String {
         val toolName = call.function.name
-        val args = ToolJson.parseArgs(call.function.arguments)
+        var args = ToolJson.parseArgs(call.function.arguments)
 
         // §8 outbound webhooks — pre_tool_call (asal
         // handle_function_call wala fire-site; guardrail gate se
@@ -2224,6 +2235,44 @@ class HermesAgent(
                 "session_id" to JsonPrimitive(sessionId)
             )
         )
+
+        // §8 hooks system — pre_tool_call policy (asal
+        // `_pre_dispatch_guards`): block > approve > kuch nahi;
+        // modify args ko shallow-merge karta hai (guardrail se pehle,
+        // taaki badla hua args hi jaanch me jaye). Block hone par tool
+        // chalta hi nahi — `tool_error` roop me sandesh wapas (asal
+        // `tool_error(block_message)` jaisa). Approve par human-
+        // approval gate ka native bridge abhi nahi hai, isliye
+        // fail-closed block (asal gate-error wala raasta).
+        var effectiveCall = call
+        hookBus?.let { bus ->
+            val directive = bus.resolvePreToolCall(
+                toolName,
+                args,
+                mapOf(
+                    "session_id" to JsonPrimitive(sessionId),
+                    "tool_call_id" to JsonPrimitive(call.id)
+                )
+            )
+            directive.modifiedArgs?.let { modified ->
+                args = modified
+                effectiveCall = call.copy(
+                    function = call.function.copy(
+                        arguments = json.encodeToString(JsonObject.serializer(), modified)
+                    )
+                )
+            }
+            if (directive.action == "block") {
+                return buildJsonObject {
+                    put("error", JsonPrimitive(directive.message ?: ShellHookConstants.DEFAULT_BLOCK_MESSAGE))
+                }.toString()
+            }
+            if (directive.action == "approve") {
+                return buildJsonObject {
+                    put("error", JsonPrimitive("BLOCKED: plugin approval required for $toolName"))
+                }.toString()
+            }
+        }
         val toolStartedAtMs = System.currentTimeMillis()
 
         val before = guardrails.beforeCall(toolName, args)
@@ -2232,7 +2281,7 @@ class HermesAgent(
             return ToolGuardrails.toolguardSyntheticResult(before)
         }
 
-        var result = runToolCall(sessionId, call)
+        var result = runToolCall(sessionId, effectiveCall)
         val failed = detectToolFailure(toolName, result)
 
         // §8 outbound webhooks — post_tool_call, tool ke kachche
@@ -2252,6 +2301,8 @@ class HermesAgent(
             postToolKwargs["error_message"] = JsonPrimitive(result)
         }
         outboundWebhooks?.fire("post_tool_call", postToolKwargs)
+        // §8 hooks system — post_tool_call observer (wahi kwargs).
+        hookBus?.fire("post_tool_call", postToolKwargs)
 
         if ((toolName == "write_file" || toolName == "patch") &&
             ToolResultClassification.fileMutationResultLanded(toolName, result)
@@ -2285,6 +2336,27 @@ class HermesAgent(
         }
         if (observation.notice != null) {
             result = result + "\n\n" + observation.notice
+        }
+        // §8 hooks system — transform_tool_result (asal
+        // `_apply_transform_tool_result_hook`): pehla string natija
+        // jeetta hai; hook na ho toh natija waisa ka waisa.
+        hookBus?.let { bus ->
+            if (bus.hasHook("transform_tool_result")) {
+                val transformed = bus.transformToolResult(
+                    bus.invokeHook(
+                        "transform_tool_result",
+                        mapOf(
+                            "tool_name" to JsonPrimitive(toolName),
+                            "args" to args,
+                            "result" to JsonPrimitive(result),
+                            "session_id" to JsonPrimitive(sessionId),
+                            "duration_ms" to JsonPrimitive(System.currentTimeMillis() - toolStartedAtMs),
+                            "status" to JsonPrimitive(if (failed) "error" else "ok")
+                        )
+                    )
+                )
+                if (transformed != null) result = transformed
+            }
         }
         return result
     }
