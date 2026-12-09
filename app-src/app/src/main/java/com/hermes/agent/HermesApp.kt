@@ -3,6 +3,8 @@ package com.hermes.agent
 import android.app.Application
 import com.hermes.agent.agent.BackgroundReview
 import com.hermes.agent.agent.HermesAgent
+import com.hermes.agent.agent.LearningGraph
+import com.hermes.agent.agent.LearningMutations
 import com.hermes.agent.agent.MicroCompaction
 import com.hermes.agent.agent.Tier2Compressor
 import com.hermes.agent.core.SessionDB
@@ -23,6 +25,7 @@ import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.skills.SkillTool
+import com.hermes.agent.skills.SkillUsageStore
 import com.hermes.agent.skills.SkillsListTool
 import com.hermes.agent.cron.CronJobTool
 import com.hermes.agent.cron.CronRunner
@@ -234,11 +237,43 @@ class HermesApp : Application() {
     /** Skills reader — scan + frontmatter + index (Kadam 6, sirf padhna). */
     val skillManager: SkillManager by lazy { SkillManager(skillsDir) }
 
+    /** App kehta hai ki skills seed karo (FINAL_PLAN §2). */
+    override fun onCreate() {
+        super.onCreate()
+        AssetSkillSeeder.seedAllSkills(this, skillsDir)
+        // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
+        // rehta hai taaki naya job turant schedule ho sake.
+        CronScheduler.ensureScheduled(this)
+    }
+
     /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). */
     val memoryStore: MemoryStore by lazy { MemoryStore(this) }
 
     /** Memory ka turn-chakkar — prefetch → prompt → commit (Kadam 4). */
     val memoryManager: MemoryManager by lazy { MemoryManager(memoryStore) }
+
+    /** Skill usage ka hisaab — skills/.usage.json (§1 learning graph ki neev). */
+    val skillUsageStore: SkillUsageStore by lazy { SkillUsageStore(skillsDir) }
+
+    /**
+     * §1 Learning graph — seekhne ka naksha: seekhe hue skill
+     * nodes + memory cards + unke edges/stats. UI ki journey
+     * screen yahi khayegi; hook points: SkillTool (bumpUse) aur
+     * SkillManageTool (recordCreated/bumpPatch) — woh wiring
+     * un tools ke apne badlav ke saath aayegi।
+     */
+    val learningGraph: LearningGraph by lazy {
+        LearningGraph(
+            skillsRoot = skillsDir,
+            usageStore = skillUsageStore,
+            memoryDir = File(filesDir, "hermes_memory")
+        )
+    }
+
+    /** §1 Learning mutations — journey node ki edit/delete (archive / memory mutate)। */
+    val learningMutations: LearningMutations by lazy {
+        LearningMutations(learningGraph, memoryStore, skillUsageStore)
+    }
 
     /** Session jeevan — fork/rename/search (Kadam 4). */
     val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao(), sessionDb) }
