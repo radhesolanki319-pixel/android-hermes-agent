@@ -13,8 +13,6 @@ import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URI
-import java.net.URLDecoder
-import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
@@ -27,11 +25,12 @@ import java.util.concurrent.TimeUnit
  *
  * Native roop ka niyam (pakka):
  * - **Koi key hardcode nahi, koi default provider/model nahi.**
- * - Search ka pehla rasta **keyless** hai — DuckDuckGo ka HTML
- *   endpoint (asal Hermes ke DDGS/keyless rescue jaisa khayal).
- *   Provider-key wale backend (Tavily/Exa aadi) §12 ke plugin kaam
- *   ke saath baad me aayenge; yaha sirf woh rasta hai jo bina key
- *   ke sach me chalta hai.
+ * - Search/extract `WebSearchProviders` (§12, `WebSearchProviders.kt`)
+ *   se chalte hain: chuna hua backend (config se) uplabdh ho toh wahi,
+ *   warna **keyless DDGS** (DuckDuckGo HTML endpoint, rescue lite).
+ *   Kuch chuna na ho toh pehle wala vyavhaar hi rehta hai.
+ * - Extract me chuna provider uplabdh na ho toh seedha page fetch
+ *   (neeche wala rasta) chalta hai — wahi purana vyavhaar.
  * - Natije ka aakaar asal jaisa rakha hai:
  *   search → `{"success", "data": {"web": [{title, url,
  *   description, position}]}}`;
@@ -73,44 +72,14 @@ private object WebHttp {
     }
 }
 
-/** HTML entity decode + tag saaf karke saaf text. */
-private fun htmlToPlainText(fragment: String): String {
-    var text = fragment.replace(Regex("<[^>]+>"), " ")
-    text = decodeHtmlEntities(text)
-    return text.replace(Regex("\\s+"), " ").trim()
-}
-
-/** Aam HTML entities decode karo (numeric pehle, `&amp;` sabse aakhir me). */
-private fun decodeHtmlEntities(text: String): String {
-    var out = Regex("&#(\\d+);").replace(text) { m ->
-        val code = m.groupValues[1].toIntOrNull()
-        if (code != null && code in 1..0x10FFFF) code.toChar().toString() else " "
-    }
-    out = Regex("&#[xX]([0-9a-fA-F]+);").replace(out) { m ->
-        val code = m.groupValues[1].toIntOrNull(16)
-        if (code != null && code in 1..0x10FFFF) code.toChar().toString() else " "
-    }
-    out = out.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-    return out
-}
-
-/** Ek search natija (asal aakaar: title/url/description/position). */
-private data class SearchHit(val title: String, val url: String, val description: String)
-
 /**
  * `web_search` tool — PARITY_LIST §6a.
  *
- * Keyless rasta: DuckDuckGo HTML endpoint (`html.duckduckgo.com`),
- * woh fail ho toh lite endpoint (`lite.duckduckgo.com`) rescue.
- * Dono se kuch na mile toh saaf galti — jhootha natija kabhi nahi.
+ * `WebSearchProviders` se: chuna hua backend (config) uplabdh ho toh
+ * wahi, warna keyless DDGS (DuckDuckGo HTML endpoint, rescue lite).
+ * Kuch na mile toh saaf galti — jhootha natija kabhi nahi.
  */
-class WebSearchTool : ToolHandler {
+class WebSearchTool(private val providers: WebSearchProviders) : ToolHandler {
 
     override val name: String = "web_search"
     override val description: String =
@@ -139,12 +108,16 @@ class WebSearchTool : ToolHandler {
             return@withContext ToolJson.error("query is required")
         }
         val limit = (with(ToolJson) { args.int("limit", 5) } ?: 5).coerceIn(1, 30)
-        val hits = try {
-            searchDuckDuckGo(query, limit)
+        val outcome = try {
+            providers.search(query, limit)
         } catch (e: Exception) {
             return@withContext ToolJson.error(
                 "Error searching web: ${e.message ?: e::class.simpleName}"
             )
+        }
+        val hits = when (outcome) {
+            is WebSearchOutcome.Ok -> outcome.hits
+            is WebSearchOutcome.Fail -> return@withContext ToolJson.error(outcome.error)
         }
         if (hits.isEmpty()) {
             return@withContext ToolJson.error(
@@ -169,100 +142,6 @@ class WebSearchTool : ToolHandler {
             })
         }
     }
-
-    /** HTML endpoint pehle, lite endpoint rescue ke roop me. */
-    private fun searchDuckDuckGo(query: String, limit: Int): List<SearchHit> {
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val htmlBody = try {
-            WebHttp.get("https://html.duckduckgo.com/html/?q=$encoded", "text/html").body
-        } catch (e: Exception) {
-            null
-        }
-        if (htmlBody != null) {
-            val hits = parseHtmlEndpoint(htmlBody, limit)
-            if (hits.isNotEmpty()) return hits
-        }
-        val liteBody = try {
-            WebHttp.get("https://lite.duckduckgo.com/lite/?q=$encoded", "text/html").body
-        } catch (e: Exception) {
-            null
-        }
-        if (liteBody != null) {
-            return parseLiteEndpoint(liteBody, limit)
-        }
-        return emptyList()
-    }
-
-    /** `html.duckduckgo.com` ke natije: `result__a` link + `result__snippet`. */
-    private fun parseHtmlEndpoint(html: String, limit: Int): List<SearchHit> {
-        val links = findAnchors(html, "result__a")
-        val snippets = findAnchors(html, "result__snippet")
-        val hits = ArrayList<SearchHit>()
-        for ((index, link) in links.withIndex()) {
-            val url = resolveDuckDuckGoUrl(link.first)
-            val title = htmlToPlainText(link.second)
-            if (url.isBlank() || title.isBlank()) continue
-            val description = snippets.getOrNull(index)
-                ?.let { htmlToPlainText(it.second) } ?: ""
-            hits.add(SearchHit(title = title, url = url, description = description))
-            if (hits.size >= limit) break
-        }
-        return hits
-    }
-
-    /** Lite endpoint rescue: sirf `uddg=` wale bahari link, snippet nahi milta. */
-    private fun parseLiteEndpoint(html: String, limit: Int): List<SearchHit> {
-        val anchors = findAnchors(html, "")
-        val hits = ArrayList<SearchHit>()
-        val seen = HashSet<String>()
-        for (anchor in anchors) {
-            if (!anchor.first.contains("uddg=")) continue
-            val url = resolveDuckDuckGoUrl(anchor.first)
-            val title = htmlToPlainText(anchor.second)
-            if (url.isBlank() || title.isBlank()) continue
-            if (!seen.add(url)) continue
-            hits.add(SearchHit(title = title, url = url, description = ""))
-            if (hits.size >= limit) break
-        }
-        return hits
-    }
-
-    /**
-     * Kisi class nishaan wale `<a>` tag dhundo — (href, andar ka HTML)
-     * jodiya lautao. `classMarker` khaali ho toh saare anchor.
-     */
-    private fun findAnchors(html: String, classMarker: String): List<Pair<String, String>> {
-        val tagRegex = Regex("<a\\b[^>]*>")
-        val hrefRegex = Regex("href=\"([^\"]+)\"")
-        val out = ArrayList<Pair<String, String>>()
-        for (match in tagRegex.findAll(html)) {
-            val tag = match.value
-            if (classMarker.isNotEmpty() && !tag.contains(classMarker)) continue
-            val href = hrefRegex.find(tag)?.groupValues?.get(1) ?: continue
-            val closeIdx = html.indexOf("</a>", match.range.last + 1)
-            if (closeIdx < 0) continue
-            val inner = html.substring(match.range.last + 1, closeIdx)
-            out.add(href to inner)
-        }
-        return out
-    }
-
-    /** DDG ke redirect link (`uddg=`) ko asal URL me badlo. */
-    private fun resolveDuckDuckGoUrl(href: String): String {
-        val decoded = decodeHtmlEntities(href)
-        val marker = decoded.indexOf("uddg=")
-        if (marker >= 0) {
-            var raw = decoded.substring(marker + 5)
-            val amp = raw.indexOf('&')
-            if (amp >= 0) raw = raw.substring(0, amp)
-            return try {
-                URLDecoder.decode(raw, "UTF-8")
-            } catch (e: Exception) {
-                raw
-            }
-        }
-        return if (decoded.startsWith("//")) "https:$decoded" else decoded
-    }
 }
 
 /** Ek extract natija (asal aakaar: url/title/content/error). */
@@ -280,8 +159,12 @@ private data class ExtractEntry(
  * footer/form hata kar, `<main>`/`<article>` ko pehle rakh kar,
  * block tag par nayi line. Bada page ho toh asal jaisa head+tail
  * kaata jata hai (`char_limit`, default 15000).
+ *
+ * Chuna hua provider (`WebSearchProviders.extractBackend()`) uplabdh
+ * ho toh extract usi se hota hai (asal `_extract_via_provider`
+ * jaisa); warna seedha page fetch (neeche wala rasta).
  */
-class WebExtractTool : ToolHandler {
+class WebExtractTool(private val providers: WebSearchProviders) : ToolHandler {
 
     override val name: String = "web_extract"
     override val description: String =
@@ -313,7 +196,12 @@ class WebExtractTool : ToolHandler {
             .coerceIn(2000, 50000)
         // Saare page pehle fetch kar lo — builder ke andar koi
         // network/suspend kaam nahi.
-        val entries = urls.map { url -> extractOne(url, charLimit) }
+        val backend = providers.extractBackend()
+        val entries = if (backend != null) {
+            extractViaProvider(backend, urls, charLimit)
+        } else {
+            urls.map { url -> extractOne(url, charLimit) }
+        }
         ToolJson.ok {
             put("results", buildJsonArray {
                 for (entry in entries) {
@@ -344,29 +232,75 @@ class WebExtractTool : ToolHandler {
         return raw.take(MAX_URLS)
     }
 
-    /** Ek URL ka extract — galti par bhi entry banti hai, crash nahi. */
-    private fun extractOne(url: String, charLimit: Int): ExtractEntry {
+    /** Chune hue provider se extract (asal `_extract_via_provider` jaisa). */
+    private fun extractViaProvider(
+        backend: WebSearchBackend,
+        urls: List<String>,
+        charLimit: Int
+    ): List<ExtractEntry> {
+        // Suraksha jaanch pehle (seedha rasta jaisi) — provider ko
+        // private/secret URL kabhi nahi bhejte.
+        val safe = ArrayList<String>()
+        val blocked = HashMap<String, ExtractEntry>()
+        for (url in urls) {
+            val reason = urlBlockReason(url)
+            if (reason != null) blocked[url] = ExtractEntry(url, "", "", reason)
+            else safe.add(url)
+        }
+        val docs = if (safe.isNotEmpty()) {
+            try {
+                backend.extract(safe)
+            } catch (e: Exception) {
+                safe.map {
+                    WebExtractDoc(
+                        it, "", "",
+                        "Extract fail: ${e.message ?: e::class.simpleName}"
+                    )
+                }
+            }
+        } else emptyList()
+        val byUrl = docs.associateBy { it.url }
+        return urls.map { url ->
+            blocked[url] ?: run {
+                val doc = byUrl[url]
+                if (doc == null) {
+                    ExtractEntry(url, "", "", "Provider ne is URL ka natija nahi diya")
+                } else {
+                    ExtractEntry(
+                        url, doc.title,
+                        truncateHeadTail(doc.content, charLimit), doc.error
+                    )
+                }
+            }
+        }
+    }
+
+    /** URL ki suraksha jaanch — mana ho toh wajah, warna null. */
+    private fun urlBlockReason(url: String): String? {
         val lower = url.lowercase()
         if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
-            return ExtractEntry(url, "", "", "Blocked: sirf http/https URL chalega")
+            return "Blocked: sirf http/https URL chalega"
         }
         val host = try {
             URI(url).host
         } catch (e: Exception) {
             null
-        } ?: return ExtractEntry(url, "", "", "Blocked: URL samajh nahi aaya")
+        } ?: return "Blocked: URL samajh nahi aaya"
         if (isPrivateHost(host)) {
-            return ExtractEntry(
-                url, "", "",
-                "Blocked: URL targets a private or internal network address"
-            )
+            return "Blocked: URL targets a private or internal network address"
         }
         if (hasSecretQuery(url)) {
-            return ExtractEntry(
-                url, "", "",
-                "Blocked: URL me secret jaisi query hai — suraksha ke liye mana"
-            )
+            return "Blocked: URL me secret jaisi query hai — suraksha ke liye mana"
         }
+        return null
+    }
+
+    /** Ek URL ka extract — galti par bhi entry banti hai, crash nahi. */
+    private fun extractOne(url: String, charLimit: Int): ExtractEntry {
+        urlBlockReason(url)?.let { reason ->
+            return ExtractEntry(url, "", "", reason)
+        }
+        val lower = url.lowercase()
         val fetched = try {
             WebHttp.get(url, "text/html,application/xhtml+xml,text/plain")
         } catch (e: Exception) {

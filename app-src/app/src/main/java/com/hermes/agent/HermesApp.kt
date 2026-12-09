@@ -100,6 +100,7 @@ import com.hermes.agent.tools.XSearchTool
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
+import com.hermes.agent.tools.WebSearchProviders
 import com.hermes.agent.tools.WebSearchTool
 import com.hermes.agent.tools.SkillManageTool
 import kotlinx.coroutines.CoroutineScope
@@ -175,6 +176,11 @@ class HermesApp : Application() {
      * dotted-key settings yahi rehti hain.
      */
     val hermesConfig: HermesConfig by lazy { providerConfigStore.hermesConfig }
+
+    /** Web search providers (§12, 11 backends) — `web_search`/`web_extract` ke liye. */
+    val webSearchProviders: WebSearchProviders by lazy {
+        WebSearchProviders(this, providerKeyStore, providerConfigStore)
+    }
 
     /**
      * §4 i18n facade — asal `agent/i18n.py` ka roop. Bundled
@@ -431,8 +437,8 @@ class HermesApp : Application() {
             )
             registry.register(TerminalTool(this, fileToolsRoot, processRegistry))
             registry.register(ProcessManageTool(processRegistry))
-            registry.register(WebSearchTool())
-            registry.register(WebExtractTool())
+            registry.register(WebSearchTool(webSearchProviders))
+            registry.register(WebExtractTool(webSearchProviders))
             registry.register(TodoTool())
             registry.register(
                 VisionTool(this, openAiClient, providerKeyStore, providerConfigStore)
