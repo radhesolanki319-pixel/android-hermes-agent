@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **142** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **48** |
+| ✅ HAI (native me ban chuke) | **143** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **47** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 48
+session, tools, skills padhna, persona, cron, chat screen. Baaki 47
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -268,9 +268,9 @@ register hain.** Neeche poori list hai.
 - ✅ Approval ka SSE rasta (gateway par approval ka intezaar) — `gateway/ApprovalsRoutes.kt` (asal me koi alag /v1/approvals/sse nahi — approval.request sirf run/chat stream me aata hai; yeh route unka gateway-bhar roop hai: pending snapshot + live approval.request events, 10s keepalive, approval.resolved jod; choices RunsRoutes se reuse; jawab /v1/approvals/{id}/answer se); CI 48357247014 SUCCESS, 41/41 fixture checks
 - 🔨 Hosted rooms (`gateway/platforms/api_server_room_*.py`)
 - ✅ Outbound webhooks (ghatna hone par bahar sandesh bhejna — `agent/outbound_webhooks.py`) — `agent/OutboundWebhooks.kt` (hooks.outbound config, 44 VALID_HOOKS, matcher fullmatch + literal fallback, HMAC-SHA256 header, queue 256 + daemon worker, retry sirf connection-error/5xx par max 2, timeout clamp 1-60 default 10) + HermesAgent me fire-sites (on_session_start, pre/post_tool_call, pre/post_api_request, api_request_error); HermesApp registration wiring baaki; CI 48331897770 SUCCESS, 57/57 fixture checks
-- 🔨 Hooks system (ghatnaon par apne script chalana — `hermes_cli/hooks.py`)
+- ✅ Hooks system (ghatnaon par apne script chalana — `hermes_cli/hooks.py`) — `agent/HookBus.kt` (44 events, plugin callbacks, timeout 30s/600 max, 60s suppression, block>approve, modify merge) + `agent/ShellHooks.kt` (config parse, matcher, payload key order, exit-2 block, fail-closed matrix, allowlist) + HermesAgent fire-sites (session start, pre/post api, pre/post tool, transform, pre_verify fallback); Android me shell nahi — command: hooks parse/validate hote hain par chalte nahi, runnable roop Kotlin callbacks hain; CI 48363327401 SUCCESS, 73/73 fixture checks
 
-**Ilaaka ginati: 14 hisse — ✅ 11, 🔨 3, 🚫 0**
+**Ilaaka ginati: 14 hisse — ✅ 12, 🔨 2, 🚫 0**
 
 ---
 
@@ -401,7 +401,7 @@ jisse app khud baat karti hai.
 | 5. Providers | 9 | 9 | 0 | 0 |
 | 6. Tools | 57 | 44 | 8 | 5 |
 | 7. Skills | 12 | 9 | 3 | 0 |
-| 8. Gateway/API server | 14 | 11 | 3 | 0 |
+| 8. Gateway/API server | 14 | 12 | 2 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **142** | **48** | **15** |
+| **KUL** | **205** | **143** | **47** | **15** |
 
 ---
 
