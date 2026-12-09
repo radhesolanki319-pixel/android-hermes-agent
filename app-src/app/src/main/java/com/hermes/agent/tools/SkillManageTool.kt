@@ -1,10 +1,16 @@
 package com.hermes.agent.tools
 
+import com.hermes.agent.config.HermesConfig
+import com.hermes.agent.skills.LintFinding
 import com.hermes.agent.skills.SkillManager
+import com.hermes.agent.skills.SkillSecurityScan
 import com.hermes.agent.tools.ToolHandler
 import com.hermes.agent.tools.ToolJson
 import com.hermes.agent.tools.ToolJson.string
 import com.hermes.agent.tools.Toolsets
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 
@@ -60,13 +66,57 @@ import java.io.File
  * Note: Approval gate staging — skills bohot large hain, isiliye har
  * write staging me chalti hai (user approval required). Read actions (jaise
  * `skill_view`) approval-free hain.
+ *
+ * Suraksha pahra (asal `_guarded_write` + `_attach_lint_findings`):
+ * `skills.guard_agent_created` config on ho toh har likhai ke baad
+ * SkillsGuard scan chalta hai — block par purani file wapas rakhi
+ * jati hai ya nayi hata di jati hai. Lint findings salah-kari hain:
+ * create/patch/write_file ke natije me `lint_warnings` + `lint_hint`
+ * bankar aate hain (asal ki tarah edit par lint nahi jodta).
  */
-class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
+class SkillManageTool(
+    private val skillManager: SkillManager,
+    private val config: HermesConfig? = null
+) : ToolHandler {
 
     /**
      * Skills directory app ke filesDir ke andar hi hai.
      */
     private val skillsRootPath: String = "${System.getProperty("user.dir")}/skills"
+
+    /**
+     * `skills.guard_agent_created` config (asal default False) — on ho
+     * toh likhne ke baad SkillsGuard scan chalta hai. Config na mili
+     * ho toh asal default ki tarah band.
+     */
+    private fun guardAgentCreatedEnabled(): Boolean =
+        try {
+            config?.getBoolean("skills.guard_agent_created", false) ?: false
+        } catch (e: Exception) {
+            false
+        }
+
+    /**
+     * Likhe ke baad ki suraksha jaanch (asal `_guarded_write` ka scan
+     * hissa): block ho toh error text, warna null. Block par purani
+     * file wapas rakhna ya nayi hatana bulane wale ka kaam hai (asal
+     * bhi wahi karta hai).
+     */
+    private fun postWriteScanError(skillDir: File): String? =
+        SkillSecurityScan.securityScanSkill(skillDir, guardAgentCreatedEnabled())
+
+    /** Salah-kari lint findings ka JSON roop (asal `lint_warnings`). */
+    private fun lintJson(findings: List<LintFinding>): JsonArray = buildJsonArray {
+        for (f in findings) {
+            add(
+                buildJsonObject {
+                    put("severity", f.severity)
+                    put("rule", f.rule)
+                    put("message", f.message)
+                }
+            )
+        }
+    }
 
     /**
      * Skill name diya gaye name se uska directory dhundne ke liye.
@@ -212,12 +262,29 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                         // Write the content to the skill file
                         skillFile.writeText(content)
 
+                        // Likhe ke baad ki suraksha jaanch (asal
+                        // `_guarded_write`): block ho toh nayi file
+                        // hata kar error do.
+                        val scanError = postWriteScanError(skillDir)
+                        if (scanError != null) {
+                            skillFile.delete()
+                            return ToolJson.error(scanError)
+                        }
+
+                        // Salah-kari lint findings (asal
+                        // `_attach_lint_findings`) — blocker nahi.
+                        val lint = SkillSecurityScan.lintWarnings(skillFile)
+
                         // Return success with details
                         ToolJson.ok {
                             put("success", true)
                             put("action", "create")
                             put("name", name)
                             put("message", "Skill created successfully at skills/${if (category != null) "$category/" else ""}$name/SKILL.md")
+                            if (lint.isNotEmpty()) {
+                                put("lint_warnings", lintJson(lint))
+                                put("lint_hint", SkillSecurityScan.LINT_HINT)
+                            }
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill create fail: ${e.message ?: e::class.simpleName}")
@@ -246,8 +313,19 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                             return ToolJson.error("skill '$name' ke liye SKILL.md nahi mili")
                         }
 
+                        // Purana content sambhalo — scan block kare
+                        // toh asal `_guarded_write` ki tarah wapas
+                        // rakho. (Asal edit lint attach NAHI karta.)
+                        val originalContent = skillFile.readText()
+
                         // Write the new content to the skill file
                         skillFile.writeText(content)
+
+                        val scanError = postWriteScanError(skillDir)
+                        if (scanError != null) {
+                            skillFile.writeText(originalContent)
+                            return ToolJson.error(scanError)
+                        }
 
                         // Return success with details
                         ToolJson.ok {
@@ -288,7 +366,8 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                         }
 
                         // Read the current content
-                        var currentContent = skillFile.readText()
+                        val beforeContent = skillFile.readText()
+                        var currentContent = beforeContent
 
                         // Perform the patch
                         var modified = false
@@ -310,6 +389,18 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                         // Write the modified content
                         skillFile.writeText(currentContent)
 
+                        // Scan block kare toh purana content wapas
+                        // (asal `_guarded_write`).
+                        val scanError = postWriteScanError(skillDir)
+                        if (scanError != null) {
+                            skillFile.writeText(beforeContent)
+                            return ToolJson.error(scanError)
+                        }
+
+                        // Lint: sirf is patch se aaye NAYE findings
+                        // (asal ki `before=` wali chhaant).
+                        val lint = SkillSecurityScan.lintWarnings(skillFile, beforeContent)
+
                         // Return success with details
                         ToolJson.ok {
                             put("success", true)
@@ -317,6 +408,10 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                             put("name", name)
                             put("file_path", filePath)
                             put("message", "Skill patched successfully: '$oldString' replaced with '$newString' in $filePath")
+                            if (lint.isNotEmpty()) {
+                                put("lint_warnings", lintJson(lint))
+                                put("lint_hint", SkillSecurityScan.LINT_HINT)
+                            }
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill patch fail: ${e.message ?: e::class.simpleName}")
@@ -384,11 +479,30 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                         val fullFilePath = if (filePath.startsWith("/")) filePath else "${skillDir.path}/${filePath}"
                         val file = File(fullFilePath)
 
+                        // Purani halat sambhalo — scan block kare toh
+                        // asal `_guarded_write` ki tarah wapas rakho
+                        // ya nayi file hata do.
+                        val originalContent = if (file.isFile) file.readText() else null
+
                         // Create parent directories if needed
                         file.parentFile?.mkdirs()
 
                         // Write the content
                         file.writeText(fileContent)
+
+                        val scanError = postWriteScanError(skillDir)
+                        if (scanError != null) {
+                            if (originalContent != null) {
+                                file.writeText(originalContent)
+                            } else {
+                                file.delete()
+                            }
+                            return ToolJson.error(scanError)
+                        }
+
+                        // Asal write_file SKILL.md ki lint findings
+                        // jodta hai (bina `before` ke).
+                        val lint = SkillSecurityScan.lintWarnings(File(skillDir, "SKILL.md"))
 
                         // Return success with details
                         ToolJson.ok {
@@ -397,6 +511,10 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                             put("name", name)
                             put("file_path", filePath)
                             put("message", "Supporting file written successfully to $fullFilePath")
+                            if (lint.isNotEmpty()) {
+                                put("lint_warnings", lintJson(lint))
+                                put("lint_hint", SkillSecurityScan.LINT_HINT)
+                            }
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill write_file fail: ${e.message ?: e::class.simpleName}")
