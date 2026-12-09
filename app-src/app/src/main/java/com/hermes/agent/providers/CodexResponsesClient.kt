@@ -453,7 +453,7 @@ class CodexResponsesClient(
     // ------------------------------------------------------------------
 
     /** Ek request ke andar wire call ids ki jodi (asal `_WireCallIds`). */
-    private class WireCallIds {
+    private inner class WireCallIds {
         private val seen = HashMap<String, Int>()
         private val queue = HashMap<String, MutableList<String>>()
 
