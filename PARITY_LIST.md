@@ -408,7 +408,7 @@ jisse app khud baat karti hai.
 | 12. Plugins | 13 | 5 | 8 | 0 |
 | 13. MCP | 3 | 0 | 3 | 0 |
 | 14. ACP | 1 | 0 | 1 | 0 |
-| 15. Dev/sahayak | 6 | 0 | 4 | 2 |
+| 15. Dev/sahayak | 6 | 3 | 1 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
 | **KUL** | **205** | **149** | **41** | **15** |
 
