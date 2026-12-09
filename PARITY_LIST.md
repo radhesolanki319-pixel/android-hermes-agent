@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **126** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **64** |
+| ✅ HAI (native me ban chuke) | **127** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **63** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 64
+session, tools, skills padhna, persona, cron, chat screen. Baaki 63
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -132,7 +132,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Profiles (ek saath kai alag profiles — alag persona, alag yaad, alag skills) — `profiles/ProfileRegistry.kt` + `profiles/ProfileStateCloner.kt` (default profile = aaj ka layout bilkul waisa hi; naam wale profiles alag `filesDir/profiles/<id>/` + prefs/DB suffix; badlaav agle app start par lagu; UI abhi nahi)
 - ✅ i18n / locales (kai bhashao me UI aur jawab ka dhancha — `locales/`, `agent/i18n*.py`) — `i18n/` (17 bhashayein, alias map, layers plugin>overlay>bundled>en>bare-key, Python format ka subset) + asal catalog data `assets/locales/*.yaml` (33 files, .tui roop samet); call sites ka `t()` par aana baaki (dhancha taiyaar)
 
-**Ilaaka ginati: 7 hisse — ✅ 4, 🔨 3, 🚫 0**
+**Ilaaka ginati: 7 hisse — ✅ 7, 🔨 0, 🚫 0**
 
 ---
 
@@ -150,7 +150,7 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 - ✅ Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai — `providers/LocalModelServers.kt` + `providers/LocalServerProfiles.kt` (LM Studio reasoning-effort gating/load, Ollama native `/api/tags` catalog; lmstudio base-URL auto-detect se bahar; `ensureModelLoaded` ka HermesAgent me judna baaki)
 - ✅ Provider discovery (Android roop — pehle 🚫 tha) — asal roop folder scan karke Python plugin import karta tha; Android roop = Kotlin registry-based discovery: `ProviderRegistry.discover()` bundled profile modules ki band soochi ko "scan" karke registry bharta hai, `register()` runtime par naya Kotlin profile darj karta hai (last-writer-wins, srot ke saath — asal `register_provider`/`provider_source` ki tarah), `find()` me `custom:<route>` ka generic-custom fallback, `findByBaseUrl()` host se khoj; natija `/v1/providers` route par milta hai — `providers/ModelProvider.kt`, `gateway/HermesApiServer.kt`
 
-**Ilaaka ginati: 9 hisse — ✅ 7, 🔨 2, 🚫 0**
+**Ilaaka ginati: 9 hisse — ✅ 9, 🔨 0, 🚫 0**
 
 ---
 
@@ -193,7 +193,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
 - 🔨 `react_to_message` tool
 - 🔨 Discord tools (`discord`, `discord_admin` toolsets)
-- 🔨 Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — **code ban gaya (is run me):** `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); **CI green ke baad ✅ hoga**
+- ✅ Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); CI 48303832633 SUCCESS
 - 🔨 Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker
 - ✅ `x_search` (X/Twitter khoj, xAI se) — `tools/XSearchTool.kt` (asal `x_search_tool.py` ka port — X Responses API, filters/citations/degraded, retries; oracle 45/45 + 11 kt checks, is run me dobara chalaya — MATCH; HermesApp wiring; CI run 48299539621 SUCCESS)
 - 🔨 MCP tools (bahari MCP servers ke auzaar — §13)
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 40, 🔨 12, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 41, 🔨 11, 🚫 5**
 
 ---
 
@@ -399,7 +399,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 40 | 12 | 5 |
+| 6. Tools | 57 | 41 | 11 | 5 |
 | 7. Skills | 12 | 6 | 6 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **126** | **64** | **15** |
+| **KUL** | **205** | **127** | **63** | **15** |
 
 ---
 
