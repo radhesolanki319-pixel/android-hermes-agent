@@ -92,7 +92,12 @@ class MemoryManager(
         initializeProviders(sessionId)
         val turnNumber = (sessionTurnCounts[sessionId] ?: 0) + 1
         sessionTurnCounts[sessionId] = turnNumber
-        fanOut("onTurnStart") { it.onTurnStart(turnNumber, "") }
+        // §3 egress redaction (asal on_turn_start): provider ki taraf
+        // jaane wala message pehle scrub hota hai. Yaha message abhi
+        // khaali jata hai (beginTurn ke paas user text nahi hai),
+        // par seema wahi rakhi hai jaha asal use rakhta hai.
+        val turnMessage = EgressRedaction.redactForProvider("")
+        fanOut("onTurnStart") { it.onTurnStart(turnNumber, turnMessage) }
         val count = (turnsSinceMemory[sessionId] ?: 0) + 1
         return if (count >= NUDGE_INTERVAL) {
             turnsSinceMemory[sessionId] = 0
@@ -221,6 +226,14 @@ class MemoryManager(
      * Turn ki jodi providers ko sync karo (asal `sync_all`).
      * Built-in ke liye no-op hai (likhai pehle hi persist hai);
      * bahari provider apna turn yaha save karta hai. Fail-open.
+     *
+     * §3 egress redaction (asal `sync_all` ki `_redact_for_provider`
+     * call): user + assistant + transcript slice pehle [EgressRedaction]
+     * se scrub hote hain — providers jo milta hai use archive karte
+     * hain, isliye raaz kabhi kachcha bahar nahi jata. Built-in ki
+     * LOCAL haalat isse nahi badalti (uska syncTurn no-op hai aur
+     * store ki likhai memory tool se seedhi hoti hai, bina scrub ke —
+     * asal jaisa).
      */
     fun syncTurn(
         sessionId: String,
@@ -228,7 +241,9 @@ class MemoryManager(
         assistantContent: String,
         messages: List<ChatMessageDto>? = null
     ) {
-        fanOut("syncTurn") { it.syncTurn(userContent, assistantContent, sessionId, messages) }
+        val (cleanUser, cleanAssistant, cleanMessages) =
+            EgressRedaction.redactTurnForEgress(userContent, assistantContent, messages)
+        fanOut("syncTurn") { it.syncTurn(cleanUser, cleanAssistant, sessionId, cleanMessages) }
     }
 
     /**
@@ -247,8 +262,14 @@ class MemoryManager(
         val metadata = mutableMapOf<String, String>()
         metadata["tool_name"] = "memory"
         if (previousContent != null) metadata["previous_content"] = previousContent
+        // §3 egress redaction (asal `on_memory_write`): mirror sirf
+        // bahari provider ko jata hai aur content + metadata pehle
+        // scrub hote hain. Local store ki asal likhai (MemoryTool)
+        // isse nahi guzarti — asal jaisa.
+        val (cleanContent, cleanMetadata) =
+            EgressRedaction.redactContentAndMetadata(content, metadata)
         try {
-            external.onMemoryWrite(action, target.name.lowercase(), content, metadata)
+            external.onMemoryWrite(action, target.name.lowercase(), cleanContent, cleanMetadata)
         } catch (e: Exception) {
             Log.d(TAG, "Memory provider '${external.name}' onMemoryWrite fail: ${e.message}")
         }

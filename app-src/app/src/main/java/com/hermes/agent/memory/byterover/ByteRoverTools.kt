@@ -1,5 +1,6 @@
 package com.hermes.agent.memory.byterover
 
+import com.hermes.agent.memory.EgressRedaction
 import com.hermes.agent.tools.ToolHandler
 import com.hermes.agent.tools.ToolJson
 import com.hermes.agent.tools.Toolsets
@@ -36,7 +37,7 @@ class BrvQueryTool(
     override suspend fun execute(argsJson: String): String {
         val provider = activeProvider()
             ?: return ToolJson.error("ByteRover memory provider is not active")
-        return provider.handleToolCall(name, argsJson)
+        return provider.handleToolCall(name, EgressRedaction.redactToolArgsJson(argsJson))
     }
 }
 
@@ -58,7 +59,7 @@ class BrvCurateTool(
     override suspend fun execute(argsJson: String): String {
         val provider = activeProvider()
             ?: return ToolJson.error("ByteRover memory provider is not active")
-        return provider.handleToolCall(name, argsJson)
+        return provider.handleToolCall(name, EgressRedaction.redactToolArgsJson(argsJson))
     }
 }
 
@@ -80,6 +81,6 @@ class BrvStatusTool(
     override suspend fun execute(argsJson: String): String {
         val provider = activeProvider()
             ?: return ToolJson.error("ByteRover memory provider is not active")
-        return provider.handleToolCall(name, argsJson)
+        return provider.handleToolCall(name, EgressRedaction.redactToolArgsJson(argsJson))
     }
 }
