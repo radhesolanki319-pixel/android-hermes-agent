@@ -2232,3 +2232,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~01:55 IST — §9 Slack committed; CI abhi bhi band (8 dead runs)
 - Slack adapter commit ho gaya (8 files, 4856 lines; Socket Mode + Web API). Uska CI run 48396660648 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 8 lagatar dead runs. Telegram + WhatsApp + Discord + Slack flips charo CI recovery par atke hain.
 - Chain: §9 DM pairing worker chal raha hai. Code banta rahega; flip sirf CI green par.
+
+## 2026-12-10 ~02:12 IST — §9 DM pairing committed; CI abhi bhi band (9 dead runs)
+- DM pairing commit ho gaya (PairingStore 650 + PairingHandshake 263 lines; 8-char code, hash-only, 1h expiry, lockout, app-UI approval). Uska CI run 48399970382 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 9 lagatar dead runs. Telegram + WhatsApp + Discord + Slack + Pairing flips paancho CI recovery par atke hain.
+- Chain: §9 Authorization worker chal raha hai (§9 ka aakhri chhota hissa; uske baad sirf 17-adapter aur 7-gateway-adapter wale bade hisse bachenge).
