@@ -1,6 +1,16 @@
 package com.hermes.agent.tools
 
 import android.util.Base64
+import com.hermes.agent.plugins.ImageGenConfig
+import com.hermes.agent.plugins.ImageGenHttp
+import com.hermes.agent.plugins.ImageGenImageStore
+import com.hermes.agent.plugins.ImageGenRequest
+import com.hermes.agent.plugins.ImageGenSecrets
+import com.hermes.agent.plugins.KeystoreImageGenSecrets
+import com.hermes.agent.plugins.OkHttpImageGenHttp
+import com.hermes.agent.plugins.buildImageGenRegistry
+import com.hermes.agent.plugins.resolveAspectRatio
+import com.hermes.agent.providers.CodexOAuth
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
@@ -29,16 +39,16 @@ import java.util.concurrent.TimeUnit
  * Asal roop: `tools/image_generation_tool.py` — `image_generate`
  * (default FAL + 8 plugin providers, `plugins/image_gen/`).
  *
- * Android roop (Tier 1 — provider plugins §12 BAAD ME):
+ * Android roop:
  * - **Text-to-image hi** — chune hue provider ke OpenAI-compatible
  *   `/images/generations` endpoint se. Koi provider/model default
  *   set nahi hai (standing rule): `model` arg ho toh wahi, warna
  *   body me model bhejta hi nahi — provider apna default image
  *   model istemal kare; server model maange toh saaf galti batayi
  *   jati hai (model arg se image model do).
- * - Edit/reference (`image_url` / `reference_image_urls`) abhi NAHI
- *   — saaf galti (edit endpoint + multipart §12 ke providers ke
- *   saath baad me).
+ * - **`image_gen.provider` set ho toh §12 provider** — us provider
+ *   ka apna wire chalta hai (edit/reference samet — `plugins/`
+ *   wale providers dekh lo); unset ho toh yahi generic rasta.
  * - Tasveer `agent-files/images/img_<time>_<n>.png` me save hoti
  *   hai (sandbox ke andar — model `read_file`/`vision_analyze` se
  *   use dekh sakta hai); `b64_json` mile toh seedha save, `url`
@@ -49,11 +59,23 @@ import java.util.concurrent.TimeUnit
  * Asal natija roop waisa ka waisa: `{"success", "image",
  * "modality", "error", "error_type"}` — yaha Kotlin ke `ToolJson`
  * wale `success` nishan ke saath.
+ *
+ * §12 providers (PARITY_LIST §12): `image_gen.provider` config me
+ * set ho toh call us provider ko jati hai (OpenAI / OpenAI-Codex /
+ * xAI / FAL / Krea / DeepInfra / Meta-AI / OpenRouter / Nous —
+ * `plugins/ImageGen*.kt`); unset ho toh yahi purana generic
+ * OpenAI-compatible rasta chalta hai (chune hue chat provider ke
+ * `/images/generations` par).
  */
 class ImageGenerateTool(
     private val providerKeyStore: ProviderKeyStore,
     private val providerConfigStore: ProviderConfigStore,
-    private val fileToolsRoot: File
+    private val fileToolsRoot: File,
+    /** `image_gen.*` config — null ho toh §12 routing band (purana vyavhaar). */
+    private val imageGenConfig: ImageGenConfig? = null,
+    /** Keystore secrets — null ho toh Keystore se banaya jata hai. */
+    private val imageGenSecrets: ImageGenSecrets? = null,
+    private val imageGenHttp: ImageGenHttp = OkHttpImageGenHttp()
 ) : ToolHandler {
 
     override val name: String = "image_generate"
@@ -84,8 +106,55 @@ class ImageGenerateTool(
      * dikhe — bina key ke model ise bula hi nahi sakta.
      */
     override fun isAvailable(): Boolean {
+        val configured = imageGenConfig?.string(null, "provider")?.trim()?.takeIf { it.isNotEmpty() }
+        if (configured != null) {
+            val registry = imageGenRegistry() ?: return false
+            return registry.find(configured)?.let {
+                try {
+                    it.isAvailable()
+                } catch (e: Exception) {
+                    false
+                }
+            } ?: false
+        }
         val profile = selectedProfile() ?: return false
         return !providerKeyStore.getApiKey(profile.id).isNullOrBlank()
+    }
+
+    /** §12 registry (lazy) — config + secrets + store se banta hai. */
+    private var cachedRegistry: com.hermes.agent.plugins.ImageGenRegistry? = null
+
+    private fun imageGenRegistry(): com.hermes.agent.plugins.ImageGenRegistry? {
+        val config = imageGenConfig ?: return null
+        cachedRegistry?.let { return it }
+        val secrets = imageGenSecrets ?: KeystoreImageGenSecrets(
+            providerKeyStore, CodexOAuth(providerKeyStore)
+        )
+        val store = ImageGenImageStore(File(fileToolsRoot, "images"))
+        val chatBaseUrls = mapOf(
+            "openai" to (ProviderRegistry.find("openai")?.let {
+                providerConfigStore.resolveBaseUrl(it)
+            } ?: ""),
+            "openrouter" to (ProviderRegistry.find("openrouter")?.let {
+                providerConfigStore.resolveBaseUrl(it)
+            } ?: ""),
+            "nous" to (ProviderRegistry.find("nous")?.let {
+                providerConfigStore.resolveBaseUrl(it)
+            } ?: "")
+        ).filterValues { it.isNotBlank() }
+        val registry = buildImageGenRegistry(
+            secrets, config, imageGenHttp, store, fileToolsRoot, chatBaseUrls = chatBaseUrls
+        )
+        cachedRegistry = registry
+        return registry
+    }
+
+    /** Tool schema wala ratio ("1:1" jaisa) → semantic aspect (landscape/square/portrait). */
+    private fun semanticAspect(ratio: String): String = when (ratio.trim()) {
+        "1:1" -> "square"
+        "16:9", "4:3", "3:2" -> "landscape"
+        "9:16" -> "portrait"
+        else -> resolveAspectRatio(ratio)
     }
 
     override suspend fun execute(argsJson: String): String = withContext(Dispatchers.IO) {
@@ -93,16 +162,41 @@ class ImageGenerateTool(
         val prompt = with(ToolJson) { args.string("prompt") }
             ?.trim()?.takeIf { it.isNotBlank() }
             ?: return@withContext ToolJson.error("prompt is required")
-        // Edit/reference abhi nahi — saaf galti (asal edit_endpoint
-        // wala rasta §12 ke image providers ke saath baad me).
-        val hasEditSource = with(ToolJson) { args.string("image_url") }
-            ?.trim()?.isNotBlank() == true ||
-            (args["reference_image_urls"] as? JsonArray)?.isNotEmpty() == true
-        if (hasEditSource) {
-            return@withContext ToolJson.error(
-                "image edit/reference abhi nahi hai — sirf text-to-image chalta hai " +
-                    "(edit endpoint §12 ke image providers ke saath baad me)"
+        // §12 provider chuna ho toh usi ko call jati hai (asal
+        // `_dispatch_to_plugin_provider` jaisa).
+        val configuredProvider = imageGenConfig?.string(null, "provider")
+            ?.trim()?.takeIf { it.isNotEmpty() }
+        if (configuredProvider != null) {
+            val registry = imageGenRegistry()
+            val provider = registry?.find(configuredProvider)
+                ?: return@withContext ToolJson.error(
+                    "image_gen.provider '$configuredProvider' pehchana nahi gaya — " +
+                        "OpenAI / OpenAI-Codex / xAI / FAL / Krea / DeepInfra / Meta-AI / OpenRouter / Nous me se chuno"
+                )
+            val aspectRatio = with(ToolJson) { args.string("aspect_ratio", "1:1") }
+                ?.trim()?.takeIf { it.isNotBlank() } ?: "1:1"
+            val kwargs = LinkedHashMap<String, Any?>()
+            with(ToolJson) { args.int("seed") }?.let { kwargs["seed"] = it }
+            with(ToolJson) { args.bool("upscale", false) }.let { kwargs["upscale"] = it }
+            with(ToolJson) { args.int("num_images", 1) }?.let { kwargs["num_images"] = it }
+            val request = ImageGenRequest(
+                prompt = prompt,
+                aspectRatio = semanticAspect(aspectRatio),
+                imageUrl = with(ToolJson) { args.string("image_url") }?.trim()?.takeIf { it.isNotBlank() },
+                referenceImageUrls = (args["reference_image_urls"] as? JsonArray)
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?.filter { it.isNotBlank() },
+                model = with(ToolJson) { args.string("model") }?.trim()?.takeIf { it.isNotBlank() },
+                kwargs = kwargs
             )
+            val result = try {
+                provider.generate(request)
+            } catch (e: Exception) {
+                return@withContext ToolJson.error(
+                    "Image generation fail: ${e.message ?: e::class.simpleName}"
+                )
+            }
+            return@withContext result.toJsonString()
         }
         val numImages = (with(ToolJson) { args.int("num_images", 1) } ?: 1)
             .coerceIn(1, 4)
