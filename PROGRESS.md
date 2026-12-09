@@ -5,6 +5,65 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~18:00 IST)
+
+- **Is run — watchdog (mission loop mara mila, dobara chalaya) + 4 flips + Feishu tools ka code:**
+  PARITY_LIST ginati ab **✅ 124, 🔨 66, 🚫 15 — KUL 205** (line-ginati se
+  jaancha: grep 125/67/16 minus 3 legend lines 10–12; final table ke
+  section sums bhi 124/66/15; top table + "Baaki 66" + §6 tally 40/12/5 +
+  §10 tally 5/3/0 + KUL row sab milaye).
+  - **Watchdog — VM restart NAHI hua** (uptime 3:52, boot ~08:33 UTC —
+    13th restart hi); **mission loop MARA mila** (aakhri ROUND START
+    12:05:08 UTC, ROUND END nahi, koi process nahi — bina restart ke
+    mara, wajah saaf nahi) — dobara chalaya (bash 57652 / claude 57655,
+    ROUND START 12:25:57 UTC, alag exec se `ps` dekh kar zinda confirm).
+    17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya.
+    Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **4 flips (code pehle se tha, oracle dobara + CI green dekh kar):**
+    `x_search` (§6a — oracle 45/45 + 11 kt checks dobara MATCH;
+    `tools/XSearchTool.kt`, HermesApp wiring; CI run 48299539621
+    SUCCESS), §12 web search providers (oracle 42/42 + 8 kt checks
+    dobara MATCH; `tools/WebSearchProviders.kt` — 11 backend classes,
+    koi stub/TODO nahi; wahi CI run SUCCESS), §6 checkpoint manager +
+    §10 blueprints/suggestions (oracle 42/42 dobara ALL-CHECKS-PASSED;
+    `tools/CheckpointManager.kt` + `cron/CronBlueprints.kt`, commit
+    6993eea; CI run 48301203834 SUCCESS).
+  - **Feishu tools ka CODE (5 tools, §6a) — line 🔨 hi (CI green ke baad
+    ✅ hoga, agle run me flip karna):** `tools/FeishuTools.kt` (naya) +
+    `tools/Toolsets.kt` (FEISHU_DOC/FEISHU_DRIVE + API_SERVER/ALL) +
+    `HermesApp` wiring (`FeishuTools.all(FeishuClient(...))`).
+    Asal `feishu_doc_tool.py` + `feishu_drive_tool.py` + `feishu_lark.py`
+    ka port — lark_oapi SDK nahi (Android par hai hi nahi), seedha REST
+    (OkHttp): tenant token `POST .../tenant_access_token/internal/`
+    (app_id/app_secret Keystore slots `feishu_app_id` /
+    `feishu_app_secret`, koi default nahi; token memory-cache,
+    expire-60s); URI/query kram/body aakaar/galti sandesh asal jaisi.
+    ✅ **ORACLE MATCH: 33/33 cases + 9 kt checks** (`notes/feishu_test/`
+    — stub `lark_oapi` + fake client par asal Python handlers vs
+    fake `FeishuHttp` par asal Kotlin tools; schemas, stripping,
+    `page_size`/`is_whole`/`page_token` kram, 1069302 galti samet).
+    Oracle ne 2 asli galtiyan pakdi aur sudhari: (1) asal `flag_success`
+    no-op hai — `tool_result(success=True, data=data)` me `data=`
+    positional param ko bharta hai, `success=True` chup-chaap kho jata
+    hai — writes bhi seedha data JSON lautate hain (Kotlin pehle
+    galat `success+data` bana raha tha); (2) `paged_whole_token` test
+    me `is_whole` extra handler lambda se aata hai, seedhe
+    `_paged_queries` call se nahi.
+  - **Loop se takraav nahi:** uska naya round 12:25:57 UTC se providers
+    + capabilities + skills guard + browser tools par hai (uncommitted:
+    20+ provider clients, Capabilities.kt, SkillsGuard.kt,
+    BrowserBack/Cdp, assets/skills) — un files ko haath nahi lagaya.
+    Loop ne is beech a1a9620 push kiya (§7 Skills guard + linter —
+    uski line ka flip uske CI 48303157644 green ke baad woh karega).
+    Meri HermesApp.kt/Toolsets.kt diff sirf meri hai (jaanch kar commit
+    kiya). ⚠️ Stale prose (ginati wali tables sahi hain): §6 intro
+    "40 tools" aur "Sabse bade khaali ilaake" item 3 (tool guardrails
+    "sab baaki" — ab ✅ hai) purane hain.
+  - **Agli baari:** is commit ki CI green hote hi Feishu line ✅ karna;
+    phir §6 manage_connections/send_message/react_to_message ya §11
+    slash commands — jo loop na kar raha ho, dekh kar. WAITING_USER:
+    kuch nahi.
+
 ## Haal (2026-12-09 ~16:15 IST)
 
 - **Is run — watchdog (VM 13th restart) + §6a "Approval ke dusre roop" ✅:**

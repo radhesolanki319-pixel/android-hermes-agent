@@ -101,6 +101,8 @@ import com.hermes.agent.tools.VideoGenerateTool
 import com.hermes.agent.tools.XaiVideoEditTool
 import com.hermes.agent.tools.XaiVideoExtendTool
 import com.hermes.agent.tools.XSearchTool
+import com.hermes.agent.tools.FeishuClient
+import com.hermes.agent.tools.FeishuTools
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
@@ -486,6 +488,7 @@ class HermesApp : Application() {
             registry.register(XaiVideoEditTool(providerKeyStore, providerConfigStore))
             registry.register(XaiVideoExtendTool(providerKeyStore, providerConfigStore))
             registry.register(XSearchTool(providerKeyStore, providerConfigStore))
+            registry.registerAll(FeishuTools.all(FeishuClient(providerKeyStore)))
             // Kanban tools — stub implementation (full TODO list + database backing coming)
             registry.register(KanbanShowTool())
             // Delegation — PARITY_LIST §1: child agent factory

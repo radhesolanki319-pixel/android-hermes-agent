@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **120** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **70** |
+| ✅ HAI (native me ban chuke) | **124** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **66** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 70
+session, tools, skills padhna, persona, cron, chat screen. Baaki 66
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -41,7 +41,7 @@ gaye hain — §5 aur §12.)
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — Codex Responses (code ban gaya, CI jaanch baaki), Gemini/Bedrock adapters, tool guardrails — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
-5. **Plugins ka poora sansar** — image/video banana, web search ke 11 providers, MCP — sab baaki (Kanban tools mission loop ne bana liye hain — §6a).
+5. **Plugins ka poora sansar** — image/video banana, MCP — sab baaki (web search ke 11 providers ban gaye hain; Kanban tools mission loop ne bana liye hain — §6a).
 
 ---
 
@@ -193,14 +193,14 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
 - 🔨 `react_to_message` tool
 - 🔨 Discord tools (`discord`, `discord_admin` toolsets)
-- 🔨 Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment
+- 🔨 Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — **code ban gaya (is run me):** `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); **CI green ke baad ✅ hoga**
 - 🔨 Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker
-- 🔨 `x_search` (X/Twitter khoj, xAI se)
+- ✅ `x_search` (X/Twitter khoj, xAI se) — `tools/XSearchTool.kt` (asal `x_search_tool.py` ka port — X Responses API, filters/citations/degraded, retries; oracle 45/45 + 11 kt checks, is run me dobara chalaya — MATCH; HermesApp wiring; CI run 48299539621 SUCCESS)
 - 🔨 MCP tools (bahari MCP servers ke auzaar — §13)
 - 🚫 `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi
 - 🚫 Setup/tour/tip wale GUI tools (setup_choose, start_chat, show_tip) — wajah: desktop GUI ke onboarding auzaar hain; phone app me yeh kaam app ke apne UI se hoga, tool ke roop me inka astitva nahi banta
 - 🔨 Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`)
-- 🔨 Checkpoint manager (file badlav ke checkpoint, galti par undo — `tools/checkpoint_*.py`)
+- ✅ Checkpoint manager (file badlav ke checkpoint, galti par undo — `tools/checkpoint_*.py`) — `tools/CheckpointManager.kt` (file-copy snapshot store, safe-restore ledger, CheckpointTool + FileTools/HermesAgent/HermesApp wiring) + `notes/checkpoint_blueprint_test/` (42/42 checks, is run me dobara chalaya — ALL-CHECKS-PASSED); CI run 48301203834 SUCCESS
 - ✅ Approval ke dusre roop: smart approval, yolo mode, gateway par intezaar wala approval (`tools/approval_*.py` ki family) — `tools/SmartApproval.kt` (guardian LLM, strip/verdict/prompts byte-identical) + `tools/YoloMode.kt` (toggle/restore/transfer, persist live flip se pehle) + `tools/GatewayApprovalWait.kt` (coalescing, FIFO/by-id/all, withdraw, #112548 late-choice) + `tools/ApprovalGate.kt` rewrite (MANUAL/SMART/OFF, session/always allowlists, timeoutMs ab approvals.timeout se judta hai) + `/v1/approvals` routes (`gateway/HermesApiServer.kt`, HermesApp wiring); oracle `notes/approval_variants_test/` 56/56 + 11/11 kt checks; CI run 48277898770 SUCCESS
 
 ### 6b. Android tools (`tools/android_tools.py` — kul **15** tools)
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 38, 🔨 14, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 40, 🔨 12, 🚫 5**
 
 ---
 
@@ -301,10 +301,10 @@ jisse app khud baat karti hai.
 - ✅ Kaam ka nateeja notification me — `cron/CronRunner.kt`
 - 🔨 Nateeje ki delivery messaging platforms par (Telegram aadi par bhejna — `cron/scheduler_delivery*.py`)
 - 🔨 Cron ke saath script chalana (`cron/scheduler_script.py`)
-- 🔨 Blueprints / suggestions (taiyaar cron sujhaav — `cron/blueprint_*.py`, `suggestion_*.py`)
+- ✅ Blueprints / suggestions (taiyaar cron sujhaav — `cron/blueprint_*.py`, `suggestion_*.py`) — `cron/CronBlueprints.kt` (16 blueprints, fill/resolve/renderers, CronSuggestions store + 4 starters, CronBlueprintTool) + `notes/checkpoint_blueprint_test/` (42/42 checks, is run me dobara chalaya — ALL-CHECKS-PASSED); CI run 48301203834 SUCCESS
 - 🔨 Cron provider plugin (Chronos — `plugins/cron_providers/chronos`)
 
-**Ilaaka ginati: 8 hisse — ✅ 4, 🔨 4, 🚫 0**
+**Ilaaka ginati: 8 hisse — ✅ 5, 🔨 3, 🚫 0**
 
 ---
 
@@ -336,7 +336,7 @@ jisse app khud baat karti hai.
 - 🔨 Image generation providers — **kul 8**: OpenAI, OpenAI-Codex, xAI, fal, Krea, DeepInfra, Meta-AI, OpenRouter (`plugins/image_gen/`)
 - 🔨 Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`)
 - 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
-- 🔨 Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`)
+- ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
 - 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar)
 - 🔨 Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`)
 - 🔨 Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`)
@@ -346,7 +346,7 @@ jisse app khud baat karti hai.
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
 - 🔨 Context engine plugin (`plugins/context_engine/`)
 
-**Ilaaka ginati: 13 hisse — ✅ 2, 🔨 11, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 3, 🔨 10, 🚫 0**
 
 ---
 
@@ -399,18 +399,18 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 38 | 14 | 5 |
+| 6. Tools | 57 | 40 | 12 | 5 |
 | 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
-| 10. Cron | 8 | 4 | 4 | 0 |
+| 10. Cron | 8 | 5 | 3 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
-| 12. Plugins | 13 | 2 | 11 | 0 |
+| 12. Plugins | 13 | 3 | 10 | 0 |
 | 13. MCP | 3 | 0 | 3 | 0 |
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **120** | **70** | **15** |
+| **KUL** | **205** | **124** | **66** | **15** |
 
 ---
 

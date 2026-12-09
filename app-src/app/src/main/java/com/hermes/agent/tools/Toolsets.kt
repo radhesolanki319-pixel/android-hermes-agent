@@ -81,6 +81,12 @@ object Toolsets {
     /** X khoj wala auzaar (`x_search` — PARITY_LIST §6a; asal toolset naam bhi `x_search` hai). */
     const val X_SEARCH = "x_search"
 
+    /** Feishu doc wala auzaar (`feishu_doc_read` — PARITY_LIST §6a; asal toolset naam bhi `feishu_doc` hai). */
+    const val FEISHU_DOC = "feishu_doc"
+
+    /** Feishu drive comments wale auzaar (`feishu_drive_*` — PARITY_LIST §6a; asal toolset naam bhi `feishu_drive` hai). */
+    const val FEISHU_DRIVE = "feishu_drive"
+
     /** Delegation wale auzaar (`delegate_task` — PARITY_LIST §1; asal toolset naam bhi `delegation` hai). */
     const val DELEGATION = "delegation"
 
@@ -132,9 +138,12 @@ object Toolsets {
      * children ke liye yeh toolset khud strip ho jata hai).
      * PARITY_LIST §6a (`x_search`): `x_search` bhi yaha hai — model
      * X (Twitter) par current discussion khoj sake (xAI key hone par).
+     * PARITY_LIST §6a (feishu): `feishu_doc` aur `feishu_drive` bhi
+     * yaha hain — model Feishu document padhe aur us par comments
+     * dekhe/jawaab de (Feishu app credentials hone par).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE)
 }

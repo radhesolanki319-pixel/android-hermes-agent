@@ -1,0 +1,42 @@
+CASE|doc_read_ok|{"result":{"success":true,"content":"Hello doc"},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/docx/v1/documents/doctoken123/raw_content","body":null}}
+CASE|doc_read_empty|{"result":{"success":true,"content":""},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/docx/v1/documents/doctoken123/raw_content","body":null}}
+CASE|doc_read_api_error|{"result":{"success":false,"error":"Failed to read document: code=230002 msg=document not found"},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/docx/v1/documents/nope/raw_content","body":null}}
+CASE|doc_read_missing_token|{"result":{"success":false,"error":"doc_token is required"},"request":null}
+CASE|doc_read_no_client|{"result":{"success":false,"error":"Feishu client not available (not in a Feishu comment context)"},"request":null}
+CASE|list_comments_ok|{"result":{"items":[{"comment_id":"c1"}],"has_more":false,"page_token":""},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments?file_type=docx&user_id_type=open_id&page_size=100","body":null}}
+CASE|list_comments_paged|{"result":{"items":[],"has_more":true,"page_token":"nxt"},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments?file_type=docx&user_id_type=open_id&page_size=50&is_whole=true&page_token=tok%20123","body":null}}
+CASE|list_comments_filetype|{"result":{"items":[]},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments?file_type=doc&user_id_type=open_id&page_size=25","body":null}}
+CASE|list_comments_missing|{"result":{"success":false,"error":"file_token is required"},"request":null}
+CASE|list_comments_no_client|{"result":{"success":false,"error":"Feishu client not available"},"request":null}
+CASE|list_comments_api_error|{"result":{"success":false,"error":"List comments failed: code=1254001 msg=file not found"},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments?file_type=docx&user_id_type=open_id&page_size=100","body":null}}
+CASE|list_comments_none_code|{"result":{"success":false,"error":"List comments failed: code=None msg=file not found"},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments?file_type=docx&user_id_type=open_id&page_size=100","body":null}}
+CASE|list_replies_ok|{"result":{"items":[{"comment_id":"r1"}]},"request":{"method":"GET","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments/c1/replies?file_type=docx&user_id_type=open_id&page_size=100","body":null}}
+CASE|list_replies_missing|{"result":{"success":false,"error":"file_token and comment_id are required"},"request":null}
+CASE|reply_ok|{"result":{"comment_id":"r1"},"request":{"method":"POST","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments/c1/replies?file_type=docx","body":{"content":{"elements":[{"type":"text_run","text_run":{"text":"thanks!"}}]}}}}
+CASE|reply_missing_content|{"result":{"success":false,"error":"file_token, comment_id, and content are required"},"request":null}
+CASE|reply_api_error|{"result":{"success":false,"error":"Reply comment failed: code=1069302 msg=not a local comment"},"request":{"method":"POST","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/comments/c1/replies?file_type=docx","body":{"content":{"elements":[{"type":"text_run","text_run":{"text":"hi"}}]}}}}
+CASE|add_ok|{"result":{"comment_id":"c9"},"request":{"method":"POST","url":"https://open.feishu.cn/open-apis/drive/v1/files/tok123/new_comments","body":{"file_type":"docx","reply_elements":[{"type":"text","text":"hello"}]}}}
+CASE|add_missing|{"result":{"success":false,"error":"file_token and content are required"},"request":null}
+CASE|schema_doc|{"description":"Read the full content of a Feishu/Lark document as plain text. Useful when you need more context beyond the quoted text in a comment.","parameters":{"type":"object","properties":{"doc_token":{"type":"string","description":"The document token (from the document URL or comment context)."}},"required":["doc_token"]}}
+CASE|schema_list|{"description":"List comments on a Feishu document. Use is_whole=true to list whole-document comments only.","parameters":{"type":"object","properties":{"file_token":{"type":"string","description":"The document file token."},"file_type":{"type":"string","description":"File type (default: docx).","default":"docx"},"is_whole":{"type":"boolean","description":"If true, only return whole-document comments.","default":false},"page_size":{"type":"integer","description":"Number of comments per page (max 100).","default":100},"page_token":{"type":"string","description":"Pagination token for next page."}},"required":["file_token"]}}
+CASE|schema_replies|{"description":"List all replies in a comment thread on a Feishu document.","parameters":{"type":"object","properties":{"file_token":{"type":"string","description":"The document file token."},"comment_id":{"type":"string","description":"The comment ID to list replies for."},"file_type":{"type":"string","description":"File type (default: docx).","default":"docx"},"page_size":{"type":"integer","description":"Number of replies per page (max 100).","default":100},"page_token":{"type":"string","description":"Pagination token for next page."}},"required":["file_token","comment_id"]}}
+CASE|schema_reply|{"description":"Reply to a local comment thread on a Feishu document. Use this for local (quoted-text) comments. For whole-document comments, use feishu_drive_add_comment instead.","parameters":{"type":"object","properties":{"file_token":{"type":"string","description":"The document file token."},"comment_id":{"type":"string","description":"The comment ID to reply to."},"content":{"type":"string","description":"The reply text content (plain text only, no markdown)."},"file_type":{"type":"string","description":"File type (default: docx).","default":"docx"}},"required":["file_token","comment_id","content"]}}
+CASE|schema_add|{"description":"Add a new whole-document comment on a Feishu document. Use this for whole-document comments or as a fallback when reply_comment fails with code 1069302.","parameters":{"type":"object","properties":{"file_token":{"type":"string","description":"The document file token."},"content":{"type":"string","description":"The comment text content (plain text only, no markdown)."},"file_type":{"type":"string","description":"File type (default: docx).","default":"docx"}},"required":["file_token","content"]}}
+CASE|paged_default|[["file_type","docx"],["user_id_type","open_id"],["page_size","100"]]
+CASE|paged_whole_token|[["file_type","docx"],["user_id_type","open_id"],["page_size","50"],["is_whole","true"],["page_token","tok 123"]]
+CASE|paged_string_size|[["file_type","docx"],["user_id_type","open_id"],["page_size","25"]]
+CASE|filetype_missing|"docx"
+CASE|filetype_empty|"docx"
+CASE|filetype_doc|"doc"
+CASE|pagesize_missing|"100"
+CASE|pagesize_int|"50"
+CASE|pagesize_str|"25"
+kt_check|token-parse=ok
+kt_check|token-error=ok
+kt_check|api-parse=ok
+kt_check|api-unparseable=ok
+kt_check|token-cached=ok
+kt_check|availability=ok
+kt_check|toolsets=ok
+kt_check|all-names=ok
+kt_check|error-text-none=ok
