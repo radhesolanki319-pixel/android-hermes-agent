@@ -2272,3 +2272,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Dono copies HEAD se wapas laayi gayi: **149 ✅ / 41 🔨 / 15 🚫 = 205**, dono ek jaise. Bina-CI flips (Telegram, WhatsApp, Discord, Slack, ntfy, Signal, Chronos) — sab wapas 🔨. Flip sirf tab hoga jab CI sach me green ho (billing block ke baad).
 - Pending flips ab bhi 12: §9 x7 + §13 MCP + §10 Chronos + §12 Context engine + §6c SSH + §12 Langfuse.
 - Loop zinda hai (bash 141682, ROUND START 22:25 UTC). 7-gateway-adapters worker abhi bhi chal raha hai (chain).
+
+## 2026-12-10 ~04:17 IST — §9 gateway adapters committed; CI abhi bhi band (14 dead runs)
+- 7 gateway adapters commit ho gaye (48 files, 16,853 lines — Signal, BlueBubbles, Weixin, WhatsApp Cloud seam, Yuanbao, QQBot, Webhook; worker jaanch: harness compile saaf, 646/646 fixture checks). Weixin ke baare me asal: Official Account/XML nahi, Tencent iLink Bot API hai (QR login, long-poll).
+- Uska CI run 48423290290 bhi wahi infra fail (3s, runner nahi mila, 0 steps) — kul 14 lagatar dead runs. §9 ab poora code ho gaya hai (8/8 hisse) — saare flips CI recovery par atke hain.
+- Chain: §14 ACP/editor bridge ka worker chal raha hai (§9 ke baad ka agla hissa).
