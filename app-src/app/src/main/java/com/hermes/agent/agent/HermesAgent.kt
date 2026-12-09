@@ -29,6 +29,7 @@ import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.TodoStore
 import com.hermes.agent.tools.TodoTool
+import com.hermes.agent.tools.ToolJson
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.Toolsets
 import kotlinx.coroutines.CancellationException
@@ -48,6 +49,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
@@ -127,6 +129,12 @@ data class TurnResult(
      * agle user turn ke roop me bhejti hai (Ralph loop).
      */
     val goalDecision: GoalDecision? = null,
+    /**
+     * §1 tool guardrails — turn guardrail halt par ruka ho toh us
+     * faisle ki jaankari (asal finalizer ka `result["guardrail"]`);
+     * warna null.
+     */
+    val guardrailHalt: GuardrailHaltInfo? = null,
     val inputTokens: Long = 0,
     val outputTokens: Long = 0
 )
@@ -255,7 +263,19 @@ class HermesAgent(
      * service-account JSON / ready token se call ke samay
      * mint hota hai, project/region sirf user ke config /
      * SA JSON / base URL se। */
-    private val vertexClient: VertexClient = VertexClient()
+    private val vertexClient: VertexClient = VertexClient(),
+    /** §1 tool guardrails — `tool_loop_guardrails` config (asal
+     * `ToolCallGuardrailConfig.from_mapping` wala roop); na ho toh
+     * asal defaults: warnings on, hard stop sirf unattended
+     * (cron) platform par default on, loop caps 50/50. */
+    private val toolGuardrailConfig: ToolCallGuardrailConfig? = null,
+    /** §1 verify hooks — `agent` config hissa (`max_verify_nudges`
+     * / `verify_guidance` ke liye); na ho toh asal defaults. */
+    private val verifyHooksConfig: Map<String, Any?>? = null,
+    /** §1 pre_verify hook — plugin ka continue-message dene wala;
+     * na ho toh gate kabhi nahi chalta (asal `has_hook("pre_verify")`
+     * ke jhooth jaisa) aur rukne wala jawab seedha final hota hai. */
+    private val preVerifyHook: PreVerifyHook? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -594,6 +614,23 @@ class HermesAgent(
         // ke andar hi rehti hai); galti ki kisam natije me darj hoti hai.
         val emptyGuard = EmptyResponseGuard()
         var lastErrorKind: String? = null
+        // §1 tool guardrails — har turn ka apna controller (asal
+        // turn_context ka `reset_for_turn` wala niyam: streaks aur
+        // caps turn ke saath reset hote hain) + turn ki halt /
+        // file-mutation haalat. Config na diya gaya ho toh platform
+        // ke hisaab se asal defaults bante hain (cron = unattended
+        // → hard stop default on; baaki attended → warn-only).
+        val guardrailPlatform = guardrailPlatformFor(request.source)
+        val toolGuardrails = ToolCallGuardrailController(
+            toolGuardrailConfig
+                ?: ToolCallGuardrailConfig.fromMapping(null, guardrailPlatform)
+        )
+        val guardrailState = GuardrailTurnState()
+        // §1 verify hooks — pre_verify gate ki koshish-ginati (turn
+        // ke andar reset) aur budget-khatm fallback ke liye rakha
+        // interim jawab.
+        var preVerifyAttempts = 0
+        var pendingVerificationResponse: ChatMessage? = null
         // §1 MoA — guidance turn me ek hi baar banti hai (asal
         // user_turn cadence); `moaChecked` ke baad dobara koshish
         // nahi hoti, chahe MoA band ho ya fan-out fail ho gaya ho.
@@ -859,6 +896,37 @@ class HermesAgent(
             // 5c) Tool round — model ne auzaar mange toh chalao.
             val toolCalls = reply.toolCalls
             if (toolCalls.isNullOrEmpty()) {
+                // §1 verify hooks — pre_verify gate (asal
+                // turn_stop_gates): is turn code edit landed hua ho
+                // aur plugin hook continue-message de toh jawab
+                // interim bankar rehta hai (upar save ho chuka hai),
+                // synthetic user nudge judta hai aur turn aage
+                // badhta hai. Hook na ho / seema khatm ho toh gate
+                // band — jawab bilkul pehle jaisa final.
+                val verifyNudge = PreVerifyGate.nudge(
+                    hook = preVerifyHook,
+                    sessionId = sessionId,
+                    platform = guardrailPlatform,
+                    model = resolved.model,
+                    attempt = preVerifyAttempts,
+                    finalResponse = assistantMessage.content ?: "",
+                    changedPaths = guardrailState.mutationPaths,
+                    config = verifyHooksConfig
+                )
+                if (verifyNudge != null) {
+                    preVerifyAttempts++
+                    pendingVerificationResponse = assistantMessage
+                    messages += ChatMessageDto(role = "user", content = verifyNudge)
+                    sessionDao.insertMessage(
+                        MessageEntity(
+                            sessionId = sessionId,
+                            role = "user",
+                            content = verifyNudge,
+                            timestamp = nowSeconds()
+                        )
+                    )
+                    continue
+                }
                 finalMessage = assistantMessage
                 break
             }
@@ -868,7 +936,13 @@ class HermesAgent(
             var toolCallCount = 0
             for (call in toolCalls) {
                 currentCoroutineContext().ensureActive()
-                val result = runToolCall(sessionId, call)
+                // §1 tool guardrails — dispatch guardrail parat ke
+                // saath (before_call block / after_call guidance /
+                // identical-call stub); ApprovalGate registry ke
+                // andar apni jagah par hi rehta hai.
+                val result = runToolCallWithGuardrails(
+                    sessionId, call, toolGuardrails, guardrailState
+                )
                 toolCallCount++
                 // §1 background review ke nudge counters (asal
                 // tool_executor.py ke reset): skill_manage chale toh
@@ -899,6 +973,29 @@ class HermesAgent(
             sessionDao.incrementCounts(sessionId, toolIncrement = toolCallCount)
             // Tool kamyabi par bhi khaali-jawab streak saaf (guard ka niyam).
             emptyGuard.resetStreak()
+            // §1 tool guardrails — halt darj ho toh turn yahi rukta
+            // hai (asal turn_tool_round ka `guardrail_halt` exit):
+            // poora round pehle chala tha, halt uske BAAD lagta hai
+            // aur aakhri jawab controlled-halt wala text banta hai.
+            val haltDecision = guardrailState.haltDecision
+            if (haltDecision != null) {
+                val haltDto = ChatMessageDto(
+                    role = "assistant",
+                    content = ToolGuardrails.controlledHaltResponse(haltDecision)
+                )
+                messages += haltDto
+                saveAssistantMessage(sessionId, haltDto)
+                finalMessage = haltDto.toChatMessage()
+                break
+            }
+        }
+
+        // §1 verify hooks — budget khatm ho jaye aur pre_verify gate
+        // ne jawab interim rakha ho toh wahi jawab final banta hai
+        // (asal finalizer ka pending-verification fallback); model
+        // ki galti (failure) ho toh woh raasta nahi badalta.
+        if (finalMessage == null && failure == null && pendingVerificationResponse != null) {
+            finalMessage = pendingVerificationResponse
         }
 
         // §1 micro-compaction — turn ke baad ek poora exchange rolling
@@ -1031,6 +1128,7 @@ class HermesAgent(
                 promptCacheApplied = cacheApplied,
                 errorKind = lastErrorKind,
                 goalDecision = goalDecision,
+                guardrailHalt = guardrailState.haltDecision?.let { GuardrailHaltInfo.from(it) },
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -1595,6 +1693,129 @@ class HermesAgent(
                 usage = usage
             )
         }
+    }
+
+    /**
+     * §1 tool guardrails — ek turn ki haalat: pehla halt faisla
+     * (asal `_set_tool_guardrail_halt` — pehla jeet-ta hai) aur is
+     * turn landed file mutations ke paths (asal
+     * `_turn_file_mutation_paths`; pre_verify gate yahi khata hai).
+     */
+    private class GuardrailTurnState {
+        var haltDecision: ToolGuardrailDecision? = null
+        val mutationPaths = LinkedHashSet<String>()
+
+        fun recordHalt(decision: ToolGuardrailDecision) {
+            if (decision.shouldHalt && haltDecision == null) {
+                haltDecision = decision
+            }
+        }
+    }
+
+    /**
+     * Session source → asal platform naam (guardrail config ke
+     * non-interactive niyam ke liye): cron unattended hai, delegate
+     * children supervised (attended), baaki app/api surfaces
+     * attended `api_server` jaise.
+     */
+    private fun guardrailPlatformFor(source: String): String = when {
+        source == "cron" -> "cron"
+        source.contains("subagent") || source.contains("delegate") -> "subagent"
+        else -> "api_server"
+    }
+
+    /**
+     * Ek tool call guardrail parat ke saath chalao — asal
+     * tool_executor + run_agent._append_guardrail_observation ka
+     * kram:
+     * 1. `beforeCall` — block ho toh call chalti hi nahi, synthetic
+     *    result jata hai aur halt darj hota hai (blocked calls
+     *    observe NAHI hote).
+     * 2. Asal dispatch ([runToolCall] → registry; ApprovalGate
+     *    andar hi rehta hai).
+     * 3. Landed file mutation ka path darj (pre_verify gate ke
+     *    liye; asal `_record_file_mutation_result`).
+     * 4. `afterCall` + `observeCall` RAW natije par — stub badlav,
+     *    warn/halt guidance, streak-halt guidance, aakhir me notice;
+     *    badla hua natija hi messages/DB me jata hai (asal bhi
+     *    wahi bhejta hai).
+     */
+    private suspend fun runToolCallWithGuardrails(
+        sessionId: String,
+        call: ToolCallDto,
+        guardrails: ToolCallGuardrailController,
+        state: GuardrailTurnState
+    ): String {
+        val toolName = call.function.name
+        val args = ToolJson.parseArgs(call.function.arguments)
+
+        val before = guardrails.beforeCall(toolName, args)
+        if (!before.allowsExecution) {
+            state.recordHalt(before)
+            return ToolGuardrails.toolguardSyntheticResult(before)
+        }
+
+        var result = runToolCall(sessionId, call)
+        val failed = detectToolFailure(toolName, result)
+
+        if ((toolName == "write_file" || toolName == "patch") &&
+            ToolResultClassification.fileMutationResultLanded(toolName, result)
+        ) {
+            val path = with(ToolJson) { args.string("path") }
+            if (!path.isNullOrBlank()) state.mutationPaths += path
+        }
+
+        val decision = guardrails.afterCall(toolName, args, result, failed)
+        val observation = guardrails.observeCall(
+            toolName, args, result, toolCallId = call.id, failed = failed
+        )
+        if (observation.stub != null) {
+            result = observation.stub
+        }
+        if (decision.action == "warn" || decision.action == "halt") {
+            result = ToolGuardrails.appendToolguardGuidance(result, decision)
+        }
+        if (decision.shouldHalt) {
+            state.recordHalt(decision)
+        } else {
+            // observeCall ne identical-call streak / batch-cycle halt uthaya ho sakta hai.
+            val streakHalt = guardrails.haltDecision
+            if (streakHalt != null &&
+                (streakHalt.code == "identical_call_streak_halt" ||
+                    streakHalt.code == "identical_cycle_halt")
+            ) {
+                result = ToolGuardrails.appendToolguardGuidance(result, streakHalt)
+                state.recordHalt(streakHalt)
+            }
+        }
+        if (observation.notice != null) {
+            result = result + "\n\n" + observation.notice
+        }
+        return result
+    }
+
+    /**
+     * App ka apna `is_error` (asal tool_executor ke `failed` jaisa):
+     * `ToolJson.error` ka `{"success": false}` roop aur [runToolCall]
+     * ke saada-text "galti:" sandesh pehle; baaki par guardrail ka
+     * fallback classifier (asal `classify_tool_failure`).
+     */
+    private fun detectToolFailure(toolName: String, result: String): Boolean {
+        val parsed = try {
+            json.parseToJsonElement(result)
+        } catch (e: Exception) {
+            null
+        }
+        if (parsed is JsonObject) {
+            val success = parsed["success"] as? JsonPrimitive
+            if (success != null && !success.isString &&
+                success.content.toBooleanStrictOrNull() == false
+            ) {
+                return true
+            }
+        }
+        if (result.startsWith("galti:")) return true
+        return ToolGuardrails.classifyToolFailure(toolName, result).first
     }
 
     /**
