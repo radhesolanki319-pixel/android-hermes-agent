@@ -72,7 +72,8 @@ fun buildFalPayload(
     required.add("prompt")
     if (edit) {
         val imageParam = meta.editImageParam ?: "image_urls"
-        payload[imageParam] = if (imageParam != "image_urls") imageUrls.first() else imageUrls.toList()
+        val urls = imageUrls ?: emptyList()
+        payload[imageParam] = if (imageParam != "image_urls") urls.first() else urls.toList()
         required.add(imageParam)
     }
     val sizeKey = FAL_SIZE_KEY_BY_STYLE[meta.sizeStyle]
