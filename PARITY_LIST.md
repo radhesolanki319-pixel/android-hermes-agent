@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **132** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **58** |
+| ✅ HAI (native me ban chuke) | **133** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **57** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 58
+session, tools, skills padhna, persona, cron, chat screen. Baaki 57
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -246,10 +246,10 @@ register hain.** Neeche poori list hai.
 - ✅ Skills Hub (online skills khojna aur lagaana — GitHub, ClawHub aadi srot; `tools/skills_hub_*.py`) — `skills/SkillsHub*.kt` (10 files, 4,659 lines: models/state/GitHub/official/sources/ClawHub/skills.sh/search/install/facade; source router order, trust-dedupe, index cache 6h, SSRF-guarded HTTP, lock/taps/audit, quarantine → guard scan → policy → install → ledger + recordInstalled; GitHub token sirf ProviderKeyStore se; asal CLI/library roop — callable facade, HermesApp/UI wiring baaki); CI 48313206826 SUCCESS, 35/35 fixture checks
 - ✅ Skill usage ka hisaab (usage, ledger, provenance — kisne banayi) — `skills/SkillUsageStore.kt` (`.usage.json` ledger, per-file shared lock = flock barabar, `markAgentCreated`) + `skills/SkillProvenance.kt`; wiring: `skill_view` par bumpView+bumpUse (`skills/SkillTool.kt`, canonical naam `SkillManager.findSkill()` se), `skill_manage` create par record_created (learn/agent provenance), patch/edit/write_file/remove_file par bumpPatch, delete par forget (`tools/SkillManageTool.kt`); Hub install + slash-command ke bump call sites unke apne §7 hisso ke saath aayenge (store taiyaar); CI 48304821557 SUCCESS, 21/21 vyavhaar checks
 - ✅ Skills guard / linter (bahar se aayi skill ki jaanch — `tools/skills_guard.py`, `skill_linter.py`) — `skills/SkillsGuard.kt` (poora port: 133 threat patterns, trust/policy matrix — force se bhi na tute hard-block samet, cached scan + provenance) + `skills/SkillLinter.kt` (saare lint rules) + `skills/SkillSecurityScan.kt`; `tools/SkillManageTool.kt` me guarded-write wiring (opt-in `skills.guard_agent_created`, default band); CI 48303157644 SUCCESS, 54/54 vyavhaar checks
-- 🔨 Skill bundles aur skill commands (skill ko seedha bulana)
+- ✅ Skill bundles aur skill commands (skill ko seedha bulana) — `skills/SkillBundles.kt` (skill_bundles.py ka port — YAML bundles, mtime-fingerprint cache, CRUD, bundle invocation message) + `skills/SkillCommands.kt` (skill_commands.py ka port — slash registry, slugify, resolve, stacked max 5, byte-identical markers, describe/extract round-trip, snapshot/diff, preprocessing vars + inline-shell gate, config vars list/dict form); HermesAgent turn-door + HermesApp registration wiring integration kadam me baaki; CI 48319496701 SUCCESS, 70/70 fixture checks
 - ✅ Curator (samay-samay par skills ki safai, duplicate hatana — `hermes_cli/curator.py`) — `skills/SkillCurator.kt` (poora port: state/config, should_run_now, automatic transitions — pinned/cron-referenced suraksha, stale 14d/archive 30d, reactivation; curated report + classification, run report + REPORT.md, cron rewrite, prune/purge/adopt entries; review prompts asal se verbatim) + `skills/SkillLedger.kt` (`.curator_ledger.jsonl` + blob rollback, fail-closed) + `skills/SkillCuratorBackup.kt` (tar.gz snapshots + rollback); trigger wiring (HermesApp construction + LLM fork hook) integration kadam me baaki — deterministic engine poora chalta hai; CI 48310184821 SUCCESS, 50/50 fixture checks
 
-**Ilaaka ginati: 12 hisse — ✅ 8, 🔨 4, 🚫 0**
+**Ilaaka ginati: 12 hisse — ✅ 9, 🔨 3, 🚫 0**
 
 ---
 
@@ -400,7 +400,7 @@ jisse app khud baat karti hai.
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
 | 6. Tools | 57 | 44 | 8 | 5 |
-| 7. Skills | 12 | 8 | 4 | 0 |
+| 7. Skills | 12 | 9 | 3 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **132** | **58** | **15** |
+| **KUL** | **205** | **133** | **57** | **15** |
 
 ---
 
