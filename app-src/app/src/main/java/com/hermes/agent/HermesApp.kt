@@ -108,6 +108,8 @@ import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
 import com.hermes.agent.tools.WebSearchProviders
 import com.hermes.agent.tools.WebSearchTool
+import com.hermes.agent.tools.ReactToMessageTool
+import com.hermes.agent.tools.SessionDaoReactionStore
 import com.hermes.agent.tools.SkillManageTool
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
