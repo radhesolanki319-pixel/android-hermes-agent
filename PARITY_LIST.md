@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **138** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **52** |
+| ✅ HAI (native me ban chuke) | **139** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **51** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 52
+session, tools, skills padhna, persona, cron, chat screen. Baaki 51
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -333,7 +333,7 @@ jisse app khud baat karti hai.
 ## 12. Plugins ka Sansar (`plugins/` — 370 files)
 
 - ✅ Plugin loader/system (Android roop — pehle 🚫 tha) — asal plugins **Python code** hote hain jo import hokar chalte hain; Android roop = Kotlin plugin registry: `plugin.yaml` manifest ka Kotlin roop (`PluginManifest`), bundled plugin-roop hisso ke manifests darj (3 model-provider plugins + `image_gen` + `web/ddgs` backends), disabled-rok hamesha jeet-ti hai, provides-tools/providers index, naye Kotlin plugins ke liye `HermesPlugin.register(ctx)`; agent ko soochi `plugins_list` tool se milti hai — `plugins/PluginRegistry.kt`, `plugins/PluginsListTool.kt`
-- 🔨 Image generation providers — **kul 8**: OpenAI, OpenAI-Codex, xAI, fal, Krea, DeepInfra, Meta-AI, OpenRouter (`plugins/image_gen/`)
+- ✅ Image generation providers — **kul 8**: OpenAI, OpenAI-Codex, xAI, fal, Krea, DeepInfra, Meta-AI, OpenRouter (`plugins/image_gen/`) — `plugins/ImageGenProviders.kt` + `ImageGenKrea.kt` + `ImageGenOpenRouter.kt` + `FalImageGen.kt` + `FalImageCatalog.kt` + `ImageGenContract.kt` + `ImageGenAndroidBindings.kt` + ImageGenerateTool routing; oracle MATCH 129 cases + 15 kt flow checks; HermesApp wiring working tree me baaki (loop ke AssetSkillSeeder hunk ke saath file share hoti hai); CI 48346046717 SUCCESS
 - 🔨 Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`)
 - 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
 - ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
@@ -346,7 +346,7 @@ jisse app khud baat karti hai.
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
 - 🔨 Context engine plugin (`plugins/context_engine/`)
 
-**Ilaaka ginati: 13 hisse — ✅ 4, 🔨 9, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 5, 🔨 8, 🚫 0**
 
 ---
 
@@ -405,12 +405,12 @@ jisse app khud baat karti hai.
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
-| 12. Plugins | 13 | 4 | 9 | 0 |
+| 12. Plugins | 13 | 5 | 8 | 0 |
 | 13. MCP | 3 | 0 | 3 | 0 |
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **138** | **52** | **15** |
+| **KUL** | **205** | **139** | **51** | **15** |
 
 ---
 
