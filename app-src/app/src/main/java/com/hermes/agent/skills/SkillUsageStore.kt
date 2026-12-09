@@ -43,8 +43,10 @@ import java.time.Instant
  * - Telemetry (bump) kabhi fail nahi karta — asal bhi sirf
  *   debug-log karta hai; yaha galti par chup-chaap chhod dete
  *   hain taaki ek counter turn ko na roke.
- * - `seed_record_if_missing` / `reanchor_clock` curator ki
- *   inactivity-clock wali baatein hain — §7 ke saath aayengi.
+ * - `seed_record_if_missing` / `reanchor_clock` curator (§7)
+ *   ke saath yaha aa gaye hain — neeche dekho; eligibility ki
+ *   jaanch ab bhi curator (SkillCurator) ki hai, store sirf
+ *   record-level primitive deta hai.
  */
 @Serializable
 data class SkillUsageRecord(
@@ -252,6 +254,55 @@ class SkillUsageStore(private val skillsRoot: File) {
                     // chup — asal bhi debug-log karke aage badhta hai
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Curator ki inactivity-clock (§7 — SkillCurator inhe bulata hai)
+    // ------------------------------------------------------------------
+
+    /**
+     * Record na ho toh baseline record banao, `first_seen_at`
+     * abhi par — asal `seed_record_if_missing`: skill ki
+     * inactivity ghadi pehli nazar se shuru hoti hai, epoch se
+     * nahi. Record pehle se ho toh kuch nahi hota. Asal wali
+     * curation-eligibility jaanch yaha nahi hai (store ke upar
+     * wali note dekho) — caller (curator) sirf eligible skills
+     * par bulata hai।
+     */
+    suspend fun seedRecordIfMissing(skillName: String) {
+        if (skillName.isBlank()) return
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                try {
+                    val data = loadLocked().toMutableMap()
+                    if (skillName !in data) {
+                        data[skillName] = emptyRecord().copy(firstSeenAt = nowIso())
+                        saveLocked(data)
+                    }
+                } catch (e: Exception) {
+                    // chup — telemetry hai
+                }
+            }
+        }
+    }
+
+    /**
+     * Inactivity ghadi ABHI se dobara bandho, sirf ek baar ke
+     * iraade se (caller ek-baar-wali shart khud dekhta hai) —
+     * asal `reanchor_clock`: `created_at` aur `first_seen_at`
+     * dono abhi ke ho jate hain, aur record galti se stale
+     * pada ho toh wapas active ho jata hai (asal: woh staleness
+     * usi ghadi-bug ki paidayish thi)।
+     */
+    suspend fun reanchorClock(skillName: String) {
+        val now = nowIso()
+        mutate(skillName) { rec ->
+            rec.copy(
+                createdAt = now,
+                firstSeenAt = now,
+                state = if (rec.state == STATE_STALE) STATE_ACTIVE else rec.state
+            )
         }
     }
 
