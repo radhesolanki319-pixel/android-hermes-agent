@@ -17,6 +17,7 @@ import com.hermes.agent.providers.CodexRoutes
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.GeminiNativeClient
+import com.hermes.agent.providers.OAuthCredentialResolver
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.OpenAiClientException
 import com.hermes.agent.providers.ProviderConfigStore
@@ -32,8 +33,12 @@ import com.hermes.agent.tools.TodoStore
 import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.isYoloMode
 import com.hermes.agent.tools.withYoloMode
+import com.hermes.agent.tools.ToolCallTool
+import com.hermes.agent.tools.ToolDescribeTool
 import com.hermes.agent.tools.ToolJson
 import com.hermes.agent.tools.ToolRegistry
+import com.hermes.agent.tools.ToolSearch
+import com.hermes.agent.tools.ToolSearchTool
 import com.hermes.agent.tools.Toolsets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -123,6 +128,8 @@ data class TurnResult(
     val microCompactionApplied: Boolean = false,
     /** Prompt caching (cache_control markers) is turn me laga ho toh true. */
     val promptCacheApplied: Boolean = false,
+    /** §6 tool search — assembly is turn me chali ho toh true. */
+    val toolSearchApplied: Boolean = false,
     /** Galti ki kisam (ErrorClassifier ka FailoverReason naam, ya "repetition_loop") — natije ki report ke liye. */
     val errorKind: String? = null,
     /**
@@ -285,12 +292,33 @@ class HermesAgent(
      * hai (asal `has_middleware` jhooth wala raasta). Registry ho
      * par koi callback darj na ho toh bhi vyavhaar bilkul waisa
      * hi rehta hai. */
-    private val middlewareRegistry: MiddlewareRegistry? = null
+    private val middlewareRegistry: MiddlewareRegistry? = null,
+    /** §6 tool search — BM25 progressive disclosure (asal `tools/
+     * tool_search.py`); null = BAND (purana vyavhaar — saare tools
+     * seedha dikhte hain, koi bridge nahi). §4 config system se
+     * on hoga (asal default "auto" hai — yaha jaan-boojh kar band
+     * rakha hai jab tak toggle na aaye). */
+    private val toolSearchConfig: ToolSearch.ToolSearchConfig? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = false
         explicitNulls = false
+    }
+
+    init {
+        // §6 tool search — bridge tools registry me darj karo (kisi
+        // toolset me nahi, isliye `definitions(toolsets)` me kabhi
+        // seedha nahi dikhte; assembly hi unhe visible defs me jodta
+        // hai). HermesApp ko chhede bina yahi darj hote hain — agent
+        // hi assembly ka malik hai (child agent ko apni registry
+        // milti hai, usme bhi yahi init chalta hai). Dobara darj
+        // karna idempotent hai (register naam se overwrite karta hai).
+        val toolSearchCfg: () -> ToolSearch.ToolSearchConfig =
+            { toolSearchConfig ?: ToolSearch.ToolSearchConfig.DEFAULT_OFF }
+        toolRegistry.register(ToolSearchTool(toolRegistry, toolSearchCfg))
+        toolRegistry.register(ToolDescribeTool(toolRegistry, toolSearchCfg))
+        toolRegistry.register(ToolCallTool(toolRegistry, toolSearchCfg))
     }
 
     /** Ek session par ek samay ek hi turn (FINAL_PLAN §3c — saada lock). */
@@ -308,6 +336,18 @@ class HermesAgent(
      * hai; warna har side-job session ke apne model se hota hai.
      */
     private val auxiliaryModels = AuxiliaryModels(openAiClient, providerConfigStore)
+
+    /**
+     * §5 OAuth credential resolver — OAuth providers (codex / xai /
+     * qwen / copilot) ke taaza access token turn se pehle key slot
+     * me mirror karta hai (asal `resolve_*_runtime_credentials` ka
+     * turn-se-pehle wala refresh). Lazy isliye: bandhne me koi
+     * network nahi, par banane ka kharcha bhi tabhi lage jab turn
+     * aaye.
+     */
+    private val oauthCredentialResolver by lazy {
+        OAuthCredentialResolver(providerKeyStore, providerConfigStore)
+    }
 
     /**
      * §1 MoA (Mixture of Agents) — user ne 2+ reference models
@@ -541,6 +581,19 @@ class HermesAgent(
             }
         }
 
+        // 1c) §5 OAuth — chuna provider OAuth wala ho toh taaza
+        // access token pehle mirror karo (refresh samet), taaki
+        // neeche wala resolve mirrored key utha sake. Fail-open:
+        // OAuth ki gadbad turn NAHI rokti — purana mirrored token
+        // jo hai wahi chalega (title/memory wala hi niyam).
+        try {
+            oauthCredentialResolver.ensureFreshForTurn(
+                request.requestProviderId, session.metadataJson
+            )
+        } catch (e: Exception) {
+            // Fail-open — upar dekho.
+        }
+
         // 2) Model/provider chunav — precedence jaali. Na mile toh turn
         // rukega; user message tab tak DB me NAHI likha jayega.
         val resolved = ModelSelection.resolve(
@@ -687,7 +740,17 @@ class HermesAgent(
 
         // Kadam 5: API server wale toolsets ki definitions hi model ko
         // dikhengi (toolset chhaant — ToolRegistry.definitions(toolsets)).
-        val toolDefinitions = toolRegistry.definitions(Toolsets.API_SERVER)
+        // §6 tool search — assembly on ho toh deferrable tools ki
+        // jagah bridge tools dikhte hain (config null = purana vyavhaar).
+        var toolDefinitions = toolRegistry.definitions(Toolsets.API_SERVER)
+        var toolSearchApplied = false
+        if (toolSearchConfig != null) {
+            val assembled = ToolSearch.assembleToolDefs(
+                toolDefinitions, toolRegistry, toolSearchConfig
+            )
+            toolDefinitions = assembled.toolDefs
+            toolSearchApplied = assembled.activated
+        }
         var iterations = 0
         var totalInput = 0L
         var totalOutput = 0L
@@ -1222,6 +1285,7 @@ class HermesAgent(
                 tier2Applied = tier2Applied,
                 microCompactionApplied = microApplied,
                 promptCacheApplied = cacheApplied,
+                toolSearchApplied = toolSearchApplied,
                 errorKind = lastErrorKind,
                 goalDecision = goalDecision,
                 guardrailHalt = guardrailState.haltDecision?.let { GuardrailHaltInfo.from(it) },
@@ -1239,6 +1303,7 @@ class HermesAgent(
                 tier2Applied = tier2Applied,
                 microCompactionApplied = microApplied,
                 promptCacheApplied = cacheApplied,
+                toolSearchApplied = toolSearchApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
@@ -1254,6 +1319,7 @@ class HermesAgent(
                 tier2Applied = tier2Applied,
                 microCompactionApplied = microApplied,
                 promptCacheApplied = cacheApplied,
+                toolSearchApplied = toolSearchApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
