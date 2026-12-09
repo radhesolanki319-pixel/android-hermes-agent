@@ -1,0 +1,1 @@
+Langfuse plugin: invalid HERMES_LANGFUSE_CAPTURE='bogus', falling back to 'sanitized' (valid: metadata, sanitized, full)
