@@ -72,6 +72,9 @@ object Toolsets {
     /** Video dekhne wale auzaar (`video_analyze` — PARITY_LIST §6a; asal toolset naam bhi `video` hai). */
     const val VIDEO = "video"
 
+    /** Video banane wale auzaar (`video_generate` + `xai_video_edit`/`xai_video_extend` — PARITY_LIST §6a; asal toolset naam bhi `video_gen` hai). */
+    const val VIDEO_GEN = "video_gen"
+
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
@@ -110,9 +113,13 @@ object Toolsets {
      * PARITY_LIST §6a (video): `video` bhi yaha hai — model video
      * dekhe aur uske baare me sawal ka jawab de (chune hue
      * video-capable model se; video_generate family §6a me 🔨 hai).
+     * PARITY_LIST §6a (video_gen): `video_gen` bhi yaha hai — model
+     * video banaye (chune hue provider ke OpenAI-compatible /videos
+     * route se) aur xAI chuna ho toh video edit/extend kare
+     * (video_gen plugin providers §12 baad me).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN)
 }

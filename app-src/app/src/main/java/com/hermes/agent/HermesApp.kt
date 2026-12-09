@@ -47,6 +47,9 @@ import com.hermes.agent.tools.TodoTool
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.TranscribeAudioTool
 import com.hermes.agent.tools.VideoAnalyzeTool
+import com.hermes.agent.tools.VideoGenerateTool
+import com.hermes.agent.tools.XaiVideoEditTool
+import com.hermes.agent.tools.XaiVideoExtendTool
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
@@ -154,6 +157,11 @@ class HermesApp : Application() {
      * PARITY_LIST §6a (video): `video_analyze` bhi — video dekh kar
      * uske baare me batana (chune hue video-capable model se);
      * kul 37 tools.
+     * PARITY_LIST §6a (video_gen): `video_generate` bhi (text-to-video,
+     * chune hue provider ke OpenAI-compatible /videos route se —
+     * job + polling, taiyaar video agent-files/videos me) +
+     * `xai_video_edit`/`xai_video_extend` bhi (sirf xAI chuna ho
+     * toh dikhte hain); kul 40 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -201,6 +209,11 @@ class HermesApp : Application() {
             registry.register(
                 VideoAnalyzeTool(this, openAiClient, providerKeyStore, providerConfigStore)
             )
+            registry.register(
+                VideoGenerateTool(providerKeyStore, providerConfigStore, fileToolsRoot)
+            )
+            registry.register(XaiVideoEditTool(providerKeyStore, providerConfigStore))
+            registry.register(XaiVideoExtendTool(providerKeyStore, providerConfigStore))
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.
