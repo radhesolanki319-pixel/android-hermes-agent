@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **85** (lagbhag 41%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **105** (lagbhag 51%) |
+| ✅ HAI (native me ban chuke) | **86** (lagbhag 41%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **104** (lagbhag 51%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -157,9 +157,9 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **17 toolsets** (file, android, memory, skills,
+hain. Native app me **18 toolsets** (file, android, memory, skills,
 cronjob, session_search, terminal, web, todo, vision, image_gen,
-plugins, clarify, code_execution, tts, transcription, video) aur **39 tools** hain
+plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40 tools** hain
 (jinme `skill_manage` **pura bana hua hai** — create/edit/patch/delete/write_file/remove_file sab support karte hain, approval staging ke saath).
 
 ### 6a. Core tools
@@ -178,7 +178,7 @@ plugins, clarify, code_execution, tts, transcription, video) aur **39 tools** ha
 - ✅ `vision_analyze` (photo samajhna) — `tools/VisionTool.kt` (native fast path: tasveer seedha chune hue vision-capable model ko — URL/file/data: URL, region crop, 1568px downscale, JPEG base64; natija sirf text, pixels history me nahi; key sirf Settings se; video_analyze alag hissa, BAAD ME)
 - ✅ `image_generate` — `tools/ImageGenerateTool.kt` (text-to-image, chune hue provider ke OpenAI-compatible `/images/generations` se; koi default model nahi; tasveer `agent-files/images/` me save; edit/reference abhi nahi — saaf galti; 8 plugin providers §12 baad me)
 - ✅ `video_analyze` — `tools/VideoAnalyzeTool.kt` (video URL/local file → base64 data URL → chune hue video-capable model ko seedha (native path — asal aux-only gate Android me nahi hai); asal MIME map + 50 MB base64 cap + 20 MB chetavni + asal prompt hu-ba-hu; `model` arg ya Settings model, koi default nahi; natija sirf text; `chatCompletionWithVideo` — `providers/OpenAiClient.kt`)
-- 🔨 `video_generate` + `xai_video_edit` + `xai_video_extend`
+- ✅ `video_generate` + `xai_video_edit` + `xai_video_extend` — `tools/VideoGenerateTool.kt` + `tools/XaiVideoTools.kt` (chune provider ke /videos route par banana, poll, download; xAI edit/extend alag tools; VIDEO_GEN toolset; koi key/default model nahi; CI run 48246463155 SUCCESS)
 - ✅ `text_to_speech` — `tools/TextToSpeechTool.kt` (phone ka built-in TextToSpeech engine, `synthesizeToFile` se WAV `agent-files/audio/` me; 4000 chars ke chunks, jumlo ki seema par — kabhi chupchaap kata nahi; speed 0.25–4.0; `instructions` local engine par lagu nahi — saaf likha; cloud providers §11 me baaki)
 - 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family) — **cloud rasta ban gaya:** `tools/TranscribeAudioTool.kt` + `providers/OpenAiClient.kt` (`audioTranscription` — chune hue provider ke `/audio/transcriptions` par multipart upload, model arg zaroori, key sirf Settings se, 25 MB cap) — **baaki:** local whisper / whisper.cpp (on-device binary nahi) + streaming transcription
 - ✅ `todo_list` (kaam ki soochi) — `tools/TodoTool.kt` (in-memory, revisioned, merge/replace, parent nesting, 256 items cap, 4000 chars per item; compression ke baad sakriya list dobara inject — `agent/HermesAgent.kt`)
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 35, 🔨 17, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 36, 🔨 16, 🚫 5**
 
 ---
 
@@ -399,7 +399,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
-| 6. Tools | 57 | 35 | 17 | 5 |
+| 6. Tools | 57 | 36 | 16 | 5 |
 | 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **85** | **105** | **15** |
+| **KUL** | **205** | **86** | **104** | **15** |
 
 ---
 
