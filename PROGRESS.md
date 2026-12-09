@@ -2212,3 +2212,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Telegram CI 48381703124 pehle 22 errors par fail hua: adapter ne MessageChunking/TelegramMarkdown/SendMessageSenders ke helpers import kiye the, par woh 4 files loop ne likhi aur commit hi nahi ki thi — saathi files commit ki (acc08d9). Seekh: committed file ke untracked saathi hamesha pehle jaancho.
 - Uske baad CI 48382998763 teen baar 2 second me bina koi step chalaye fail hua (job setup par hi) — code ki galti nahi, GitHub runner taraf ki dikkat lagti hai. Naye run ke liye yeh note commit karke dobara trigger kiya.
 - Telegram flip abhi baaki hai — sirf CI green hone par.
+
+## 2026-12-10 ~00:55 IST — ⚠️ CI bilkul band (GitHub runner taraf)
+- 19:05 UTC ke baad har run 1-2 second me bina runner mile fail ho raha hai (runner_name khaali, 0 steps, koi log nahi) — push run 48382998763 (3 attempts), push run 48383873608, manual dispatch 48384072960 — sab ek jaisa. Workflow file me koi badlav nahi; 19:04 wala run SUCCESS tha. Yeh code ki galti NAHI hai — GitHub ki taraf runner mil hi nahi raha.
+- Telegram flip isi par atka hai (code taiyaar hai, saathi files commit ho gayi hain). Dobara koshish karne se pehle thoda intezaar karo; agla run jab runner mile tabhi green hoga.
