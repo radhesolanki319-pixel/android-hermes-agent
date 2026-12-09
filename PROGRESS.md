@@ -2216,3 +2216,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~00:55 IST — ⚠️ CI bilkul band (GitHub runner taraf)
 - 19:05 UTC ke baad har run 1-2 second me bina runner mile fail ho raha hai (runner_name khaali, 0 steps, koi log nahi) — push run 48382998763 (3 attempts), push run 48383873608, manual dispatch 48384072960 — sab ek jaisa. Workflow file me koi badlav nahi; 19:04 wala run SUCCESS tha. Yeh code ki galti NAHI hai — GitHub ki taraf runner mil hi nahi raha.
 - Telegram flip isi par atka hai (code taiyaar hai, saathi files commit ho gayi hain). Dobara koshish karne se pehle thoda intezaar karo; agla run jab runner mile tabhi green hoga.
+
+## 2026-12-10 ~01:00 IST — §9 WhatsApp committed; CI abhi bhi band
+- WhatsApp adapter commit ho gaya (8 files, 3125 lines; asal Baileys bridge hai — live roop Cloud API). Uska CI run 48385765019 bhi wahi infra fail (3s, runner nahi mila, 0 steps) — kul 6 lagatar dead runs. Telegram + WhatsApp flips dono CI recovery par atke hain.
+- Chain: §9 Discord adapter worker chal raha hai. Code banta rahega; flip sirf CI green par.
