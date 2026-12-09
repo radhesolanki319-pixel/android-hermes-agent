@@ -297,8 +297,8 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                             modified = currentContent.contains(newString) && currentContent.contains(oldString.replace(newString, "")) || currentContent != oldString
                         } else {
                             val regex = Regex(Regex.escape(oldString))
-                            if (regex.containsIn(currentContent)) {
-                                currentContent = regex.replaceIn(newString)
+                            if (regex.containsMatchIn(currentContent)) {
+                                currentContent = regex.replace(currentContent) { newString }
                                 modified = true
                             }
                         }
