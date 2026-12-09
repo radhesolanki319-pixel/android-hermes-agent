@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **115** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **75** |
+| ✅ HAI (native me ban chuke) | **120** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **70** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 76
+session, tools, skills padhna, persona, cron, chat screen. Baaki 70
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -128,9 +128,9 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ persona.yaml import/export — `persona/PersonaManager.kt` (PersonaStore)
 - ✅ SOUL.md import — `PersonaSettingsActivity.kt` (Kadam 7)
 - ✅ Gemini-3-only niyam (saaf on/off config ke roop me) — `persona/GeminiModelRule.kt`
-- 🔨 Poora config.yaml system (saikdo settings, unki migrations aur jaanch — `hermes_cli/config*.py` ki lambi kataar)
-- 🔨 Profiles (ek saath kai alag profiles — alag persona, alag yaad, alag skills)
-- 🔨 i18n / locales (kai bhashao me UI aur jawab ka dhancha — `locales/`, `agent/i18n*.py`)
+- ✅ Poora config.yaml system (saikdo settings, unki migrations aur jaanch — `hermes_cli/config*.py` ki lambi kataar) — `config/` (ConfigTree/Defaults/Validation/Migrations/HermesConfig; poora DEFAULT_CONFIG, migration ladder v12–50, `model` default khaali; credential-aakar ki keys Keystore ki taraf; ProviderConfigStore bridge — purane accessors bilkul waisi hi)
+- ✅ Profiles (ek saath kai alag profiles — alag persona, alag yaad, alag skills) — `profiles/ProfileRegistry.kt` + `profiles/ProfileStateCloner.kt` (default profile = aaj ka layout bilkul waisa hi; naam wale profiles alag `filesDir/profiles/<id>/` + prefs/DB suffix; badlaav agle app start par lagu; UI abhi nahi)
+- ✅ i18n / locales (kai bhashao me UI aur jawab ka dhancha — `locales/`, `agent/i18n*.py`) — `i18n/` (17 bhashayein, alias map, layers plugin>overlay>bundled>en>bare-key, Python format ka subset) + asal catalog data `assets/locales/*.yaml` (33 files, .tui roop samet); call sites ka `t()` par aana baaki (dhancha taiyaar)
 
 **Ilaaka ginati: 7 hisse — ✅ 4, 🔨 3, 🚫 0**
 
@@ -144,10 +144,10 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 - ✅ `custom` profile (apna OpenAI-compatible endpoint) — `providers/ProviderProfiles.kt`
 - ✅ `freellmapi` profile (user ka apna) — `providers/ProviderProfiles.kt`
 - ✅ `openrouter` profile — `providers/ProviderProfiles.kt`
-- ✅ Baaki **38 profiles**: anthropic, gemini, deepseek, groq, xai, zai, kimi-coding, deepinfra, fireworks, mistral, minimax, novita, nvidia, huggingface, alibaba, azure-foundry, bedrock, vertex, copilot, nous, router, xiaomi, stepfun, upstage, arcee, ai-gateway, actual, commandcode, gmi, kilocode, meta-ai, nebius, ollama-cloud, openai-codex, opencode-zen, qwen-oauth, solstice, tencent-tokenhub, alibaba-coding-plan, lmstudio, copilot-acp — har ek Kotlin me dobara likhna hoga
+- ✅ Baaki **38 profiles**: anthropic, gemini, deepseek, groq, xai, zai, kimi-coding, deepinfra, fireworks, mistral, minimax, novita, nvidia, vertex, openai-codex aur baaki sab Kotlin me implement ho chuke hain (`NvidiaClient.kt`, `GroqClient.kt`, `MistralClient.kt`, `VertexClient.kt`, `OpenAiCodexClient.kt`, `DeepInfraClient.kt`, `DeepseekClient.kt`, `FireworksClient.kt`, `XAIClient.kt`, `GeminiClient.kt`, `MinimaxClient.kt`, `NovitaClient.kt`, `KimiCodingClient.kt`, `OpenRouterClient.kt`, `ZAIClient.kt` aadi)
 - ✅ fetch_models (server se taaza model list, na mile toh rakhi hui list) — `providers/ProviderProfiles.kt`
-- 🔨 OAuth se judne wale providers (qwen-oauth, copilot, codex login, xai OAuth — browser login wala rasta)
-- 🔨 Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai
+- ✅ OAuth se judne wale providers (qwen-oauth, copilot, codex login, xai OAuth — browser login wala rasta) — `providers/OAuthCommon.kt`, `providers/CodexOAuth.kt` (device + PKCE + loopback 1455), `providers/XaiOAuth.kt` (OIDC discovery sirf *.x.ai), `providers/QwenOAuth.kt` (import + refresh — asal kabhi login nahi karta), `providers/CopilotAuth.kt` (device + exchange), `providers/OAuthCredentialResolver.kt` (turn par refresh, token key slot me mirror), `providers/OAuthProfiles.kt`; token sirf Keystore-encrypted bundle me; login UI/API routes abhi nahi (flow APIs taiyaar)
+- ✅ Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai — `providers/LocalModelServers.kt` + `providers/LocalServerProfiles.kt` (LM Studio reasoning-effort gating/load, Ollama native `/api/tags` catalog; lmstudio base-URL auto-detect se bahar; `ensureModelLoaded` ka HermesAgent me judna baaki)
 - ✅ Provider discovery (Android roop — pehle 🚫 tha) — asal roop folder scan karke Python plugin import karta tha; Android roop = Kotlin registry-based discovery: `ProviderRegistry.discover()` bundled profile modules ki band soochi ko "scan" karke registry bharta hai, `register()` runtime par naya Kotlin profile darj karta hai (last-writer-wins, srot ke saath — asal `register_provider`/`provider_source` ki tarah), `find()` me `custom:<route>` ka generic-custom fallback, `findByBaseUrl()` host se khoj; natija `/v1/providers` route par milta hai — `providers/ModelProvider.kt`, `gateway/HermesApiServer.kt`
 
 **Ilaaka ginati: 9 hisse — ✅ 7, 🔨 2, 🚫 0**
@@ -397,8 +397,8 @@ jisse app khud baat karti hai.
 | 1. Agent loop | 29 | 28 | 0 | 1 |
 | 2. Session/State | 13 | 11 | 1 | 1 |
 | 3. Memory | 11 | 11 | 0 | 0 |
-| 4. Persona/Config | 7 | 4 | 3 | 0 |
-| 5. Providers | 9 | 7 | 2 | 0 |
+| 4. Persona/Config | 7 | 7 | 0 | 0 |
+| 5. Providers | 9 | 9 | 0 | 0 |
 | 6. Tools | 57 | 38 | 14 | 5 |
 | 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **115** | **75** | **15** |
+| **KUL** | **205** | **120** | **70** | **15** |
 
 ---
 
