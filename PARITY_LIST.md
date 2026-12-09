@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **99** (lagbhag 48%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **91** (lagbhag 44%) |
+| ✅ HAI (native me ban chuke) | **102** (lagbhag 50%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **88** (lagbhag 43%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 93
+session, tools, skills padhna, persona, cron, chat screen. Baaki 88
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -92,15 +92,15 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Session fork/branch (baat ki shaakha banana) — `core/SessionManager.kt`
 - ✅ Session ka naam badalna (rename/title) — `core/SessionManager.kt`
 - ✅ Tokens ka usage hisaab — `core/SessionDB.kt`
-- 🔨 `session_model_usage` aur `state_meta` jaisi alag tables (model-ke-hisaab se kharcha)
+- ✅ `session_model_usage` aur `state_meta` jaisi alag tables (model-ke-hisaab se kharcha) — `core/SessionModelUsage.kt` (dono tables + totals/task-usage POJO) + `core/SessionDB.kt` (upsert asal `_MODEL_USAGE_UPSERT_SQL` jaisa; state_meta get/put/list) + `core/SessionManager.kt` (record/get/total/aux delegates) + `agent/HermesAgent.kt` finalize me har turn ka record (task khaali = main loop, fail-open); CI run 48260183492 SUCCESS
 - 🚫 Gateway routing / heartbeats / session leases wali tables — wajah: yeh kai-process wale gateway ke liye hain; app ek hi process hai, inka kaam hi nahi banta
-- 🔨 Session rewind / checkpoint (baat ko peeche ke mod par le jana — `hermes_state_rewind.py`)
-- 🔨 Session export/import (baat ko bahar nikaalna, dusri jagah daalna — `hermes_state_portability.py`)
+- ✅ Session rewind / checkpoint (baat ko peeche ke mod par le jana — `hermes_state_rewind.py`) — `core/SessionRewind.kt` (rewindToUserTurn: negative ordinal = /undo jaisa + requireRetryable; rewindToMessage: soft-delete active=0, counters + rewindCount, transaction me) + `core/SessionDB.kt` (messages.active + sessions.rewindCount; getMessages ab live-only, FTS me active filter); CI run 48260183492 SUCCESS
+- ✅ Session export/import (baat ko bahar nikaalna, dusri jagah daalna — `hermes_state_portability.py`) — `core/SessionPortability.kt` (exportSession/exportAll JSON + timings; importSessions: validation fail par kuch nahi, pehle se maujood id skip, parent sirf maujood/cycle-free hone par; counts dobara gine); CI run 48260183492 SUCCESS
 - 🔨 Session timeline (`hermes_state_timeline.py`)
 - 🔨 Telegram session store wala hissa (`hermes_state_telegram.py`) — messaging ke saath banega
 - 🔨 Purane (Python wale) sessions ka migration naye app me — purani baatein naye DB me laana
 
-**Ilaaka ginati: 13 hisse — ✅ 6, 🔨 6, 🚫 1**
+**Ilaaka ginati: 13 hisse — ✅ 9, 🔨 3, 🚫 1**
 
 ---
 
@@ -395,7 +395,7 @@ jisse app khud baat karti hai.
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 24 | 4 | 1 |
-| 2. Session/State | 13 | 6 | 6 | 1 |
+| 2. Session/State | 13 | 9 | 3 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **99** | **91** | **15** |
+| **KUL** | **205** | **102** | **88** | **15** |
 
 ---
 

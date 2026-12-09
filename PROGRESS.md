@@ -1573,3 +1573,44 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   uncommitted files ko haath nahi lagaya); Codex Responses ka code
   commit 38de40c me aa gaya, uski CI (48257678989) chal rahi hai —
   line 73 ka flip CI pass ke baad.
+
+- 2026-12-09 ~14:00 IST — §2 ke 3 hisse poore (cron run) + Goals flip ka
+  hisaab + loop watchdog:
+  (1) §2 line 95 `session_model_usage` + `state_meta`: naye
+  `core/SessionModelUsage.kt` (dono tables + totals/task-usage POJO) +
+  `SessionDB.kt` me upsert (asal `_MODEL_USAGE_UPSERT_SQL` jaisa) aur
+  state_meta get/put/list + `SessionManager.kt` delegates +
+  `HermesAgent.kt` finalize me har turn ka record (task khaali = main
+  loop; billing route = chuna provider/base/apiMode; fail-open).
+  Cost 0.0 rehta hai (app me pricing table nahi — pehle se pakka niyam).
+  (2) §2 line 97 rewind/checkpoint: naya `core/SessionRewind.kt`
+  (rewindToUserTurn — negative ordinal = /undo jaisa, requireRetryable;
+  rewindToMessage — soft-delete active=0, counters + rewindCount,
+  transaction me) + `messages.active` / `sessions.rewindCount`
+  (v1 schema me hi — koi APK release nahi hua, isliye migration nahi);
+  `getMessages` ab live-only, FTS khoj me active filter, fork sirf live
+  copy karta hai. Warm-history pinning aur compaction-carrier handoff
+  nahi (ek-process app me lagu nahi — file header me saaf likha hai).
+  (3) §2 line 98 export/import: naya `core/SessionPortability.kt`
+  (exportSession/exportAll JSON + timings; importSessions — validation
+  fail par kuch nahi, pehle se maujood id skip, parent sirf maujood /
+  cycle-free hone par, counts dobara gine).
+  Code commit 757abd3; CI run 48260183492 SUCCESS (Gemini fix samet).
+  PARITY_LIST ✅ 102 / 🔨 88 / 🚫 15 — line-ginati se milayi
+  (103/89/16 raw minus 3 legend). Baaki §2: timeline (99), Telegram
+  store (100, messaging ke saath), purane sessions ka migration (101).
+  (4) Gemini CI fail ka repair: mission loop ke Gemini adapter ki CI
+  48259523359 compile fail thi (GeminiNativeClient.kt:997 smart-cast);
+  main agent ne 9e27c15 se aur is run ne d8f10ac se (explicit cast)
+  sudhara; Gemini line 75 ka flip main agent ne 10ce69d se kiya
+  (99/91/15). Is run ne Gemini ka code NAHI likha — loop ka kaam tha;
+  sirf compile sudhara taaki chain ruke nahi.
+  (5) Watchdog: mission loop ka 13:10 wala round 43 min bina ROUND END
+  ke atka tha (PID 8704, 30 min se khamosh, do_epoll_wait) — PID se
+  maara (pkill nahi); wrapper zinda raha, ROUND END 13:54:02, naya round
+  13:54:17 se (PID 19713). 17-loop KHATAM (ALL DONE 13:52:45 — saare 17
+  hisso ke Android roop project-repo-17 me poore; merge main agent ka
+  kaam). Mission loop is run ke dauraan Kanban (14 tools) + skills
+  seeding + Gemini par tha — uske uncommitted files (Kanban tools,
+  assets/) ko haath nahi lagaya. User ko update nahi bheja (205 pure
+  hone par hi).
