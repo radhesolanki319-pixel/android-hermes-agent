@@ -695,6 +695,22 @@ fun Application.hermesModule(
         }
 
         /**
+         * §8 Approval SSE — gateway par approval ka intezaar. Asal me
+         * koi alag `/v1/approvals/sse` nahi hai (asal `approval.request`
+         * events run/chat ke SSE stream ke andar aate hain) — yeh route
+         * wahi events gateway-bhar ke liye deta hai; handler
+         * `gateway/ApprovalsRoutes.kt` me hai (ApprovalGate ke
+         * pendingRequests flow se live stream). Jawab upar wale
+         * `/v1/approvals/{id}/answer` se hota hai. Loop ke do duplicate
+         * stub blocks (ApprovalEvent/StreamResponse — aise types kabhi
+         * the hi nahi) hataye, ek asal route se badle.
+         */
+        val approvalsSseHandlerRef = ApprovalsSseHandler(approvalGate)
+        get("/v1/approvals/sse") {
+            approvalsSseHandlerRef.handleApprovalsSse(call)
+        }
+
+        /**
          * Kadam 3 — agent loop se asal chat round-trip
          * (turn context → model call → tool round → finalize).
          * Key ki jaanch is route par pehle se lagi hai (upar intercept).
@@ -1091,48 +1107,6 @@ fun Application.hermesModule(
         }
 
         /**
-         * Approval SSE rasta — gateway par approval ka intezaar (section 6a).
-         * Events stream karna jab pending approval ho.
-         */
-        get("/v1/approvals/sse") {
-            call.respond(
-                ErrorResponse(
-                    ErrorBody(
-                        message = "/v1/approvals/sse SSE stream abhi implement nahi kiya gaya — approval gate se events aati hain.",
-                        type = "not_implemented"
-                    )
-                )
-            )
-        }
-
-        /**
-         * Hosted rooms — platform rooms manage karna (section 9).
-         * Ek server, kai rooms — har room ka अपना setup.
-         */
-        route("/v1/rooms") {
-            get {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/rooms GET abhi implement nahi kiya gaya — room registry dikhata hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-            post {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/rooms POST abhi implement nahi kiya gaya — naya room banta hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-        }
-
-        /**
          * `/v1/multiplex` wala rasta — alag-alag profiles ke liye alag routes.
          * Har profile ka अपना setup aur configuration.
          */
@@ -1156,74 +1130,6 @@ fun Application.hermesModule(
             }
         }
 
-        /**
-         * `/v1/skills` aur `/api/jobs` wale HTTP routes — skills list,
-         * install, update, aur manage (section 7 ke liye).
-         */
-        route("/v1/skills") {
-            get {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/skills GET abhi implement nahi kiya gaya — skill registry se list banti hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-            post {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/skills POST abhi implement nahi kiya gaya — skill install/update.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-        }
-
-        /**
-         * Approval SSE rasta — gateway par approval ka intezaar (section 6a).
-         * Events stream karna jab pending approval ho.
-         */
-        get("/v1/approvals/sse") {
-            call.respond(
-                ErrorResponse(
-                    ErrorBody(
-                        message = "/v1/approvals/sse SSE stream abhi implement nahi kiya gaya — approval gate se events aati hain.",
-                        type = "not_implemented"
-                    )
-                )
-            )
-        }
-
-        /**
-         * Hosted rooms — platform rooms manage karna (section 9).
-         * Ek server, kai rooms — har room ka अपना setup.
-         */
-        route("/v1/rooms") {
-            get {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/rooms GET abhi implement nahi kiya gaya — room registry dikhata hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-            post {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/rooms POST abhi implement nahi kiya gaya — naya room banta hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-        }
     }
 }
 
