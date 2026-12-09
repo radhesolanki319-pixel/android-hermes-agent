@@ -1,6 +1,7 @@
 package com.hermes.agent.providers
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import java.net.URI
 
@@ -29,11 +30,11 @@ object XAIProfile : ProviderProfile {
             if (reasoning != null) {
                 val effort = reasoning.effort.trim().lowercase()
                 if (!reasoning.enabled || effort == "none") {
-                    put("reasoning_effort", "none")
+                    put("reasoning_effort", JsonPrimitive("none"))
                 } else {
                     // XAI wire effort mapping
                     clampEffort(effort, supportedReasoningEfforts)?.let {
-                        put("reasoning_effort", it)
+                        put("reasoning_effort", JsonPrimitive(it))
                     }
                 }
             }
@@ -47,6 +48,6 @@ object XAIProfile : ProviderProfile {
         baseUrl: String
     ): List<String>? {
         val url = baseUrl.ifBlank { defaultBaseUrl }
-        return if (apiKey.isBlank()) null else client.fetchModelsXAI(url, apiKey)
+        return if (apiKey.isBlank()) null else client.fetchModels(url, apiKey)
     }
 }
