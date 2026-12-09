@@ -37,7 +37,7 @@ import kotlinx.serialization.Serializable
  *   par judenge).
  * - `model`: Settings me chuna hua model (na chuna ho toh khaali —
  *   koi default nahi).
- * - `auth.required`: hamesha true — interceptor har /v1/* par
+ * - `auth.required`: hamesha true — interceptor har /v1/ route par
  *   Bearer key maangta hai (key Keystore se banti hai).
  * - `cors`: false — Ktor module me CORS install nahi hai.
  */
@@ -90,8 +90,8 @@ data class BrowserExtensionControl(
 data class CapabilitiesFeatures(
     @SerialName("chat_completions") val chatCompletions: Boolean = true,
     @SerialName("chat_completions_streaming") val chatCompletionsStreaming: Boolean = true,
-    @SerialName("responses_api") val responsesApi: Boolean = false,
-    @SerialName("responses_streaming") val responsesStreaming: Boolean = false,
+    @SerialName("responses_api") val responsesApi: Boolean = true,
+    @SerialName("responses_streaming") val responsesStreaming: Boolean = true,
     @SerialName("run_submission") val runSubmission: Boolean = false,
     @SerialName("runs_idempotency") val runsIdempotency: RunsIdempotencyCapabilities =
         RunsIdempotencyCapabilities(),
@@ -140,6 +140,9 @@ fun androidCapabilityEndpoints(): Map<String, CapabilityEndpoint> = linkedMapOf(
     "providers" to CapabilityEndpoint("GET", "/v1/providers"),
     "capabilities" to CapabilityEndpoint("GET", "/v1/capabilities"),
     "chat_completions" to CapabilityEndpoint("POST", "/v1/chat/completions"),
+    "responses_create" to CapabilityEndpoint("POST", "/v1/responses"),
+    "responses_get" to CapabilityEndpoint("GET", "/v1/responses/{id}"),
+    "responses_delete" to CapabilityEndpoint("DELETE", "/v1/responses/{id}"),
     "clarify_pending" to CapabilityEndpoint("GET", "/v1/clarify/pending"),
     "clarify_answer" to CapabilityEndpoint("POST", "/v1/clarify/{id}/answer"),
     "clarify_cancel" to CapabilityEndpoint("POST", "/v1/clarify/{id}/cancel"),
