@@ -1334,11 +1334,18 @@ class BedrockClient(
 
     /** Sirf `{"cachePoint": ...}` wale blocks hataya hua array; kuch na hate toh null (asal `_without_cache_points`)। */
     private fun withoutCachePoints(blocks: JsonArray): JsonArray? {
-        val cleaned = blocks.filter { element ->
+        val cleaned = mutableListOf<JsonElement>()
+        var removed = false
+        for (element in blocks) {
             val obj = element as? JsonObject
-            !(obj != null && obj.keys == setOf("cachePoint"))
+            val isCachePointOnly = obj != null && obj.keys == setOf("cachePoint")
+            if (isCachePointOnly) {
+                removed = true
+            } else {
+                cleaned.add(element)
+            }
         }
-        return if (cleaned.size == blocks.size) null else JsonArray(cleaned)
+        return if (!removed) null else JsonArray(cleaned)
     }
 
     // ---------------------------------------------------------------
