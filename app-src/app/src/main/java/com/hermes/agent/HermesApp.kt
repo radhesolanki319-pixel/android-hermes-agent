@@ -25,6 +25,10 @@ import com.hermes.agent.memory.MemoryProviderInit
 import com.hermes.agent.memory.MemoryProviderRegistry
 import com.hermes.agent.memory.MemoryStore
 import com.hermes.agent.memory.MemoryTool
+import com.hermes.agent.memory.holographic.FactFeedbackTool
+import com.hermes.agent.memory.holographic.FactStoreTool
+import com.hermes.agent.memory.holographic.HolographicMemoryPlugin
+import com.hermes.agent.memory.holographic.HolographicMemoryProvider
 import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.plugins.PluginRegistry
 import com.hermes.agent.plugins.PluginsListTool
@@ -150,6 +154,17 @@ class HermesApp : Application() {
             for (manifest in bundledPluginManifests()) {
                 registry.registerManifest(manifest)
             }
+            // §3 holographic memory plugin — asal register(ctx)
+            // wala roop: load par iska register(ctx) provider ko
+            // memoryProviderRegistry me darj karega. Config
+            // ProviderConfigStore se aati hai (asal config.yaml
+            // ke plugins.hermes-memory-store hisse ka roop).
+            registry.register(
+                HolographicMemoryPlugin(
+                    configLoader = { providerConfigStore.getHolographicConfig() },
+                    configSaver = { values -> providerConfigStore.saveHolographicConfig(values) }
+                )
+            )
         }
     }
 
@@ -223,6 +238,12 @@ class HermesApp : Application() {
             middlewareRegistry = middlewareRegistry
         ).also { registry ->
             registry.register(MemoryTool(memoryManager))
+            // §3 holographic: fact_store + fact_feedback — sirf
+            // tab dikhte hain jab holographic provider chuna ho
+            // (isAvailable wahi jaanchta hai; asal provider-tool
+            // injection ka roop).
+            registry.register(FactStoreTool { activeHolographicProvider() })
+            registry.register(FactFeedbackTool { activeHolographicProvider() })
             registry.register(SkillTool(skillManager))
             registry.register(SkillsListTool(skillManager))
             registry.register(SessionSearchTool(sessionManager))
@@ -316,6 +337,18 @@ class HermesApp : Application() {
             )
         )
     }
+
+    /**
+     * Sakriya holographic provider (§3) — config me
+     * `memory.provider = holographic` chuna ho aur plugin load
+     * se provider darj ho, tabhi milta hai; warna null.
+     * fact_store / fact_feedback tools ki uplabdhata aur kaam
+     * dono yahi se bante hain (asal activation niyam:
+     * [MemoryProviderRegistry.resolveExternal]).
+     */
+    fun activeHolographicProvider(): HolographicMemoryProvider? =
+        memoryProviderRegistry.resolveExternal(providerConfigStore.getMemoryProviderName())
+            as? HolographicMemoryProvider
 
     /** Skill usage ka hisaab — skills/.usage.json (§1 learning graph ki neev). */
     val skillUsageStore: SkillUsageStore by lazy { SkillUsageStore(skillsDir) }

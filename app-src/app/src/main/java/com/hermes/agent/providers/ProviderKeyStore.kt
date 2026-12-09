@@ -315,6 +315,35 @@ class ProviderConfigStore(private val context: Context) {
     }
 
     /**
+     * Holographic memory provider ki config (§3 — asal
+     * config.yaml ka `plugins.hermes-memory-store` hissa:
+     * db_path, auto_extract, default_trust, min_trust_threshold,
+     * temporal_decay_half_life, hrr_dim, hrr_weight). Sirf wohi
+     * keys milti hain jo kabhi rakhi gayi hon — koi default
+     * yaha set NAHI hota; defaults provider ke andar hain,
+     * asal ki tarah.
+     */
+    fun getHolographicConfig(): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (key in HOLOGRAPHIC_CONFIG_KEYS) {
+            val value = prefs.getString(KEY_HOLOGRAPHIC_PREFIX + key, null)
+            if (!value.isNullOrBlank()) out[key] = value
+        }
+        return out
+    }
+
+    /** Holographic config likho — khaali value wala key hat jata hai. */
+    fun saveHolographicConfig(values: Map<String, String>) {
+        prefs.edit().apply {
+            for (key in HOLOGRAPHIC_CONFIG_KEYS) {
+                val value = values[key]
+                if (value.isNullOrBlank()) remove(KEY_HOLOGRAPHIC_PREFIX + key)
+                else putString(KEY_HOLOGRAPHIC_PREFIX + key, value.trim())
+            }
+        }.apply()
+    }
+
+    /**
      * Provider ka base URL override — user ne apna URL diya ho toh wahi,
      * warna null (phir profile ka `defaultBaseUrl` chalega).
      */
@@ -579,6 +608,13 @@ class ProviderConfigStore(private val context: Context) {
         private const val KEY_SELECTED_PROVIDER = "selected_provider"
         private const val KEY_SELECTED_MODEL = "selected_model"
         private const val KEY_MEMORY_PROVIDER = "memory_provider"
+        private const val KEY_HOLOGRAPHIC_PREFIX = "holographic_"
+
+        /** Holographic plugin ki jaani-hui config keys (§3 — asal `plugins.hermes-memory-store`). */
+        private val HOLOGRAPHIC_CONFIG_KEYS = listOf(
+            "db_path", "auto_extract", "default_trust", "min_trust_threshold",
+            "temporal_decay_half_life", "hrr_dim", "hrr_weight"
+        )
         private const val KEY_BASE_URL_PREFIX = "base_url_"
         private const val KEY_API_MODE_PREFIX = "api_mode_"
         private const val KEY_AUX_MODEL = "auxiliary_model"
