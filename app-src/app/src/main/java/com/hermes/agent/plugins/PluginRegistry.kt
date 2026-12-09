@@ -487,5 +487,14 @@ fun bundledPluginManifests(): List<PluginManifest> = listOf(
         providesHooks = listOf("pre_tool_call", "post_tool_call", "on_session_end"),
         kind = "standalone",
         key = "disk-cleanup"
+    ),
+    PluginManifest(
+        name = "security-guidance",
+        version = "0.1.0",
+        description = "File-write tools (write_file / patch / skill_manage) par security warnings — 25 known-dangerous patterns (pickle, eval, shell injection, XSS, TLS off, ECB, unsafe YAML/torch load...) scan karke tool result par ⚠️ Security guidance block lagata hai; file phir bhi likhi jati hai (warn default; SECURITY_GUIDANCE_BLOCK=1 par refuse, SECURITY_GUIDANCE_DISABLE=1 kill switch)",
+        author = "Anthropic (patterns, Apache-2.0) / NousResearch (Hermes plugin port)",
+        providesHooks = listOf("pre_tool_call", "transform_tool_result"),
+        kind = "standalone",
+        key = "security-guidance"
     )
 )

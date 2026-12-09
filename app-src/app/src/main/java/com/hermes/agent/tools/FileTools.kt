@@ -1,5 +1,6 @@
 package com.hermes.agent.tools
 
+import com.hermes.agent.plugins.SecurityGuidance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -140,6 +141,10 @@ class FileTools(private val root: File) {
                 ?: return@withContext ToolJson.error("write_file: 'path' chahiye")
             val content = with(ToolJson) { args.string("content") }
                 ?: return@withContext ToolJson.error("write_file: 'content' chahiye")
+            // §12 security-guidance (pre_tool_call): block mode me likhne se pehle roko.
+            SecurityGuidance.shared?.preToolCall("write_file", args)?.let {
+                return@withContext ToolJson.error(it)
+            }
             val file = FileSandbox.resolve(root, path)
                 ?: return@withContext ToolJson.error("write_file: path sandbox ke bahar hai: $path")
             try {
@@ -152,11 +157,14 @@ class FileTools(private val root: File) {
                 val verified = sha256(written) == sha256(content)
                 if (!verified) return@withContext ToolJson.error("write_file: likhne ke baad verify nahi hua: $path")
                 CheckpointManager.shared?.recordAgentWrite(file.absolutePath)
-                ToolJson.ok {
+                val okResult = ToolJson.ok {
                     put("path", file.name)
                     put("verified", true)
                     put("bytes", content.toByteArray(Charsets.UTF_8).size)
                 }
+                // §12 security-guidance (transform_tool_result): warn mode me
+                // warning block JSON field ke roop me (JSON valid rehna chahiye).
+                SecurityGuidance.shared?.decorateJsonResult("write_file", args, okResult) ?: okResult
             } catch (e: Exception) {
                 ToolJson.error("write_file: likha nahi gaya — ${e.message}")
             }
@@ -197,6 +205,10 @@ class FileTools(private val root: File) {
             val newString = with(ToolJson) { args.string("new_string") }
                 ?: return@withContext ToolJson.error("patch: 'new_string' chahiye")
             val replaceAll = with(ToolJson) { args.bool("replace_all") }
+            // §12 security-guidance (pre_tool_call): block mode me likhne se pehle roko.
+            SecurityGuidance.shared?.preToolCall("patch", args)?.let {
+                return@withContext ToolJson.error(it)
+            }
             val file = FileSandbox.resolve(root, path)
                 ?: return@withContext ToolJson.error("patch: path sandbox ke bahar hai: $path")
             if (!file.exists() || !file.isFile) {
@@ -241,11 +253,14 @@ class FileTools(private val root: File) {
                 CheckpointManager.shared?.ensureCheckpoint(root.absolutePath, "auto")
                 file.writeText(replaced, Charsets.UTF_8)
                 CheckpointManager.shared?.recordAgentWrite(file.absolutePath)
-                ToolJson.ok {
+                val okResult = ToolJson.ok {
                     put("path", file.name)
                     put("replaced", count.coerceAtLeast(1))
                     put("diff", "-$matched\n+$newString")
                 }
+                // §12 security-guidance (transform_tool_result): warn mode me
+                // warning block JSON field ke roop me (JSON valid rehna chahiye).
+                SecurityGuidance.shared?.decorateJsonResult("patch", args, okResult) ?: okResult
             } catch (e: Exception) {
                 ToolJson.error("patch: badla nahi gaya — ${e.message}")
             }

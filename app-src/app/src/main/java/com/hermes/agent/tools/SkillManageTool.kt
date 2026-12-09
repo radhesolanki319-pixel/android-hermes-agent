@@ -1,6 +1,7 @@
 package com.hermes.agent.tools
 
 import com.hermes.agent.config.HermesConfig
+import com.hermes.agent.plugins.SecurityGuidance
 import com.hermes.agent.skills.LintFinding
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.skills.SkillProvenance
@@ -262,7 +263,12 @@ class SkillManageTool(
         val action = with(ToolJson) { args.string("action") }
             ?: return ToolJson.error("skill_manage ko 'action' chahiye — create, edit, patch, delete, write_file, ya remove_file mein se koi ek chahiye.")
 
-        return when (action) {
+        // §12 security-guidance (pre_tool_call): block mode me likhne se pehle roko.
+        SecurityGuidance.shared?.preToolCall("skill_manage", args)?.let {
+            return ToolJson.error(it)
+        }
+
+        val result = when (action) {
             "create" -> {
                 val name = with(ToolJson) { args.string("name")?.trim() ?: return ToolJson.error("skill create ko 'name' chahiye") }
                 val content = with(ToolJson) { args.string("content") }
@@ -612,5 +618,10 @@ class SkillManageTool(
 
             else -> ToolJson.error("jala 'action' valid nahi hai. Supported: create, edit, patch, delete, write_file, remove_file")
         }
+
+        // §12 security-guidance (transform_tool_result): warn mode me warning
+        // block JSON field ke roop me (JSON valid rehna chahiye; error
+        // results — jo upar `return` se nikle — decorate nahi hote).
+        return SecurityGuidance.shared?.decorateJsonResult("skill_manage", args, result) ?: result
     }
 }

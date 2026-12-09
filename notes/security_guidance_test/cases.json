@@ -1,0 +1,489 @@
+[
+ {
+  "name": "scan_gh_workflow",
+  "kind": "scan",
+  "path": ".github/workflows/ci.yml",
+  "content": "name: CI\non: [push]\n"
+ },
+ {
+  "name": "scan_gh_workflow_txt",
+  "kind": "scan",
+  "path": ".github/workflows/ci.txt",
+  "content": "name: CI\n"
+ },
+ {
+  "name": "scan_child_exec",
+  "kind": "scan",
+  "path": "app.js",
+  "content": "const { exec } = require('child_process');\nexec('ls /tmp');\n"
+ },
+ {
+  "name": "scan_child_execsync",
+  "kind": "scan",
+  "path": "util.ts",
+  "content": "execSync('ls');"
+ },
+ {
+  "name": "scan_child_exec_py",
+  "kind": "scan",
+  "path": "x.py",
+  "content": "exec('ls')"
+ },
+ {
+  "name": "scan_new_function",
+  "kind": "scan",
+  "path": "a.py",
+  "content": "f = new Function('x', 'return x * 2')"
+ },
+ {
+  "name": "scan_eval",
+  "kind": "scan",
+  "path": "t.py",
+  "content": "result = eval(user_input)"
+ },
+ {
+  "name": "scan_eval_md",
+  "kind": "scan",
+  "path": "doc.md",
+  "content": "Use eval(x) carefully"
+ },
+ {
+  "name": "scan_eval_word",
+  "kind": "scan",
+  "path": "t.py",
+  "content": "myeval(x)"
+ },
+ {
+  "name": "scan_react_html",
+  "kind": "scan",
+  "path": "App.jsx",
+  "content": "<div dangerouslySetInnerHTML={{__html: html}} />"
+ },
+ {
+  "name": "scan_doc_write",
+  "kind": "scan",
+  "path": "a.js",
+  "content": "document.write(title)"
+ },
+ {
+  "name": "scan_inner_html",
+  "kind": "scan",
+  "path": "a.js",
+  "content": "el.innerHTML = userHtml"
+ },
+ {
+  "name": "scan_inner_html_nospace",
+  "kind": "scan",
+  "path": "a.js",
+  "content": "el.innerHTML=userHtml"
+ },
+ {
+  "name": "scan_pickle",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "data = pickle.loads(raw)"
+ },
+ {
+  "name": "scan_pickle_js",
+  "kind": "scan",
+  "path": "d.js",
+  "content": "data = pickle.loads(raw)"
+ },
+ {
+  "name": "scan_pickle_load",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "obj = pickle.load(f)"
+ },
+ {
+  "name": "scan_pkl_load",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "x = pkl_load(buf)"
+ },
+ {
+  "name": "scan_os_system",
+  "kind": "scan",
+  "path": "s.py",
+  "content": "os.system('ls ' + d)"
+ },
+ {
+  "name": "scan_os_import_system",
+  "kind": "scan",
+  "path": "s.py",
+  "content": "from os import system\nsystem('ls')"
+ },
+ {
+  "name": "scan_subprocess_shell",
+  "kind": "scan",
+  "path": "s.py",
+  "content": "subprocess.run(f\"ls {d}\", shell=True)"
+ },
+ {
+  "name": "scan_subprocess_list",
+  "kind": "scan",
+  "path": "s.py",
+  "content": "subprocess.run(['ls', d])"
+ },
+ {
+  "name": "scan_go_exec",
+  "kind": "scan",
+  "path": "m.go",
+  "content": "out, err := exec.Command(\"sh\", \"-c\", cmd).Output()"
+ },
+ {
+  "name": "scan_yaml_load",
+  "kind": "scan",
+  "path": "c.py",
+  "content": "cfg = yaml.load(f)"
+ },
+ {
+  "name": "scan_yaml_safe",
+  "kind": "scan",
+  "path": "c.py",
+  "content": "cfg = yaml.load(f, Loader=yaml.SafeLoader)"
+ },
+ {
+  "name": "scan_createcipher",
+  "kind": "scan",
+  "path": "c.js",
+  "content": "const c = crypto.createCipher('aes-256-cbc', key);"
+ },
+ {
+  "name": "scan_createcipheriv",
+  "kind": "scan",
+  "path": "c.js",
+  "content": "const c = crypto.createCipheriv('aes-256-cbc', key, iv);"
+ },
+ {
+  "name": "scan_aes_ecb",
+  "kind": "scan",
+  "path": "c.py",
+  "content": "cipher = AES.new(key, AES.MODE_ECB)"
+ },
+ {
+  "name": "scan_aes_ecb_str",
+  "kind": "scan",
+  "path": "c.js",
+  "content": "const a = 'aes-128-ecb';"
+ },
+ {
+  "name": "scan_tls_verify",
+  "kind": "scan",
+  "path": "c.py",
+  "content": "requests.get(url, verify=False)"
+ },
+ {
+  "name": "scan_tls_reject",
+  "kind": "scan",
+  "path": "c.js",
+  "content": "https.request({ rejectUnauthorized: false })"
+ },
+ {
+  "name": "scan_marshal",
+  "kind": "scan",
+  "path": "m.py",
+  "content": "x = marshal.loads(b)"
+ },
+ {
+  "name": "scan_shelve",
+  "kind": "scan",
+  "path": "s.py",
+  "content": "db = shelve.open('x.db')"
+ },
+ {
+  "name": "scan_xml",
+  "kind": "scan",
+  "path": "x.py",
+  "content": "root = xml.etree.ElementTree.parse(f)"
+ },
+ {
+  "name": "scan_xml_et",
+  "kind": "scan",
+  "path": "x.py",
+  "content": "root = ET.parse(f)"
+ },
+ {
+  "name": "scan_dill",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "x = dill.loads(b)"
+ },
+ {
+  "name": "scan_cloudpickle",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "x = cloudpickle.load(f)"
+ },
+ {
+  "name": "scan_outer_html",
+  "kind": "scan",
+  "path": "a.js",
+  "content": "el.outerHTML = x"
+ },
+ {
+  "name": "scan_insert_adj",
+  "kind": "scan",
+  "path": "a.js",
+  "content": "el.insertAdjacentHTML('beforeend', x)"
+ },
+ {
+  "name": "scan_script_sri",
+  "kind": "scan",
+  "path": "index.html",
+  "content": "<script src=\"https://cdn.example.com/x.js\"></script>"
+ },
+ {
+  "name": "scan_script_sri_ok",
+  "kind": "scan",
+  "path": "index.html",
+  "content": "<script integrity=\"sha384-abc\" crossorigin=\"anonymous\" src=\"https://cdn.example.com/x.js\"></script>"
+ },
+ {
+  "name": "scan_torch",
+  "kind": "scan",
+  "path": "t.py",
+  "content": "m = torch.load('model.pt')"
+ },
+ {
+  "name": "scan_torch_safe",
+  "kind": "scan",
+  "path": "t.py",
+  "content": "m = torch.load('model.pt', weights_only=True)"
+ },
+ {
+  "name": "scan_yaml_unsafe",
+  "kind": "scan",
+  "path": "c.py",
+  "content": "cfg = yaml.unsafe_load(f)"
+ },
+ {
+  "name": "scan_joblib",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "m = joblib.load('x.pkl')"
+ },
+ {
+  "name": "scan_read_pickle",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "df = pd.read_pickle('x.pkl')"
+ },
+ {
+  "name": "scan_np_pickle",
+  "kind": "scan",
+  "path": "d.py",
+  "content": "a = np.load('x.npy', allow_pickle=True)"
+ },
+ {
+  "name": "scan_multi",
+  "kind": "scan",
+  "path": "t.py",
+  "content": "x = eval(u)\ny = pickle.loads(b)"
+ },
+ {
+  "name": "scan_clean",
+  "kind": "scan",
+  "path": "a.py",
+  "content": "print('hello')\n"
+ },
+ {
+  "name": "scan_empty",
+  "kind": "scan",
+  "path": "a.py",
+  "content": ""
+ },
+ {
+  "name": "scan_big",
+  "kind": "scan",
+  "path": "a.py",
+  "content": "__BIG_300K__"
+ },
+ {
+  "name": "args_write_file",
+  "kind": "scan_args",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "disabled": false,
+  "block": false
+ },
+ {
+  "name": "args_patch",
+  "kind": "scan_args",
+  "tool": "patch",
+  "args": {
+   "path": "t.py",
+   "new_string": "eval(x)"
+  },
+  "disabled": false,
+  "block": false
+ },
+ {
+  "name": "args_skill",
+  "kind": "scan_args",
+  "tool": "skill_manage",
+  "args": {
+   "file_path": "SKILL.md",
+   "file_content": "document.write(x)"
+  },
+  "disabled": false,
+  "block": false
+ },
+ {
+  "name": "args_unknown_tool",
+  "kind": "scan_args",
+  "tool": "read_file",
+  "args": {
+   "path": "a.py",
+   "content": "eval(x)"
+  },
+  "disabled": false,
+  "block": false
+ },
+ {
+  "name": "args_disabled",
+  "kind": "scan_args",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "disabled": true,
+  "block": false
+ },
+ {
+  "name": "args_nonstring",
+  "kind": "scan_args",
+  "tool": "write_file",
+  "args": {
+   "path": "a.py",
+   "content": 123
+  },
+  "disabled": false,
+  "block": false
+ },
+ {
+  "name": "args_missing_path",
+  "kind": "scan_args",
+  "tool": "write_file",
+  "args": {
+   "content": "eval(x)"
+  },
+  "disabled": false,
+  "block": false
+ },
+ {
+  "name": "format_one",
+  "kind": "format",
+  "rules": [
+   "eval_injection"
+  ]
+ },
+ {
+  "name": "format_two",
+  "kind": "format",
+  "rules": [
+   "eval_injection",
+   "pickle_deserialization"
+  ]
+ },
+ {
+  "name": "pre_block_hit",
+  "kind": "pre",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "block": true
+ },
+ {
+  "name": "pre_block_miss",
+  "kind": "pre",
+  "tool": "write_file",
+  "args": {
+   "path": "a.py",
+   "content": "print(1)"
+  },
+  "block": true
+ },
+ {
+  "name": "pre_warn_mode",
+  "kind": "pre",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "block": false
+ },
+ {
+  "name": "transform_ok",
+  "kind": "transform",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "result": "{\"success\": true, \"path\": \"d.py\"}",
+  "block": false
+ },
+ {
+  "name": "transform_error2",
+  "kind": "transform",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "result": "{\"success\": false, \"error\": \"nope\"}",
+  "block": false
+ },
+ {
+  "name": "transform_error3",
+  "kind": "transform",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "result": "{\"success\": false, \"error\": \"nope\", \"extra\": 1}",
+  "block": false
+ },
+ {
+  "name": "transform_plain",
+  "kind": "transform",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "result": "plain text result",
+  "block": false
+ },
+ {
+  "name": "transform_block",
+  "kind": "transform",
+  "tool": "write_file",
+  "args": {
+   "path": "d.py",
+   "content": "pickle.loads(b)"
+  },
+  "result": "{\"success\": true}",
+  "block": true
+ },
+ {
+  "name": "transform_no_finding",
+  "kind": "transform",
+  "tool": "write_file",
+  "args": {
+   "path": "a.py",
+   "content": "print(1)"
+  },
+  "result": "{\"success\": true}",
+  "block": false
+ }
+]

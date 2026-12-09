@@ -58,6 +58,7 @@ import com.hermes.agent.profiles.ProfileRegistry
 import com.hermes.agent.profiles.ProfileStateCloner
 import com.hermes.agent.plugins.PluginRegistry
 import com.hermes.agent.plugins.PluginsListTool
+import com.hermes.agent.plugins.SecurityGuidance
 import com.hermes.agent.plugins.bundledPluginManifests
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.OpenAiClient
@@ -481,6 +482,9 @@ class HermesApp : Application() {
             registry.register(SkillManageTool(skillManager))
             registry.register(ClarifyTool(clarifyStore))
             registry.register(CheckpointTool(checkpointManager, fileToolsRoot))
+            // §12 security-guidance — shared instance set karo taaki
+            // FileTools / SkillManageTool ke hooks chal sakein.
+            securityGuidance
             registry.register(
                 CronBlueprintTool(
                     cronStore,
@@ -812,6 +816,11 @@ class HermesApp : Application() {
     /** Checkpoint manager — §6 (asal `tools/checkpoint_manager.py` ka Android roop). */
     val checkpointManager: CheckpointManager by lazy {
         CheckpointManager(File(profileHome, "checkpoints")).also { CheckpointManager.shared = it }
+    }
+
+    /** Security-guidance plugin — §12 (asal `plugins/security-guidance/` ka Android roop). */
+    val securityGuidance: SecurityGuidance by lazy {
+        SecurityGuidance().also { SecurityGuidance.shared = it }
     }
 
     /** Cron jobs ka store — default par filesDir/cron/jobs.json, naam wale profile par uske home ki cron (Kadam 8 + §4). */
