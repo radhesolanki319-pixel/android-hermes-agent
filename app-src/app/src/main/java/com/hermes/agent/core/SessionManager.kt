@@ -17,9 +17,82 @@ import kotlinx.serialization.json.put
  * NAHI hain (FINAL_PLAN §3c).
  *
  * Kya hai: banana (HermesAgent me hai), fork/branch, rename,
- * khatm karna, FTS5 se search, usage hisaab (DAO me pehle se).
+ * khatm karna, FTS5 se search, usage hisaab (DAO me pehle se),
+ * §2 model-wise kharcha + state_meta, rewind, export/import.
  */
 class SessionManager(private val dao: SessionDao, private val db: SessionDB? = null) {
+
+    /** §2 rewind — baat ko peeche ke mod par le jana (`SessionRewind`). */
+    val rewind: SessionRewind by lazy { SessionRewind(dao, db) }
+
+    /** §2 export/import — baat ko bahar nikaalna / andar laana (`SessionPortability`). */
+    val portability: SessionPortability by lazy { SessionPortability(dao, db) }
+
+    /** §2 session_model_usage — model ke hisaab se kharcha likho (asal `_record_model_usage`). */
+    suspend fun recordModelUsage(
+        sessionId: String,
+        model: String,
+        billingProvider: String,
+        billingBaseUrl: String,
+        billingMode: String,
+        task: String = "",
+        apiCallCount: Int = 1,
+        inputTokens: Long = 0,
+        outputTokens: Long = 0,
+        cacheReadTokens: Long = 0,
+        cacheWriteTokens: Long = 0,
+        reasoningTokens: Long = 0
+    ) {
+        dao.recordModelUsage(
+            sessionId = sessionId,
+            model = model,
+            billingProvider = billingProvider,
+            billingBaseUrl = billingBaseUrl,
+            billingMode = billingMode,
+            task = task,
+            apiCallCount = apiCallCount,
+            inputTokens = inputTokens,
+            outputTokens = outputTokens,
+            cacheReadTokens = cacheReadTokens,
+            cacheWriteTokens = cacheWriteTokens,
+            reasoningTokens = reasoningTokens,
+            estimatedCostUsd = 0.0,
+            actualCostUsd = 0.0,
+            costStatus = null,
+            costSource = null,
+            now = System.currentTimeMillis() / 1000.0
+        )
+    }
+
+    /** Ek session ka model-wise kharcha (rows). */
+    suspend fun getModelUsage(sessionId: String): List<SessionModelUsageEntity> =
+        dao.getModelUsageForSession(sessionId)
+
+    /** Ek session ka kul kharcha (saare models ka jod). */
+    suspend fun getTotalModelUsage(sessionId: String): ModelUsageTotals =
+        dao.getTotalModelUsageForSession(sessionId)
+
+    /** Aux tasks ka kharcha, task ke hisaab se. */
+    suspend fun getAuxiliaryUsageByTask(sessionId: String): List<TaskUsage> =
+        dao.getAuxiliaryUsageByTask(sessionId)
+
+    /** state_meta padho — na ho toh null. */
+    suspend fun getStateMeta(key: String): String? = dao.getStateMeta(key)
+
+    /** state_meta likho. */
+    suspend fun putStateMeta(key: String, value: String) = dao.putStateMeta(key, value)
+
+    /** state_meta hatao. */
+    suspend fun deleteStateMeta(key: String) = dao.deleteStateMeta(key)
+
+    /** Prefix se state_meta rows (LIKE wildcards `%`/`_`/`\` escape hote hain). */
+    suspend fun listStateMetaByPrefix(prefix: String): List<StateMetaEntity> {
+        val escaped = prefix
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        return dao.listStateMetaByPrefix("$escaped%")
+    }
 
     /** Session ko branch karo — nayi id, purani parent, baat-cheet copy. */
     suspend fun forkSession(sessionId: String): String? {
@@ -85,7 +158,9 @@ class SessionManager(private val dao: SessionDao, private val db: SessionDB? = n
         val database = db ?: return emptyList()
         val sql = StringBuilder(
             "SELECT messages.* FROM messages JOIN messagesFts " +
-                "ON messages.id = messagesFts.rowid WHERE messagesFts MATCH ? "
+                "ON messages.id = messagesFts.rowid WHERE messagesFts MATCH ? " +
+                // Rewind se hataye rows khoj me nahi aate.
+                "AND messages.active = 1 "
         )
         val args = mutableListOf<Any>(query)
         if (sessionId != null) {

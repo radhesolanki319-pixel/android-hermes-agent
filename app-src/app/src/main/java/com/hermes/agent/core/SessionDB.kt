@@ -80,7 +80,9 @@ data class SessionEntity(
     val cacheReadTokens: Long = 0,
     val cacheWriteTokens: Long = 0,
     val reasoningTokens: Long = 0,
-    val metadataJson: String = "{}"
+    val metadataJson: String = "{}",
+    /** Rewind kitni baar hua (asal `sessions.rewind_count`). */
+    val rewindCount: Int = 0
 )
 
 @Entity(
@@ -107,7 +109,13 @@ data class MessageEntity(
     val timestamp: Double,
     val tokenCount: Int = 0,
     val reasoning: String? = null,
-    val metadataJson: String = "{}"
+    val metadataJson: String = "{}",
+    /**
+     * Soft-delete nishan (asal `messages.active`): 1 = live history,
+     * 0 = rewind se hataya gaya. Row rehti hai (undo/export ke liye),
+     * par `getMessages` / khoj / fork me nahi aati.
+     */
+    val active: Int = 1
 )
 
 // ---------------------------------------------------------------------------
@@ -153,8 +161,32 @@ interface SessionDao {
     @Insert
     suspend fun insertMessage(message: MessageEntity): Long
 
-    @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY timestamp ASC, id ASC")
+    /** Live history hi — rewind se hataye (active=0) rows nahi aate. */
+    @Query("SELECT * FROM messages WHERE sessionId = :sessionId AND active = 1 ORDER BY timestamp ASC, id ASC")
     suspend fun getMessages(sessionId: String): List<MessageEntity>
+
+    /** Ek message row — active ho ya rewind se hata ho. */
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun getMessageById(id: Long): MessageEntity?
+
+    /** Saare rows — export (`include_inactive`) aur rewind ke hisaab ke liye. */
+    @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY timestamp ASC, id ASC")
+    suspend fun getMessagesIncludingInactive(sessionId: String): List<MessageEntity>
+
+    /** Rewind se hatane wale live rows ki ginati (target row samet). */
+    @Query("SELECT COUNT(*) FROM messages WHERE sessionId = :sessionId AND id >= :fromId AND active = 1")
+    suspend fun countActiveFromId(sessionId: String, fromId: Long): Int
+
+    /** Target row se aage ke live rows soft-delete karo; hataye rows ki ginati. */
+    @Query("UPDATE messages SET active = 0 WHERE sessionId = :sessionId AND id >= :fromId AND active = 1")
+    suspend fun deactivateFromId(sessionId: String, fromId: Long): Int
+
+    /** Session ke counters live history se dobara lagao (rewind ke baad). */
+    @Query("UPDATE sessions SET messageCount = :messageCount, toolCallCount = :toolCallCount WHERE id = :sessionId")
+    suspend fun setCounts(sessionId: String, messageCount: Int, toolCallCount: Int)
+
+    @Query("UPDATE sessions SET rewindCount = rewindCount + 1 WHERE id = :sessionId")
+    suspend fun incrementRewindCount(sessionId: String)
 
     @Query(
         "UPDATE sessions SET messageCount = messageCount + 1, " +
@@ -192,12 +224,118 @@ interface SessionDao {
     @Query("UPDATE sessions SET metadataJson = :metadataJson WHERE id = :sessionId")
     suspend fun updateMetadata(sessionId: String, metadataJson: String)
 
+    /** Import me parent jodne ke liye (insert nahi — row pehle se hai). */
+    @Query("UPDATE sessions SET parentSessionId = :parentSessionId WHERE id = :sessionId")
+    suspend fun updateParentSessionId(sessionId: String, parentSessionId: String?)
+
     /** Session hatao — messages FK cascade se, FTS rows trigger se hatenge. */
     @Query("DELETE FROM sessions WHERE id = :sessionId")
     suspend fun deleteSession(sessionId: String)
 
-    @Query("SELECT COUNT(*) FROM messages WHERE sessionId = :sessionId")
+    @Query("SELECT COUNT(*) FROM messages WHERE sessionId = :sessionId AND active = 1")
     suspend fun countMessages(sessionId: String): Int
+
+    // -- §2 session_model_usage + state_meta (PARITY_LIST line 95) --
+
+    /**
+     * Per-model usage delta jodo (asal `_MODEL_USAGE_UPSERT_SQL`):
+     * pehli baar row banti hai, baad me counts judte hain;
+     * `firstSeen` pehli insert ka rehta hai, `lastSeen` har baar
+     * taaza hota hai. Cost hamesha 0.0 (app me pricing table nahi).
+     */
+    @Query(
+        "INSERT INTO session_model_usage (" +
+            "sessionId, model, billingProvider, billingBaseUrl, billingMode, " +
+            "task, apiCallCount, inputTokens, outputTokens, " +
+            "cacheReadTokens, cacheWriteTokens, reasoningTokens, " +
+            "estimatedCostUsd, actualCostUsd, costStatus, costSource, " +
+            "firstSeen, lastSeen) " +
+            "VALUES (:sessionId, :model, :billingProvider, :billingBaseUrl, :billingMode, " +
+            ":task, :apiCallCount, :inputTokens, :outputTokens, " +
+            ":cacheReadTokens, :cacheWriteTokens, :reasoningTokens, " +
+            ":estimatedCostUsd, :actualCostUsd, :costStatus, :costSource, " +
+            ":now, :now) " +
+            "ON CONFLICT(sessionId, model, billingProvider, billingBaseUrl, billingMode, task) " +
+            "DO UPDATE SET " +
+            "apiCallCount = apiCallCount + excluded.apiCallCount, " +
+            "inputTokens = inputTokens + excluded.inputTokens, " +
+            "outputTokens = outputTokens + excluded.outputTokens, " +
+            "cacheReadTokens = cacheReadTokens + excluded.cacheReadTokens, " +
+            "cacheWriteTokens = cacheWriteTokens + excluded.cacheWriteTokens, " +
+            "reasoningTokens = reasoningTokens + excluded.reasoningTokens, " +
+            "estimatedCostUsd = estimatedCostUsd + excluded.estimatedCostUsd, " +
+            "actualCostUsd = actualCostUsd + excluded.actualCostUsd, " +
+            "costStatus = COALESCE(excluded.costStatus, costStatus), " +
+            "costSource = COALESCE(excluded.costSource, costSource), " +
+            "lastSeen = excluded.lastSeen"
+    )
+    suspend fun recordModelUsage(
+        sessionId: String,
+        model: String,
+        billingProvider: String,
+        billingBaseUrl: String,
+        billingMode: String,
+        task: String,
+        apiCallCount: Int,
+        inputTokens: Long,
+        outputTokens: Long,
+        cacheReadTokens: Long,
+        cacheWriteTokens: Long,
+        reasoningTokens: Long,
+        estimatedCostUsd: Double,
+        actualCostUsd: Double,
+        costStatus: String?,
+        costSource: String?,
+        now: Double
+    )
+
+    @Query("SELECT * FROM session_model_usage WHERE sessionId = :sessionId ORDER BY lastSeen DESC")
+    suspend fun getModelUsageForSession(sessionId: String): List<SessionModelUsageEntity>
+
+    @Query(
+        "SELECT COALESCE(SUM(apiCallCount), 0) AS apiCallCount, " +
+            "COALESCE(SUM(inputTokens), 0) AS inputTokens, " +
+            "COALESCE(SUM(outputTokens), 0) AS outputTokens, " +
+            "COALESCE(SUM(cacheReadTokens), 0) AS cacheReadTokens, " +
+            "COALESCE(SUM(cacheWriteTokens), 0) AS cacheWriteTokens, " +
+            "COALESCE(SUM(reasoningTokens), 0) AS reasoningTokens, " +
+            "COALESCE(SUM(estimatedCostUsd), 0.0) AS estimatedCostUsd, " +
+            "COALESCE(SUM(actualCostUsd), 0.0) AS actualCostUsd " +
+            "FROM session_model_usage WHERE sessionId = :sessionId"
+    )
+    suspend fun getTotalModelUsageForSession(sessionId: String): ModelUsageTotals
+
+    /** Aux tasks ka kharcha, task ke hisaab se (asal `auxiliary_usage_by_task`). */
+    @Query(
+        "SELECT task, " +
+            "COALESCE(SUM(apiCallCount), 0) AS apiCallCount, " +
+            "COALESCE(SUM(inputTokens), 0) AS inputTokens, " +
+            "COALESCE(SUM(outputTokens), 0) AS outputTokens, " +
+            "COALESCE(SUM(cacheReadTokens), 0) AS cacheReadTokens, " +
+            "COALESCE(SUM(cacheWriteTokens), 0) AS cacheWriteTokens, " +
+            "COALESCE(SUM(reasoningTokens), 0) AS reasoningTokens, " +
+            "COALESCE(SUM(estimatedCostUsd), 0.0) AS estimatedCostUsd " +
+            "FROM session_model_usage WHERE sessionId = :sessionId AND task != '' GROUP BY task"
+    )
+    suspend fun getAuxiliaryUsageByTask(sessionId: String): List<TaskUsage>
+
+    @Query("DELETE FROM session_model_usage WHERE sessionId = :sessionId")
+    suspend fun deleteModelUsageForSession(sessionId: String)
+
+    /** state_meta padho (asal `get_state_meta`) — na ho toh null. */
+    @Query("SELECT value FROM state_meta WHERE `key` = :key")
+    suspend fun getStateMeta(key: String): String?
+
+    /** state_meta likho (asal `set_state_meta`) — upsert. */
+    @Query("INSERT INTO state_meta (`key`, value) VALUES (:key, :value) ON CONFLICT(`key`) DO UPDATE SET value = excluded.value")
+    suspend fun putStateMeta(key: String, value: String)
+
+    @Query("DELETE FROM state_meta WHERE `key` = :key")
+    suspend fun deleteStateMeta(key: String)
+
+    /** Prefix se state_meta rows (asal `get_state_meta_prefix`). */
+    @Query("SELECT * FROM state_meta WHERE `key` LIKE :prefixEscape ESCAPE '\\' ORDER BY `key`")
+    suspend fun listStateMetaByPrefix(prefixEscape: String): List<StateMetaEntity>
 
     // FTS5 search yaha NAHI hai — messagesFts Room entity nahi hai,
     // isliye khoj SessionManager me raw SQL se hoti hai (neeche dekho).
@@ -208,7 +346,10 @@ interface SessionDao {
 // ---------------------------------------------------------------------------
 
 @Database(
-    entities = [SystemPromptEntity::class, SessionEntity::class, MessageEntity::class],
+    entities = [
+        SystemPromptEntity::class, SessionEntity::class, MessageEntity::class,
+        SessionModelUsageEntity::class, StateMetaEntity::class
+    ],
     version = 1,
     exportSchema = false
 )

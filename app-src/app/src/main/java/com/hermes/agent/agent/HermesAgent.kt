@@ -918,6 +918,33 @@ class HermesAgent(
             cacheWrite = 0,
             reasoning = 0
         )
+        // §2 session_model_usage — is turn ka kharcha model ke
+        // hisaab se bhi (asal `hermes_state_usage._record_model_usage`,
+        // task khaali = main loop). Fail-open: hisaab ki gadbad
+        // turn ke natije ko kabhi nahi badalti.
+        try {
+            sessionDao.recordModelUsage(
+                sessionId = sessionId,
+                model = resolved.model,
+                billingProvider = resolved.profile.id,
+                billingBaseUrl = resolved.baseUrl,
+                billingMode = resolved.apiMode,
+                task = "",
+                apiCallCount = iterations,
+                inputTokens = totalInput,
+                outputTokens = totalOutput,
+                cacheReadTokens = 0,
+                cacheWriteTokens = 0,
+                reasoningTokens = 0,
+                estimatedCostUsd = 0.0,
+                actualCostUsd = 0.0,
+                costStatus = null,
+                costSource = null,
+                now = System.currentTimeMillis() / 1000.0
+            )
+        } catch (e: Exception) {
+            // Hisaab best-effort hai — turn ka natija waisa ka waisa.
+        }
         // Kadam 4: turn khatm — memory commit (likhai pehle hi
         // persist hai; yaha sirf chakkar poora hota hai).
         memoryManager?.commitTurn(sessionId)
