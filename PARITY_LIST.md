@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **125** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **65** |
+| ✅ HAI (native me ban chuke) | **126** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **64** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 65
+session, tools, skills padhna, persona, cron, chat screen. Baaki 64
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -244,12 +244,12 @@ register hain.** Neeche poori list hai.
 - 🔨 Rin ki 3,786 skills phone me daal kar chalana — format wahi hai, seed karna baaki hai
 - ✅ Skill banana/badalna/mitana + uski suraksha jaanch (`tools/skill_manager_tool.py`, `_security_scan_skill`) — implemented in native Android.
 - 🔨 Skills Hub (online skills khojna aur lagaana — GitHub, ClawHub aadi srot; `tools/skills_hub_*.py`)
-- 🔨 Skill usage ka hisaab (usage, ledger, provenance — kisne banayi)
+- ✅ Skill usage ka hisaab (usage, ledger, provenance — kisne banayi) — `skills/SkillUsageStore.kt` (`.usage.json` ledger, per-file shared lock = flock barabar, `markAgentCreated`) + `skills/SkillProvenance.kt`; wiring: `skill_view` par bumpView+bumpUse (`skills/SkillTool.kt`, canonical naam `SkillManager.findSkill()` se), `skill_manage` create par record_created (learn/agent provenance), patch/edit/write_file/remove_file par bumpPatch, delete par forget (`tools/SkillManageTool.kt`); Hub install + slash-command ke bump call sites unke apne §7 hisso ke saath aayenge (store taiyaar); CI 48304821557 SUCCESS, 21/21 vyavhaar checks
 - ✅ Skills guard / linter (bahar se aayi skill ki jaanch — `tools/skills_guard.py`, `skill_linter.py`) — `skills/SkillsGuard.kt` (poora port: 133 threat patterns, trust/policy matrix — force se bhi na tute hard-block samet, cached scan + provenance) + `skills/SkillLinter.kt` (saare lint rules) + `skills/SkillSecurityScan.kt`; `tools/SkillManageTool.kt` me guarded-write wiring (opt-in `skills.guard_agent_created`, default band); CI 48303157644 SUCCESS, 54/54 vyavhaar checks
 - 🔨 Skill bundles aur skill commands (skill ko seedha bulana)
 - 🔨 Curator (samay-samay par skills ki safai, duplicate hatana — `hermes_cli/curator.py`)
 
-**Ilaaka ginati: 12 hisse — ✅ 5, 🔨 7, 🚫 0**
+**Ilaaka ginati: 12 hisse — ✅ 6, 🔨 6, 🚫 0**
 
 ---
 
@@ -400,7 +400,7 @@ jisse app khud baat karti hai.
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
 | 6. Tools | 57 | 40 | 12 | 5 |
-| 7. Skills | 12 | 5 | 7 | 0 |
+| 7. Skills | 12 | 6 | 6 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **125** | **65** | **15** |
+| **KUL** | **205** | **126** | **64** | **15** |
 
 ---
 
