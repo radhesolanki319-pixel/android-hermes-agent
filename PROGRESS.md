@@ -5,6 +5,104 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~12:25 IST)
+
+- **Is run (2026-12-09 ~12:25 IST) — §1 prompt caching POORA (code):**
+  PARITY_LIST ginati ab **✅ 85, 🔨 105, 🚫 15 — KUL 205**. §1: ✅ 13,
+  🔨 15, 🚫 1 (29); top table + KUL row + §1 row sab line-ginati se mile
+  ("Baaki 105" wala jumla bhi sudhara).
+  - `agent/PromptCaching.kt` (naya): asal `agent/prompt_caching.py` +
+    `prompt_cache_boundary.py` + `prompt_cache_scope.py` + policy
+    (`agent_runtime_helpers.anthropic_prompt_cache_policy`) ka port.
+    **4 breakpoints** — static system prefix, poora system prompt,
+    aakhri 2 non-system messages (static prefix na ho toh: system + aakhri
+    3). **TTL** — "5m"/"1h"/"auto" (auto: machine-paced sources —
+    subagent/cron/oneshot/webhook/kanban/api/tool/batch — par 5m, insaan
+    wale sources par 1h) + Qwen/Alibaba clamp (1h→5m; opencode-go par 1h
+    rehta hai, minimax-m2.5 ko chhod kar). **Policy** — OpenRouter/Nous
+    Portal + Claude/Kimi par cache ON (envelope), LiteLLM + Claude par ON,
+    Alibaba-family + Qwen par ON, native Anthropic wire par native layout,
+    MiniMax M3 par OFF, baaki sab par OFF; custom-provider capability ka
+    param hai (store §4 config ke saath aayega — abhi null). **Boundary
+    registry** — stable-prefix LRU (32 entries / 4M chars; scaffold split,
+    LRU refresh on hit). **Scope** — compression in-place hai, isliye
+    scope = session id (cron-normalized); declared `gwk_` hash ka helper
+    bhi (gateway key app me nahi — §9 par); fork tag slot-keyed routes
+    par. **`prompt_cache_key`** — `pck_<sha256[:24]>` (scope + static
+    instructions + naam-sorted tools; sirf exact api.openai.com host par)
+    + **x-grok-conv-id header** slot-keyed Grok routes par.
+    **Plan request-local hai** — stored transcript kabhi decorate nahi
+    hota (asal invariant: system prompt byte-stable, sirf compression
+    badalta hai); failover par strip + dobara plan.
+  - `providers/OpenAiClient.kt`: `CacheControlDto` + `MessageContentPartDto`
+    (ChatMessageDto par `cache_control` + Transient `contentParts`),
+    `ToolDefinitionDto.cacheControl`, `ChatCompletionRequest.promptCacheKey`
+    + `extraHeaders`; `encodeRequest` — plain request serializer jaisa
+    byte-barabar, cache wale request ka JSON haath se (parts array +
+    cache_control + prompt_cache_key + tool marker); extra headers
+    chat + stream dono raasto par lagte hain.
+  - `agent/HermesAgent.kt`: har model call se pehle taaza plan (loop ki
+    har iteration me current `messages` se; retry wahi planned request
+    dobara bhejta hai); static prefix = base system prompt (memory/skills
+    wale volatile hisse se pehle ka); TTL auto source se; `TurnResult`
+    me `promptCacheApplied` naya field; `PromptCacheConfig` ctor param
+    (default ON, ttl "5m" — asal default; UI §4 config ke saath aayega).
+    Planned messages kabhi DB/working list me nahi jate (assistant/tool
+    messages hamesha response se bante hain — jaanch me pakka kiya).
+  - ✅ **ASAL CODE SE JAANCH (kotlinc 2.0.20 + Python oracle):**
+    `notes/prompt_caching_test/` — `Main.kt` + `oracle.py` (asal
+    functions seedha import — policy, plan, strip, TTL, boundary,
+    scope, codex cache key) — **ORACLE MATCH: 117/117 cases Kotlin ==
+    asal Python** (marker/TTL/auto/policy 19 cases/host/litellm/
+    apply 11/plan 4/strip 5/count/endpoints/scope/key/bounded/fork/
+    slot/declared/registry LRU samet) + **7 Kotlin-only checks**
+    (custom capability param, fork tag, stored transcript saaf,
+    wire: plain byte-barabar, cache parts + key, tool marker, stream
+    copy). `run_test.sh` se chalaya — MATCH.
+  - Toolchain notes: kotlinx-serialization **1.8.1 me `sortKeys` hai hi
+    nahi** (1.9.0 me aaya — kotlinc 2.0.20 par nahi chalta), isliye
+    canonical JSON ki keys haath se sort hoti hain (`sortJsonKeys`,
+    recursive); `@Serializable` DTOs ke `.serializer()` ke liye compiler
+    plugin chahiye tha — `kotlin-serialization-compiler-plugin-2.0.20.jar`
+    Maven Central se `~/android-tools/` me utaara (run_test.sh me
+    `-Xplugin`); OkHttp test-compile ke liye `okhttp-4.12.0.jar` +
+    `okio-jvm-3.6.0.jar` + `annotations-13.0.jar` bhi utaare (asal
+    OpenAiClient.kt ab test me compile hota hai — wire jaanch usi par hai).
+  - Khud jaanch: nayi file dobara padhi — 3 galti pakdi aur sudhaari
+    (sha256Hex me Byte sign-extension — `%02x` high bytes par galat;
+    `isSlotKeyedCacheRoute` me null → `"null"` string; sortKeys/imports);
+    saari 73 .kt files braces/parens balanced; koi TODO baaki nahi; code
+    me koi baked key nahi. **Local full-app compile nahi ho sakta (VM par
+    Gradle daemon nahi chalta — pakki baat); compile ki jaanch CI par
+    hogi jab workflow lagega.**
+  - ⚠️ **MISSION LOOP KA VIDEO_GENERATE — PARITY_LIST ME NAHI:**
+    loop ne is run ke beech commit `203b2b8` kiya (VideoGenerateTool +
+    XaiVideoTools, 40 tools) par PARITY_LIST.md me `video_generate`
+    wali line **🔨 hi hai** — usne ginati update nahi ki, aur uska
+    round FreeLLM 502 API error par khatm hua (5 routed attempts fail —
+    rate_limited/timeout/auth). Uski report bhi purani (micro-compaction
+    wali) hai. **Muse ne us line ko chhua NAHI** — uska code jaancha
+    nahi, isliye ✅ uska daava hoga; agle run me dekho ki usne line
+    ✅ ki ya nahi, aur ginati line-count se milao.
+  - ⚠️ **LOOP WATCHDOG — VM phir restart hua (DASVI baar):**
+    `uptime` sirf 40 min (06:25 UTC; restart ~05:45 UTC) — dono loop
+    mare hue mile (mission round 04:27:45 UTC se ROUND END ke bina;
+    17-loop round 04:47:31 UTC se). Dono dobara chalaye aur **alag
+    exec call se verify kiya** — mission bash 1806 + claude (naya round
+    06:28:41 UTC), 17-loop bash 2258 (ROUND START 06:26:50 UTC).
+    Mission loop ka pehla round 24 second me khatm hua (sirf saar,
+    koi kaam nahi) — agla round ~2.5 min chala (asal kaam), ek-off
+    lagta hai. ⚠️ **17-loop khaali ghum raha hai:** uska kaam poora hai,
+    isliye har round ~15 second me sirf "sab poora hai" likh kar khatm
+    hota hai (15s sleep + naya round, lagatar) — rukne ki shart
+    (`17-report.md` me "SAARA KAAM KHATAM") kabhi poori nahi hoti.
+    Har ~30 second me ek bekaar API call. **Muse ne loop ko roka NAHI**
+    (watchdog ka kaam sirf dobara chalana hai) — faisla main agent/user
+    ka hai. LOOP-STATUS file me dasvi-restart entry likhi.
+  - Agla 🔨: §1 ke order se aage (auxiliary models, background review,
+    learning graph, subagent, MoA, goals, …) — browser/kanban/video
+    tools mission loop ke round me hain, un files ko haath nahi lagana.
+
 ## Haal (2026-12-09 ~10:17 IST)
 
 - **Is run (2026-12-09 ~10:17 IST) — §1 micro-compaction POORA (code):**

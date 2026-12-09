@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **84** (lagbhag 41%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **106** (lagbhag 52%) |
+| ✅ HAI (native me ban chuke) | **85** (lagbhag 41%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **105** (lagbhag 51%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 106
+session, tools, skills padhna, persona, cron, chat screen. Baaki 105
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -60,7 +60,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Streaming jawab (model ke jawab tukdo-tukdo me aana) — `agent/HermesAgent.kt` (`runConversationStreaming` + `callWithStream`: chunk stream se tukde jod kar poora jawab, `TextDelta`/`ToolCalls`/`TurnFinished` events; aadhi stream ke baad fail par retry nahi — dobara bhejne se text dohra jata) + `providers/OpenAiClient.kt` (`chatCompletionChunkStream`: poore SSE chunk Flow me; `chatCompletionStream` ab usi ke upar) + chat screen par bulbula live bharta hai (`ChatActivity.kt`)
 - ✅ Compression Tier 2 (model se purani baat ka saar banwana) — `agent/Tier2Compressor.kt` + `agent/HermesAgent.kt` wiring (turn ke shuru me; asal `context_compressor.py` ka ContextCompressor + `conversation_compression*.py` ka ek-process roop: head/middle/tail baantna, wahi session ke chune model se structured saar — fresh ya iterative-update, raaz [REDACTED], focus topic aakhir me; rolling saar + watermark `sessions.metadataJson` me — DB ki history waisi ki waisi, wahi archive; fail par ek retry phir deterministic fallback saar + 10 min cooldown; manual `/compress` ka engine `compressNow()` bhi — slash command §11 me aayega; Tier 1 saar ko kaatne se bachata hai — `agent/TurnCompressor.kt` guard)
 - ✅ Micro/native compaction — **native hissa ban gaya:** `agent/NativeCompaction.kt` (asal `agent/native_compaction.py` ka port: gpt-5.6 / astra eligibility, direct OpenAI route gate, threshold (local trigger − 8192 / configured / 200k default), 400-rejection par one-shot recovery (strip + session-disable + retry), checkpoint ke paar retention (user 64k / saar 32k budget, head-truncate, duplicate nahi) + `mergeInterimReasoningItems`; `NativeCompactionSession` per-session state + `HermesAgent.nativeCompaction()` hook — Responses adapter (§1 Codex Responses wala hissa) aane par lagega; chat-completions raaste par kabhi nahi) + **micro-compaction ban gaya:** `agent/MicroCompaction.kt` (asal `agent/micro_compaction.py` ka port: turn-by-turn rolling per-exchange summarization, defrag threshold, fail-open, state metadataJson persist) — **status:** ✅ **HAI**
-- 🔨 Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan)
+- ✅ Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan) — `agent/PromptCaching.kt` (asal `agent/prompt_caching.py` + `prompt_cache_boundary.py` + `prompt_cache_scope.py` + policy ka port: 4 breakpoints — static system prefix, poora system prompt, aakhri 2 non-system messages; TTL "5m"/"1h"/"auto" (source ke hisaab se) + Qwen/Alibaba clamp; policy — OpenRouter/Nous/LiteLLM/Alibaba routes par cache ON (envelope layout), native Anthropic wire par native layout, baaki par OFF; stable-prefix registry (scaffold split); scope + `prompt_cache_key` (exact api.openai.com) + x-grok-conv-id header (slot-keyed Grok routes); plan request-local hai — stored transcript kabhi decorate nahi hota, failover par strip + dobara plan) + `providers/OpenAiClient.kt` (wire: parts array + cache_control + prompt_cache_key + extra headers; plain request byte-barabar) + `agent/HermesAgent.kt` wiring (har model call se pehle taaza plan; static prefix = base system prompt; `TurnResult.promptCacheApplied`)
 - 🔨 Auxiliary model ke kaam (saste model se title banana, saar, vision jaanch — `agent/auxiliary_*.py` ki poori fauj)
 - 🔨 Background review / self-improving (turn ke baad agent khud skills aur memory sudhaare — `agent/background_review.py`)
 - 🔨 Learning graph (seekhne ka naksha — `agent/learning_graph*.py`)
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 12, 🔨 16, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 13, 🔨 15, 🚫 1**
 
 ---
 
@@ -394,7 +394,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 12 | 16 | 1 |
+| 1. Agent loop | 29 | 13 | 15 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **84** | **106** | **15** |
+| **KUL** | **205** | **85** | **105** | **15** |
 
 ---
 

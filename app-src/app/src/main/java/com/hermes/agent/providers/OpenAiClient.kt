@@ -8,8 +8,10 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -74,7 +76,34 @@ data class ChatMessageDto(
     @SerialName("tool_call_id") val toolCallId: String? = null,
     val name: String? = null,
     /** Provider ka structured refusal (choices[0].message.refusal) — micro-compaction ki jaanch ke liye; jawab me na ho toh null. */
-    val refusal: String? = null
+    val refusal: String? = null,
+    /**
+     * Anthropic-style prompt-caching marker (§1 PromptCaching) —
+     * top-level (tool/assistant messages) ya parts par. Request-local
+     * hi; stored transcript me kabhi nahi. Null ho toh nahi bheja jata.
+     */
+    @SerialName("cache_control") val cacheControl: CacheControlDto? = null,
+    /**
+     * Content parts roop — `content` string ki jagah (system split /
+     * scaffold split / marked text part). Serializer isse ignore karta
+     * hai (Transient) — request JSON `encodeRequest` banata hai.
+     */
+    @Transient val contentParts: List<MessageContentPartDto>? = null
+)
+
+/** Anthropic `cache_control` marker — `{"type": "ephemeral"}` ya TTL ke saath. */
+@Serializable
+data class CacheControlDto(
+    val type: String = "ephemeral",
+    val ttl: String? = null
+)
+
+/** Message content ka ek part (text) — cache marker ke saath ya bina. */
+@Serializable
+data class MessageContentPartDto(
+    val type: String = "text",
+    val text: String? = null,
+    @SerialName("cache_control") val cacheControl: CacheControlDto? = null
 )
 
 @Serializable
@@ -88,14 +117,28 @@ data class ChatCompletionRequest(
     @SerialName("reasoning_effort") val reasoningEffort: String? = null,
     @SerialName("extra_body") val extraBody: JsonObject? = null,
     /** Model ko dikhane wale auzaar (Kadam 3 — ToolRegistry se). */
-    val tools: List<ToolDefinitionDto>? = null
+    val tools: List<ToolDefinitionDto>? = null,
+    /**
+     * Content-addressed cache routing key (§1 PromptCaching) — sirf
+     * capable endpoint (exact api.openai.com host) par bheja jata hai.
+     * Null ho toh nahi bheja jata.
+     */
+    @SerialName("prompt_cache_key") val promptCacheKey: String? = null,
+    /**
+     * Per-request extra headers (wire par nahi) — jaise slot-keyed
+     * Grok routes par `x-grok-conv-id`. `encodeRequest` istemal nahi
+     * karta; request builder lagata hai.
+     */
+    @Transient val extraHeaders: Map<String, String>? = null
 )
 
 /** Model ko bheja jane wala ek tool — OpenAI function-calling roop. */
 @Serializable
 data class ToolDefinitionDto(
     val type: String = "function",
-    val function: FunctionDefinitionDto
+    val function: FunctionDefinitionDto,
+    /** Anthropic cache marker — sirf tool-cache-plan layout me aakhri tool par. */
+    @SerialName("cache_control") val cacheControl: CacheControlDto? = null
 )
 
 @Serializable
@@ -208,10 +251,11 @@ class OpenAiClient(
         apiKey: String?,
         request: ChatCompletionRequest
     ): ChatCompletionResponse = withContext(Dispatchers.IO) {
-        val bodyJson = json.encodeToString(ChatCompletionRequest.serializer(), request)
+        val bodyJson = encodeRequest(request)
         val httpRequest = Request.Builder()
             .url(baseUrl.trimEnd('/') + "/chat/completions")
             .applyBearer(apiKey)
+            .applyExtraHeaders(request.extraHeaders)
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         okHttp.newCall(httpRequest).execute().use { response ->
@@ -417,10 +461,11 @@ class OpenAiClient(
         request: ChatCompletionRequest
     ): Flow<ChatCompletionResponse> = flow {
         val streamRequest = request.copy(stream = true)
-        val bodyJson = json.encodeToString(ChatCompletionRequest.serializer(), streamRequest)
+        val bodyJson = encodeRequest(streamRequest)
         val httpRequest = Request.Builder()
             .url(baseUrl.trimEnd('/') + "/chat/completions")
             .applyBearer(apiKey)
+            .applyExtraHeaders(request.extraHeaders)
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val response = okHttp.newCall(httpRequest).execute()
@@ -469,10 +514,93 @@ class OpenAiClient(
         }
     }.flowOn(Dispatchers.IO)
 
+    /**
+     * Request JSON banao. Aam taur par serializer hi kaafi hai —
+     * lekin jab kisi message par cache_control / content parts ho,
+     * ya tools par marker ho, ya prompt_cache_key ho, toh JSON haath
+     * se banta hai (serializer `content` ko sirf string samajhta hai
+     * aur Transient parts ko chhupata hai). Haath se bana JSON
+     * serializer ke output se byte-barabar hota hai (wahi fields,
+     * wahi defaults — `stream:false`, tool `type:"function"`).
+     */
+    fun encodeRequest(request: ChatCompletionRequest): String {
+        val needsManual = request.promptCacheKey != null ||
+            request.messages.any { it.cacheControl != null || it.contentParts != null } ||
+            request.tools?.any { it.cacheControl != null } == true
+        if (!needsManual) return json.encodeToString(ChatCompletionRequest.serializer(), request)
+        return json.encodeToString(JsonObject.serializer(), buildRequestJson(request))
+    }
+
+    private fun buildRequestJson(request: ChatCompletionRequest): JsonObject = buildJsonObject {
+        put("model", request.model)
+        putJsonArray("messages") { for (m in request.messages) add(messageToJson(m)) }
+        put("stream", request.stream)
+        request.temperature?.let { put("temperature", it) }
+        request.maxTokens?.let { put("max_tokens", it) }
+        request.reasoningEffort?.let { put("reasoning_effort", it) }
+        request.extraBody?.let { put("extra_body", it) }
+        request.tools?.let { tools ->
+            putJsonArray("tools") { for (t in tools) add(toolToJson(t)) }
+        }
+        request.promptCacheKey?.let { put("prompt_cache_key", it) }
+    }
+
+    private fun messageToJson(m: ChatMessageDto): JsonObject = buildJsonObject {
+        put("role", m.role)
+        val parts = m.contentParts
+        when {
+            parts != null -> putJsonArray("content") { for (p in parts) add(partToJson(p)) }
+            m.content != null -> put("content", m.content)
+        }
+        m.toolCalls?.let { calls ->
+            putJsonArray("tool_calls") { for (tc in calls) add(toolCallToJson(tc)) }
+        }
+        m.toolCallId?.let { put("tool_call_id", it) }
+        m.name?.let { put("name", it) }
+        m.refusal?.let { put("refusal", it) }
+        m.cacheControl?.let { put("cache_control", cacheControlToJson(it)) }
+    }
+
+    private fun partToJson(p: MessageContentPartDto): JsonObject = buildJsonObject {
+        put("type", p.type)
+        p.text?.let { put("text", it) }
+        p.cacheControl?.let { put("cache_control", cacheControlToJson(it)) }
+    }
+
+    private fun cacheControlToJson(c: CacheControlDto): JsonObject = buildJsonObject {
+        put("type", c.type)
+        c.ttl?.let { put("ttl", it) }
+    }
+
+    private fun toolToJson(t: ToolDefinitionDto): JsonObject = buildJsonObject {
+        put("type", t.type)
+        putJsonObject("function") {
+            put("name", t.function.name)
+            t.function.description?.let { put("description", it) }
+            t.function.parameters?.let { put("parameters", it) }
+        }
+        t.cacheControl?.let { put("cache_control", cacheControlToJson(it)) }
+    }
+
+    private fun toolCallToJson(tc: ToolCallDto): JsonObject = buildJsonObject {
+        put("id", tc.id)
+        put("type", tc.type)
+        tc.index?.let { put("index", it) }
+        putJsonObject("function") {
+            put("name", tc.function.name)
+            put("arguments", tc.function.arguments)
+        }
+    }
+
     private fun Request.Builder.applyBearer(apiKey: String?): Request.Builder {
         if (!apiKey.isNullOrBlank()) {
             header("Authorization", "Bearer ${apiKey.trim()}")
         }
+        return this
+    }
+
+    private fun Request.Builder.applyExtraHeaders(headers: Map<String, String>?): Request.Builder {
+        headers?.forEach { (name, value) -> header(name, value) }
         return this
     }
 

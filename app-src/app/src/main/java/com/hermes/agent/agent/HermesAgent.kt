@@ -13,6 +13,7 @@ import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.providers.ToolDefinitionDto
 import com.hermes.agent.providers.UsageDto
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
@@ -97,6 +98,8 @@ data class TurnResult(
     val tier2Applied: Boolean = false,
     /** Micro-compaction (turn ke baad chhota saar) chala ho toh true. */
     val microCompactionApplied: Boolean = false,
+    /** Prompt caching (cache_control markers) is turn me laga ho toh true. */
+    val promptCacheApplied: Boolean = false,
     /** Galti ki kisam (ErrorClassifier ka FailoverReason naam, ya "repetition_loop") — natije ki report ke liye. */
     val errorKind: String? = null,
     val inputTokens: Long = 0,
@@ -177,7 +180,10 @@ class HermesAgent(
      * wala hissa) aakar isse har request par bulayega; chat-completions
      * raaste par `context_management` kabhi nahi bheja jata. Default
      * session band (opt-in) rehti hai. */
-    private val nativeCompactionSession: NativeCompactionSession = NativeCompactionSession()
+    private val nativeCompactionSession: NativeCompactionSession = NativeCompactionSession(),
+    /** §1 prompt caching — enabled + ttl ("5m"/"1h"/"auto"; default
+     * "5m", asal default). UI §4 config system ke saath aayega. */
+    private val promptCacheConfig: PromptCacheConfig = PromptCacheConfig()
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -459,6 +465,8 @@ class HermesAgent(
         totalOutput += tier2OutputTokens
         var truncated = false
         var compressionApplied = false
+        /** §1 prompt caching — is turn me kisi call par marker laga ho. */
+        var cacheApplied = false
         var finalMessage: ChatMessage? = null
         var failure: String? = null
         // §1 chhote rakshak — har turn ka apna empty guard (streak turn
@@ -500,12 +508,96 @@ class HermesAgent(
             // TextDelta se bhejta hai; saadharan turn me wahi jawab
             // ek saath aata hai (callWithRetry). Dono ka natija ek hi
             // roop (ModelReply) me aata hai — aage ka loop sajha hai.
+            // §1 prompt caching — request-local plan, har model call
+            // se pehle taaza (stored transcript kabhi decorate nahi
+            // hota — asal invariant: system prompt byte-stable, sirf
+            // compression badalta hai; isliye plan har iteration me
+            // current `messages` se dobara banta hai). Failover par
+            // strip + dobara plan ka hissa bhi yahi hai — retry wahi
+            // planned request dobara bhejta hai (destination ek hi).
+            // Static prefix = base system prompt (memory/skills wale
+            // volatile hisse se pehle ka hissa).
+            var promptCacheApplied = false
+            val plannedMessages: List<ChatMessageDto>
+            val plannedTools: List<ToolDefinitionDto>
+            val (cacheOn, nativeLayout) = if (promptCacheConfig.enabled) {
+                PromptCaching.anthropicPromptCachePolicy(
+                    provider = resolved.profile.id,
+                    baseUrl = resolved.baseUrl,
+                    apiMode = "chat_completions",
+                    model = resolved.model,
+                    cacheDisabled = false
+                )
+            } else {
+                Pair(false, false)
+            }
+            if (cacheOn) {
+                val requestedTtl = if (promptCacheConfig.ttl == PromptCaching.AUTO_CACHE_TTL) {
+                    PromptCaching.autoCacheTtlForSource(request.source)
+                } else {
+                    promptCacheConfig.ttl
+                }
+                val ttl = PromptCaching.effectiveCacheTtl(
+                    requestedTtl,
+                    model = resolved.model,
+                    provider = resolved.profile.id
+                )
+                val plan = PromptCaching.buildPromptCachePlan(
+                    apiMessages = messages.toList(),
+                    tools = toolDefinitions,
+                    cacheTtl = ttl,
+                    nativeAnthropic = nativeLayout,
+                    staticSystemPrefix = systemPrompt,
+                    directNativeToolCache = false,
+                    toolPartMarkers = PromptCaching.envelopeToolPartCacheMarkersSupported(
+                        resolved.profile.id, resolved.baseUrl
+                    )
+                )
+                plannedMessages = plan.messages
+                plannedTools = plan.tools
+                promptCacheApplied =
+                    PromptCaching.countCacheMarkers(plannedMessages, plannedTools) > 0
+            } else {
+                plannedMessages = messages.toList()
+                plannedTools = toolDefinitions
+            }
+            // §1 prompt_cache_key (content-addressed routing) — sirf
+            // capable endpoint (exact api.openai.com host) par.
+            // xAI/Grok slot-keyed routes par x-grok-conv-id header —
+            // scope = session id (cron-normalized; compression
+            // in-place hai, isliye lineage root wahi hai).
+            val cacheScope = PromptCaching.resolvePromptCacheScope(sessionId)
+            val promptCacheKey =
+                if (PromptCaching.supportsPromptCacheKey(resolved.baseUrl)) {
+                    PromptCaching.contentCacheKey(
+                        PromptCaching.staticPromptInstructions(plannedMessages),
+                        plannedTools,
+                        PromptCaching.cacheScopeFromSessionId(cacheScope)
+                    )
+                } else {
+                    null
+                }
+            val extraHeaders =
+                if (PromptCaching.isSlotKeyedCacheRoute(
+                        resolved.profile.id, resolved.model, resolved.baseUrl
+                    )
+                ) {
+                    mapOf(
+                        "x-grok-conv-id" to
+                            PromptCaching.cacheScopeFromSessionId(cacheScope)
+                    )
+                } else {
+                    null
+                }
+            cacheApplied = cacheApplied || promptCacheApplied
             val apiRequest = ChatCompletionRequest(
                 model = resolved.model,
-                messages = messages.toList(),
+                messages = plannedMessages,
                 reasoningEffort = resolved.reasoningEffort,
                 extraBody = resolved.extraBody,
-                tools = toolDefinitions.ifEmpty { null }
+                tools = plannedTools.ifEmpty { null },
+                promptCacheKey = promptCacheKey,
+                extraHeaders = extraHeaders
             )
             val modelReply: ModelReply? = try {
                 if (onEvent != null) {
@@ -685,6 +777,7 @@ class HermesAgent(
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
                 microCompactionApplied = microApplied,
+                promptCacheApplied = cacheApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
@@ -699,6 +792,7 @@ class HermesAgent(
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
                 microCompactionApplied = microApplied,
+                promptCacheApplied = cacheApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
@@ -713,6 +807,7 @@ class HermesAgent(
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
                 microCompactionApplied = microApplied,
+                promptCacheApplied = cacheApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
