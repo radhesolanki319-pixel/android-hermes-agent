@@ -1,9 +1,12 @@
 package com.hermes.agent.plugins
 
+import com.hermes.agent.i18n.I18nLayers
+import com.hermes.agent.i18n.LocaleMetadata
 import com.hermes.agent.memory.MemoryProvider
 import com.hermes.agent.memory.MemoryProviderRegistry
 import com.hermes.agent.tools.ToolHandler
 import com.hermes.agent.tools.ToolRegistry
+import java.io.File
 
 /**
  * Plugin registry — PARITY_LIST §12 (🚫 #14 ka Android roop).
@@ -66,6 +69,23 @@ data class PluginManifest(
     val providesProviders: List<String> = emptyList(),
     /** Jin memory providers ko yeh deta hai (memory-provider plugins ke liye — §3). */
     val providesMemoryProviders: List<String> = emptyList(),
+    /**
+     * Jin bhashao ke language packs yeh deta hai (§4 i18n —
+     * asal `provides_locales`). Kotlin plugin apne packs
+     * `register(ctx)` me [PluginContext.registerLocale] /
+     * [PluginContext.registerLocaleDir] se khud darj karta
+     * hai; yeh ghoshna ledger/introspection ke liye hai (asal
+     * loader declarative roop me `locales/` dir scan karke
+     * darj karta hai — Android par plugin ke paas koi path
+     * nahi hota, isliye darj register() ke haath me hai).
+     */
+    val providesLocales: List<String> = emptyList(),
+    /**
+     * Per-bhasha `{endonym, rtl}` — asal `locale_metadata`
+     * (§4 i18n). [PluginContext.registerLocaleDir] ko diye
+     * gaye metadata ka manifest roop.
+     */
+    val localeMetadata: Map<String, LocaleMetadata> = emptyMap(),
     /** Srot: "bundled" (app ke saath) ya "runtime" (baad me darj). */
     val source: String = "bundled",
     /**
@@ -93,7 +113,9 @@ data class PluginManifest(
  */
 class PluginContext internal constructor(
     private val toolRegistry: ToolRegistry,
-    private val memoryProviders: MemoryProviderRegistry? = null
+    private val memoryProviders: MemoryProviderRegistry? = null,
+    /** Darj karne wale plugin ka naam (locale packs ke `source` ke liye — asal ctx apna manifest jaanta hai). */
+    private val pluginName: String = ""
 ) {
     /** Plugin apna tool darj kare (asal `ctx.register_tool()`). */
     fun registerTool(tool: ToolHandler) {
@@ -111,6 +133,99 @@ class PluginContext internal constructor(
      */
     fun registerMemoryProvider(provider: MemoryProvider) {
         memoryProviders?.register(provider)
+    }
+
+    /**
+     * Plugin apna language pack darj kare (§4 i18n — asal
+     * `ctx.register_locale()`). [source] ek nested/flat
+     * mapping hai (`dotted.key: text`); aadha catalog chalega,
+     * baad wala darj key-by-key jeet-ta hai. [surface] `core`
+     * (facade ka `t()`), `tui` ya `desktop` hai (renderer ko
+     * `surfaceCatalog` se jaata hai). Darj i18n caches ko
+     * reset karta hai; `display.language` kabhi nahi badalta.
+     *
+     * @return darj ki entry — [unregisterLocale] ke liye handle.
+     * @throws IllegalArgumentException kharab id/surface par (asal ValueError).
+     */
+    fun registerLocale(
+        lang: String,
+        source: Map<String, Any?>,
+        endonym: String? = null,
+        rtl: Boolean = false,
+        surface: String = I18nLayers.CORE_SURFACE
+    ): I18nLayers.PackEntry {
+        val messages = I18nLayers.loadLocaleSource(source)
+        return I18nLayers.registerPack(
+            lang, surface, messages,
+            source = "plugin:$pluginName",
+            endonym = endonym, rtl = rtl
+        )
+    }
+
+    /**
+     * [registerLocale] ka file wala roop — [file] ek locale
+     * YAML hai (asal `register_locale` path input).
+     *
+     * @throws IllegalArgumentException kharab id/surface par;
+     * file na mile ya kharab ho toh usi ki exception (asal
+     * FileNotFoundError / ValueError).
+     */
+    fun registerLocale(
+        lang: String,
+        file: File,
+        endonym: String? = null,
+        rtl: Boolean = false,
+        surface: String = I18nLayers.CORE_SURFACE
+    ): I18nLayers.PackEntry {
+        if (!file.isFile) {
+            throw java.io.FileNotFoundException("locale file not found: $file")
+        }
+        val messages = I18nLayers.loadLocaleSource(file)
+        return I18nLayers.registerPack(
+            lang, surface, messages,
+            source = "plugin:$pluginName",
+            endonym = endonym, rtl = rtl
+        )
+    }
+
+    /**
+     * Asal `ctx.register_locale_dir()`: [dir] ke neeche har
+     * `<lang>[.tui|.desktop].yaml` darj karo (pack ki
+     * `locales/` dir). [metadata] ids ko `{endonym, rtl}`
+     * deta hai. Ek kharab file warning ke saath chhodi jaati
+     * hai taaki ek typo poore pack ko na gira de.
+     *
+     * @return darj hui entries (handles).
+     */
+    fun registerLocaleDir(
+        dir: File,
+        metadata: Map<String, LocaleMetadata> = emptyMap()
+    ): List<I18nLayers.PackEntry> {
+        val handles = ArrayList<I18nLayers.PackEntry>()
+        for ((langId, surface, file) in I18nLayers.scanLocaleDir(dir)) {
+            val meta = metadata[langId]
+            try {
+                handles.add(
+                    registerLocale(
+                        langId, file,
+                        surface = surface,
+                        endonym = meta?.endonym,
+                        rtl = meta?.rtl ?: false
+                    )
+                )
+            } catch (e: Exception) {
+                android.util.Log.w(
+                    "PluginContext",
+                    "Plugin '$pluginName' locale file $file skipped: ${e.message}"
+                )
+            }
+        }
+        return handles
+    }
+
+    /** Ek locale darj hatao (asal handle release / `unregister_pack`) — pehle gaya ho toh false. */
+    fun unregisterLocale(entry: I18nLayers.PackEntry): Boolean {
+        return I18nLayers.unregisterPack(entry)
     }
 }
 
@@ -215,7 +330,6 @@ class PluginRegistry {
      */
     @Synchronized
     fun loadAll(toolRegistry: ToolRegistry, memoryProviders: MemoryProviderRegistry? = null) {
-        val ctx = PluginContext(toolRegistry, memoryProviders)
         for ((key, entry) in entries.toMap()) {
             if (!entry.enabled || entry.loaded) continue
             val plugin = entry.plugin
@@ -224,6 +338,10 @@ class PluginRegistry {
                 continue
             }
             try {
+                // Har plugin ka apna ctx (asal PluginContext
+                // per-plugin banta hai — pluginName locale
+                // packs ke source attribution ke liye hai).
+                val ctx = PluginContext(toolRegistry, memoryProviders, entry.manifest.name)
                 plugin.register(ctx)
                 entries[key] = entry.copy(loaded = true, error = null)
             } catch (e: Exception) {
@@ -276,6 +394,15 @@ class PluginRegistry {
         val wanted = providerName.trim().lowercase()
         return entries.values.firstOrNull { entry ->
             wanted in entry.manifest.providesMemoryProviders.map { it.lowercase() }
+        }
+    }
+
+    /** Kaunsa plugin is bhasha ka language pack deta hai (§4 i18n). */
+    @Synchronized
+    fun providerOfLocale(lang: String): Entry? {
+        val wanted = lang.trim().lowercase()
+        return entries.values.firstOrNull { entry ->
+            wanted in entry.manifest.providesLocales.map { it.lowercase() }
         }
     }
 }
