@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **124** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **66** |
+| ✅ HAI (native me ban chuke) | **125** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **65** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -245,11 +245,11 @@ register hain.** Neeche poori list hai.
 - ✅ Skill banana/badalna/mitana + uski suraksha jaanch (`tools/skill_manager_tool.py`, `_security_scan_skill`) — implemented in native Android.
 - 🔨 Skills Hub (online skills khojna aur lagaana — GitHub, ClawHub aadi srot; `tools/skills_hub_*.py`)
 - 🔨 Skill usage ka hisaab (usage, ledger, provenance — kisne banayi)
-- 🔨 Skills guard / linter (bahar se aayi skill ki jaanch — `tools/skills_guard.py`, `skill_linter.py`)
+- ✅ Skills guard / linter (bahar se aayi skill ki jaanch — `tools/skills_guard.py`, `skill_linter.py`) — `skills/SkillsGuard.kt` (poora port: 133 threat patterns, trust/policy matrix — force se bhi na tute hard-block samet, cached scan + provenance) + `skills/SkillLinter.kt` (saare lint rules) + `skills/SkillSecurityScan.kt`; `tools/SkillManageTool.kt` me guarded-write wiring (opt-in `skills.guard_agent_created`, default band); CI 48303157644 SUCCESS, 54/54 vyavhaar checks
 - 🔨 Skill bundles aur skill commands (skill ko seedha bulana)
 - 🔨 Curator (samay-samay par skills ki safai, duplicate hatana — `hermes_cli/curator.py`)
 
-**Ilaaka ginati: 12 hisse — ✅ 4, 🔨 8, 🚫 0**
+**Ilaaka ginati: 12 hisse — ✅ 5, 🔨 7, 🚫 0**
 
 ---
 
@@ -400,7 +400,7 @@ jisse app khud baat karti hai.
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
 | 6. Tools | 57 | 40 | 12 | 5 |
-| 7. Skills | 12 | 4 | 8 | 0 |
+| 7. Skills | 12 | 5 | 7 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **124** | **66** | **15** |
+| **KUL** | **205** | **125** | **65** | **15** |
 
 ---
 
