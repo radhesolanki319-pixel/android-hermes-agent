@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -60,7 +61,10 @@ import java.util.concurrent.TimeUnit
  *   `kill_process_tree` yaha nahi ban sakta).
  */
 class CronScriptRunner(
-    /** Asal HERMES_HOME/scripts/ ka Android roop. */
+    /** Asal HERMES_HOME/scripts/ ka Android roop — app me
+     * `<profile>/cron/scripts/` (CronStore bhi `<profile>/cron/` me
+     * hai; asal `<home>/scripts/` se yeh ek `cron/` segment alag hai,
+     * kyunki app ka cron saara samaan ek jagah rakhta hai). */
     private val scriptsDir: File,
     /** App ka filesDir — `~` aur workdir validation ki jad. */
     private val appFilesDir: File,
@@ -170,8 +174,11 @@ class CronScriptRunner(
     /**
      * Job ke `interpreter` field ki jaanch — asal
      * `_resolve_cron_interpreter` ka Android roop: absolute (ya `~`)
-     * path, maujood + executable, naam shell jaisa (sh/bash).
-     * Python/pythonw yaha mana hai — Python Android par hai hi nahi.
+     * path, maujood + executable, naam shell jaisa (sh/bash/mksh).
+     * Python wala asal dono naam jaanchta hai (diya hua + symlink
+     * target) — yaha bhi dono jaanchte hain, isliye /system/bin/sh
+     * (phone par mksh ki taraf symlink) bhi chalta hai. Python/
+     * pythonw yaha mana hai — Python Android par hai hi nahi.
      */
     fun resolveCronInterpreter(interpreter: String): Pair<String?, String?> {
         val raw = interpreter.trim()
@@ -199,11 +206,16 @@ class CronScriptRunner(
         if (!resolved.canExecute()) {
             return Pair(null, "Interpreter is not executable: $resolved")
         }
-        val name = resolved.name.lowercase()
-        if (name != "sh" && name != "bash") {
+        // Asal Python dono naam jaanchta hai (diya hua + target) aur
+        // DONO ko Python jaisa maangta hai — yaha bhi dono shell jaisi
+        // honi chahiye: /system/bin/sh phone par mksh ki taraf symlink
+        // hota hai, isliye mksh bhi shell hai. Koi ek naam bhi
+        // shell jaisa na ho toh reject (jaise `sh` naam se python3).
+        val names = setOf(expanded.name.lowercase(), resolved.name.lowercase())
+        if (!names.all { it == "sh" || it == "bash" || it == "mksh" }) {
             return Pair(
                 null,
-                "Interpreter must be a shell (sh/bash) on Android: $resolved"
+                "Interpreter must be a shell (sh/bash/mksh) on Android: $resolved"
             )
         }
         return Pair(resolved.path, null)
@@ -343,10 +355,23 @@ class CronScriptRunner(
 
     /** Ruki hui process ki pipes band karke nikaalo (5s bound — asal `_drain_script_pipes`). */
     private fun drainPipes(proc: Process, vararg readers: Thread) {
+        // PEHLE readers ko EOF tak khatm hone do — process khatm hone
+        // par pipe band hoti hai aur copyTo khud rukta hai. Stream
+        // pehle band karne se reader ka copyTo beech me kat jata tha
+        // aur stdout/stderr ka output kho jata tha (oracle ne pakda:
+        // exit-3 wale script ka stderr aur trim wale ka stdout gayab).
+        for (reader in readers) {
+            try {
+                reader.join(5_000)
+            } catch (ignored: Exception) {
+            }
+        }
         try {
             proc.waitFor(5, TimeUnit.SECONDS)
         } catch (ignored: Exception) {
         }
+        // Bachha hua grandchild pipe khula rakhe toh bhi bounded raho:
+        // stream band karo (reader unblock hota hai), phir dobara join.
         for (stream in listOf(proc.inputStream, proc.errorStream, proc.outputStream)) {
             try {
                 stream.close()
@@ -355,7 +380,7 @@ class CronScriptRunner(
         }
         for (reader in readers) {
             try {
-                reader.join(5_000)
+                reader.join(1_000)
             } catch (ignored: Exception) {
             }
         }
@@ -382,7 +407,10 @@ class CronScriptRunner(
          * Wake gate — asal `_parse_wake_gate`: False sirf tab jab
          * aakhri non-empty stdout line JSON `{"wakeAgent": false}` ho;
          * kuch aur (non-JSON, flag na ho, `wakeAgent: true`) ho toh
-         * agent normal jagta hai.
+         * agent normal jagta hai. Asal `is not False` pehchan hai —
+         * sirf ASLI JSON boolean false rokta hai; string "false" ya
+         * number 0 nahi (isliye `isString` jaanch zaroori hai —
+         * `booleanOrNull` string "false" ko bhi false bana deta hai).
          */
         fun parseWakeGate(scriptOutput: String): Boolean {
             val strippedLines = scriptOutput.split("\n").filter { it.isNotBlank() }
@@ -392,7 +420,9 @@ class CronScriptRunner(
             } catch (e: Exception) {
                 return true
             }
-            val wakeAgent = gate["wakeAgent"]?.jsonPrimitive?.booleanOrNull
+            val wakeAgent = gate["wakeAgent"]?.let {
+                if (it is JsonPrimitive && !it.isString) it.booleanOrNull else null
+            }
             return wakeAgent != false
         }
 

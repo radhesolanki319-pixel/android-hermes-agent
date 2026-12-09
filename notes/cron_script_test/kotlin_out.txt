@@ -1,0 +1,47 @@
+CASE|rsp_ok_rel|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_ok_sub|{"ok":true,"kind":"ok","msg":null,"name":"inner.sh"}
+CASE|rsp_ok_abs|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_ok_tilde|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_missing|{"ok":false,"kind":"not_found","msg":"Script not found: <ROOT>/home/cron/scripts/missing.sh. Cron scripts are looked up only in this profile's folder (<ROOT>/home/cron/scripts); if the job was copied from another profile, copy the script there too, or edit the job.","name":null}
+CASE|rsp_traversal|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '../escape.sh'","name":null}
+CASE|rsp_abs_outside|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '/etc/hostname'","name":null}
+CASE|rsp_tilde_outside|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '~/other.sh'","name":null}
+CASE|rsp_nul|{"ok":false,"kind":"nul","msg":"Blocked: script path contains a NUL byte: 'a\\x00b.sh'","name":null}
+CASE|rsp_dir|{"ok":false,"kind":"not_file","msg":"Script path is not a file: <ROOT>/home/cron/scripts/sub","name":null}
+CASE|rsp_symlink_out|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): 'link_out.sh'","name":null}
+CASE|rsp_symlink_in|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_tilde_root|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '~'","name":null}
+CASE|rsp_empty|{"ok":false,"kind":"not_file","msg":"Script path is not a file: <ROOT>/home/cron/scripts","name":null}
+CASE|gate_empty|{"wake":true}
+CASE|gate_blank|{"wake":true}
+CASE|gate_false|{"wake":false}
+CASE|gate_false_trail|{"wake":false}
+CASE|gate_true|{"wake":true}
+CASE|gate_false_not_last|{"wake":true}
+CASE|gate_not_json|{"wake":true}
+CASE|gate_array|{"wake":true}
+CASE|gate_zero|{"wake":true}
+CASE|gate_str_false|{"wake":true}
+CASE|gate_other_key|{"wake":true}
+CASE|gate_false_spaces|{"wake":false}
+CASE|gate_false_compact|{"wake":false}
+CASE|block_ok|{"text":"## Script Output\nThe following data was collected by a pre-run script. Use it as context for your analysis.\n\n```\nline one\nline two\n```\n\nDo the thing"}
+CASE|block_err|{"text":"## Script Error\nThe data-collection script failed. Report this to the user.\n\n```\nline one\nline two\n```\n\nReport it"}
+kt_sh_noshell|PASS|Cannot run .sh/.bash script 'ok.sh': shell not found on this device.
+kt_txt_interp|PASS|[/tmp/cron-script-test-15840921793984589080/home/fakebin/sh, /tmp/cron-script-test-15840921793984589080/home/cron/scripts/run.txt]
+kt_txt_nointerp|PASS|Cannot run 'run.txt': Python Android par nahi hai — script .sh/.bash me likho (interpreter se /system/bin/sh bhi chal sakta hai).
+kt_interp_relative|PASS|Interpreter must be an absolute or ~-prefixed path (got 'sh'). Bare names like 'sh' are not stable across PATH changes.
+kt_interp_missing|PASS|Interpreter not found: /tmp/nope-xyz/sh
+kt_interp_notsh|PASS|Interpreter must be a shell (sh/bash/mksh) on Android: /usr/bin/python3.12
+kt_interp_ok|PASS|/tmp/cron-script-test-15840921793984589080/home/fakebin/sh
+kt_interp_tilde|PASS|/tmp/cron-script-test-15840921793984589080/home/fakebin/sh
+kt_interp_mksh_symlink|PASS|/tmp/cron-script-test-15840921793984589080/home/fakebin/mksh
+kt_interp_python_name|PASS|Interpreter must be a shell (sh/bash/mksh) on Android: /tmp/cron-script-test-15840921793984589080/home/fakebin/python3
+kt_tilde_user_invalid|PASS|Blocked: script path is not a valid filesystem path: '~nosuchuser/x.sh'
+kt_run_ok|PASS|true|hello-world
+kt_run_exit3|PASS|Script exited with code 3\nstderr:\nerr\nstdout:\nout
+kt_run_timeout|PASS|Script timed out after 1s: /tmp/cron-script-test-15840921793984589080/home/cron/scripts/run_sleep.txt
+kt_run_missing|PASS|Script not found: /tmp/cron-script-test-15840921793984589080
+kt_run_blank|PASS|true|
+kt_run_trim|PASS|true|hi
+ALL-KT-CHECKS-DONE

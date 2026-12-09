@@ -1,0 +1,29 @@
+CASE|rsp_ok_rel|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_ok_sub|{"ok":true,"kind":"ok","msg":null,"name":"inner.sh"}
+CASE|rsp_ok_abs|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_ok_tilde|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_missing|{"ok":false,"kind":"not_found","msg":"Script not found: <ROOT>/home/cron/scripts/missing.sh. Cron scripts are looked up only in this profile's folder (<ROOT>/home/cron/scripts); if the job was copied from another profile, copy the script there too, or edit the job.","name":null}
+CASE|rsp_traversal|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '../escape.sh'","name":null}
+CASE|rsp_abs_outside|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '/etc/hostname'","name":null}
+CASE|rsp_tilde_outside|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '~/other.sh'","name":null}
+CASE|rsp_nul|{"ok":false,"kind":"nul","msg":"Blocked: script path contains a NUL byte: 'a\\x00b.sh'","name":null}
+CASE|rsp_dir|{"ok":false,"kind":"not_file","msg":"Script path is not a file: <ROOT>/home/cron/scripts/sub","name":null}
+CASE|rsp_symlink_out|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): 'link_out.sh'","name":null}
+CASE|rsp_symlink_in|{"ok":true,"kind":"ok","msg":null,"name":"ok.sh"}
+CASE|rsp_tilde_root|{"ok":false,"kind":"outside","msg":"Blocked: script path resolves outside the scripts directory (<ROOT>/home/cron/scripts): '~'","name":null}
+CASE|rsp_empty|{"ok":false,"kind":"not_file","msg":"Script path is not a file: <ROOT>/home/cron/scripts","name":null}
+CASE|gate_empty|{"wake":true}
+CASE|gate_blank|{"wake":true}
+CASE|gate_false|{"wake":false}
+CASE|gate_false_trail|{"wake":false}
+CASE|gate_true|{"wake":true}
+CASE|gate_false_not_last|{"wake":true}
+CASE|gate_not_json|{"wake":true}
+CASE|gate_array|{"wake":true}
+CASE|gate_zero|{"wake":true}
+CASE|gate_str_false|{"wake":true}
+CASE|gate_other_key|{"wake":true}
+CASE|gate_false_spaces|{"wake":false}
+CASE|gate_false_compact|{"wake":false}
+CASE|block_ok|{"text":"## Script Output\nThe following data was collected by a pre-run script. Use it as context for your analysis.\n\n```\nline one\nline two\n```\n\nDo the thing"}
+CASE|block_err|{"text":"## Script Error\nThe data-collection script failed. Report this to the user.\n\n```\nline one\nline two\n```\n\nReport it"}
