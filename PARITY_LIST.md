@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **89** (lagbhag 41%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **101** (lagbhag 51%) |
+| ✅ HAI (native me ban chuke) | **92** (lagbhag 41%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **98** (lagbhag 51%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -63,9 +63,9 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan) — `agent/PromptCaching.kt` (asal `agent/prompt_caching.py` + `prompt_cache_boundary.py` + `prompt_cache_scope.py` + policy ka port: 4 breakpoints — static system prefix, poora system prompt, aakhri 2 non-system messages; TTL "5m"/"1h"/"auto" (source ke hisaab se) + Qwen/Alibaba clamp; policy — OpenRouter/Nous/LiteLLM/Alibaba routes par cache ON (envelope layout), native Anthropic wire par native layout, baaki par OFF; stable-prefix registry (scaffold split); scope + `prompt_cache_key` (exact api.openai.com) + x-grok-conv-id header (slot-keyed Grok routes); plan request-local hai — stored transcript kabhi decorate nahi hota, failover par strip + dobara plan) + `providers/OpenAiClient.kt` (wire: parts array + cache_control + prompt_cache_key + extra headers; plain request byte-barabar) + `agent/HermesAgent.kt` wiring (har model call se pehle taaza plan; static prefix = base system prompt; `TurnResult.promptCacheApplied`)
 - ✅ Auxiliary model ke kaam (saste model se title banana, saar, vision jaanch — `agent/auxiliary_*.py` ki poori fauj) — `agent/AuxiliaryModels.kt` (task-wise route: user ne aux model configure kiya ho toh sirf model badalta hai, provider/key wahi; na ho toh session ka apna model; koi default NAHI) + `agent/SessionTitleGenerator.kt` + Tier-2/micro-compaction wiring + `providers/ProviderKeyStore.kt` aux accessors; CI run 48251007104 SUCCESS
 - ✅ Background review / self-improving (turn ke baad agent khud skills aur memory sudhaare — `agent/background_review.py`) — `agent/BackgroundReview.kt` (turn ke baad apne scope me review: sirf whitelist tools, approval auto-deny, memory remove band, session ke apne provider/model se) + `tools/ToolRegistry.kt` autoDenyApproval + `memory/MemoryManager.kt` reset hook + HermesApp wiring; CI run 48251646315 SUCCESS
-- 🔨 Learning graph (seekhne ka naksha — `agent/learning_graph*.py`)
-- 🔨 Subagent delegation (agent apne chhote agent bana kar kaam baante — `delegate_task`, `agent/subagent_lifecycle.py`, `tools/async_delegation*.py`)
-- 🔨 MoA — Mixture of Agents (kai models se salah karke jawab — `agent/moa_*.py`)
+- ✅ Learning graph (seekhne ka naksha — `agent/learning_graph*.py`) — `agent/LearningGraph.kt` + `LearningGraphRender.kt` + `LearningMutations.kt` (skill nodes + memory cards + edges/stats; memory fingerprint Python se exact match) + `skills/SkillUsageStore.kt` (.usage.json); CI run 48253457152 SUCCESS
+- ✅ Subagent delegation (agent apne chhote agent bana kar kaam baante — `delegate_task`, `agent/subagent_lifecycle.py`, `tools/async_delegation*.py`) — `agent/SubagentLifecycle.kt` + `tools/DelegateTaskTool.kt` (batch tasks, depth cap 1, iteration budget, background delegation + result/list/stop; child ka apna filtered registry, Settings ke provider/model se) + HermesApp `buildChildAgent`; CI run 48253457152 SUCCESS
+- ✅ MoA — Mixture of Agents (kai models se salah karke jawab — `agent/moa_*.py`) — `agent/Moa.kt` (advisory view + parallel fan-out + aggregator synthesis; sirf user-configured models, 2 se kam par band, koi default nahi) + `providers/ProviderKeyStore.kt` MoA config + HermesAgent wiring; CI run 48253457152 SUCCESS
 - 🔨 Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`)
 - 🔨 Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`)
 - ✅ Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`) — `providers/CredentialPool.kt` (4 chunav strategies, 401/429/402 par rotation + cooldown, DEAD keys alag; state fingerprint se, key value kabhi store nahi) + `providers/ProviderKeyStore.kt` multi-key slots + `agent/ModelSelection.kt`/`HermesAgent.kt` wiring; ek key par purana vyavhaar; CI run 48251646315 SUCCESS
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 16, 🔨 12, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 19, 🔨 9, 🚫 1**
 
 ---
 
@@ -394,7 +394,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 16 | 12 | 1 |
+| 1. Agent loop | 29 | 19 | 9 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **89** | **101** | **15** |
+| **KUL** | **205** | **92** | **98** | **15** |
 
 ---
 
