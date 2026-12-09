@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **133** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **57** |
+| ✅ HAI (native me ban chuke) | **134** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **56** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 57
+session, tools, skills padhna, persona, cron, chat screen. Baaki 56
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -342,11 +342,11 @@ jisse app khud baat karti hai.
 - 🔨 Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`)
 - 🔨 Observability — Langfuse (`plugins/observability/langfuse`)
 - ✅ Disk-cleanup plugin (storage saaf karna) — `tools/DiskCleanupTool.kt`: status (cacheDir/filesDir/external-files ka hisaab, andar ke bade folders ki soochi, StatFs se phone ki kul/khaali jagah) + cleanup (sirf app ke APNE cache/temp folders — cacheDir, externalCacheDir, terminal-output, agent tmp/temp; user ki files/sessions/memory ko haath NAHI; `dry_run` preview bhi); manifest `plugins/PluginRegistry.kt` ke bundled manifests me darj. Hook-based auto-track wala hissa §1 hooks ke saath baaki hai
-- 🔨 Security-guidance plugin (suraksha hidayatein)
+- ✅ Security-guidance plugin (suraksha hidayatein) — `plugins/SecurityGuidance.kt` (asal `plugins/security-guidance/` ka port — 25 rules + reminders verbatim, pre_tool_call block + transform_tool_result warn, env flags DISABLE/BLOCK, 256 KB cap; Android roop: warning block JSON field `security_guidance` me — asal string-append `fileMutationResultLanded` ka strict-parse tod deta) + FileTools (write_file/patch) aur SkillManageTool me wiring + HermesApp shared init + bundled manifest + `notes/security_guidance_test/` (oracle 68/68 CASE MATCH + 10 kt checks — MATCH); CI 48320298233 SUCCESS
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
 - 🔨 Context engine plugin (`plugins/context_engine/`)
 
-**Ilaaka ginati: 13 hisse — ✅ 3, 🔨 10, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 4, 🔨 9, 🚫 0**
 
 ---
 
@@ -405,12 +405,12 @@ jisse app khud baat karti hai.
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
-| 12. Plugins | 13 | 3 | 10 | 0 |
+| 12. Plugins | 13 | 4 | 9 | 0 |
 | 13. MCP | 3 | 0 | 3 | 0 |
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **133** | **57** | **15** |
+| **KUL** | **205** | **134** | **56** | **15** |
 
 ---
 
