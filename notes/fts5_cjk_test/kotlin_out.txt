@@ -1,0 +1,69 @@
+CASE|tok_01|[["hello",0,5,0],["world",6,11,1]]
+CASE|tok_02|[["웅기",0,2,0],["기가",1,3,0],["가말",2,4,0],["말했",3,5,0],["했다",4,6,0]]
+CASE|tok_03|[["일본",0,2,0]]
+CASE|tok_04|[["캘린",0,2,0],["린더",1,3,0]]
+CASE|tok_05|[["한",0,1,0]]
+CASE|tok_06|[["hello",0,5,0],["캘린",5,7,0],["린더",6,8,0],["world",8,13,0]]
+CASE|tok_07|[["abc",0,3,0],["日本",3,5,0],["本語",4,6,0],["def",6,9,0]]
+CASE|tok_08|[["こん",0,2,0],["んに",1,3,0],["にち",2,4,0],["ちは",3,5,0]]
+CASE|tok_09|[["カタ",0,2,0],["タカ",1,3,0],["カナ",2,4,0]]
+CASE|tok_10|[["你好",0,2,0],["好世",1,3,0],["世界",2,4,0]]
+CASE|tok_11|[["2024",0,4,0],["년",4,5,0]]
+CASE|tok_12|[["a",0,1,0],["日本",1,3,0],["b",3,4,0]]
+CASE|tok_13|[["日本",0,2,0],["本語",1,3,0],["x",3,4,0],["日",4,5,0]]
+CASE|tok_14|[["hi",0,2,0],["일본",3,5,1],["bye",6,9,2]]
+CASE|tok_15|[["don",0,3,0],["t",4,5,1],["stop",6,10,2]]
+CASE|tok_16|[["email",0,5,0],["example",6,13,1],["com",14,17,2]]
+CASE|tok_17|[["abc",0,3,0],["def",4,7,1]]
+CASE|tok_18|[["äpfel",0,5,0]]
+CASE|tok_19|[]
+CASE|tok_20|[]
+CASE|tok_21|[["𠀀𠀁",0,2,0]]
+CASE|tok_22|[["a",0,1,0],["b",2,3,1]]
+CASE|tok_23|[["项目",0,2,0]]
+CASE|tok_24|[["우리",0,2,0]]
+CASE|tok_25|[["구글",0,2,0]]
+CASE|tok_26|[["hello123",0,8,0]]
+CASE|tok_27|[["x",0,1,0],["𠀀",1,2,0],["y",2,3,0]]
+CASE|idx_01|"hello 캘린 린더 world"
+CASE|idx_02|"你好 好世 世界"
+CASE|idx_03|""
+CASE|idx_04|"no cjk here"
+CASE|idx_05|null
+CASE|m_01|"\"캘린 린더\""
+CASE|m_02|"\"hello\" \"캘린 린더\""
+CASE|m_03|""
+CASE|m_04|"\"일본\""
+CASE|m_05|"\"你好\""
+CASE|m_06|"\"a\" \"b\""
+CASE|cfg_01|true
+CASE|cfg_02|false
+CASE|cfg_03|false
+CASE|cfg_04|false
+CASE|cfg_05|false
+CASE|cfg_06|true
+CASE|cfg_07|true
+CASE|cfg_08|false
+CASE|cfg_09|false
+CASE|cfg_10|false
+CASE|cfg_11|true
+CASE|cfg_12|true
+CASE|ddl_view|"CREATE VIEW IF NOT EXISTS messagesFtsCjkSrc AS SELECT id, role, content, toolName, toolCalls FROM messages WHERE role <> 'tool'"
+CASE|ddl_table|"CREATE VIRTUAL TABLE IF NOT EXISTS messagesFtsCjk USING fts5(content, toolName, toolCalls, content='messagesFtsCjkSrc', content_rowid='id', tokenize='unicode61')"
+CASE|ddl_insert|"INSERT INTO messagesFtsCjk(rowid, content, toolName, toolCalls) VALUES (?, ?, ?, ?)"
+CASE|ddl_delete|"INSERT INTO messagesFtsCjk(messagesFtsCjk, rowid, content, toolName, toolCalls) VALUES ('delete', ?, ?, ?, ?)"
+CASE|ddl_update|"INSERT INTO messagesFtsCjk(messagesFtsCjk, rowid, content, toolName, toolCalls) VALUES ('delete', ?, ?, ?, ?)"
+CASE|ddl_update_insert|"INSERT INTO messagesFtsCjk(rowid, content, toolName, toolCalls) VALUES (?, ?, ?, ?)"
+CASE|sch_enabled_fresh|{"exec":["CREATE VIEW IF NOT EXISTS messagesFtsCjkSrc AS SELECT id, role, content, toolName, toolCalls FROM messages WHERE role <> 'tool'","CREATE VIRTUAL TABLE IF NOT EXISTS messagesFtsCjk USING fts5(content, toolName, toolCalls, content='messagesFtsCjkSrc', content_rowid='id', tokenize='unicode61')"],"set":{}}
+CASE|sch_enabled_stale|{"exec":["CREATE VIEW IF NOT EXISTS messagesFtsCjkSrc AS SELECT id, role, content, toolName, toolCalls FROM messages WHERE role <> 'tool'","CREATE VIRTUAL TABLE IF NOT EXISTS messagesFtsCjk USING fts5(content, toolName, toolCalls, content='messagesFtsCjkSrc', content_rowid='id', tokenize='unicode61')"],"set":{"fts_cjk_stale":"0"}}
+CASE|sch_disabled|{"exec":["DROP TABLE IF EXISTS messagesFtsCjk"],"set":{"fts_cjk_stale":"1"}}
+CASE|row_01|[7,"你好 好世 世界","search",null]
+CASE|row_02|[3,null,null,null]
+CASE|row_03|[9,"hello","tool x","a 1"]
+kt_utf16_lone|PASS|["0..0","1..2","3..3"]
+kt_utf16_bigram|PASS
+kt_batch|PASS
+kt_groups|PASS
+kt_isCjk_bounds|PASS
+kt_empty_match|PASS
+kt_keys|PASS

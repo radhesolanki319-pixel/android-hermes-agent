@@ -1,0 +1,60 @@
+CASE|s01_consts|["ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 8, 3600, 600, 3600, 3, 5, 86400, [["bluebubbles", "BLUEBUBBLES_ALLOWED_USERS"], ["dingtalk", "DINGTALK_ALLOWED_USERS"], ["discord", "DISCORD_ALLOWED_USERS"], ["email", "EMAIL_ALLOWED_USERS"], ["feishu", "FEISHU_ALLOWED_USERS"], ["matrix", "MATRIX_ALLOWED_USERS"], ["mattermost", "MATTERMOST_ALLOWED_USERS"], ["qqbot", "QQ_ALLOWED_USERS"], ["signal", "SIGNAL_ALLOWED_USERS"], ["slack", "SLACK_ALLOWED_USERS"], ["sms", "SMS_ALLOWED_USERS"], ["telegram", "TELEGRAM_ALLOWED_USERS"], ["wecom", "WECOM_ALLOWED_USERS"], ["wecom_callback", "WECOM_CALLBACK_ALLOWED_USERS"], ["weixin", "WEIXIN_ALLOWED_USERS"], ["whatsapp", "WHATSAPP_ALLOWED_USERS"], ["whatsapp_cloud", "WHATSAPP_CLOUD_ALLOWED_USERS"], ["yuanbao", "YUANBAO_ALLOWED_USERS"]]]
+CASE|s02_reqid|[true, true, false, false, false, false, false, false]
+CASE|s03_gen|[true, true]
+CASE|s03_pending|[["telegram", "<reqid>", "u1", "Alice", 0]]
+CASE|s03_dump|{"platforms/pairing/_rate_limits.json": {"telegram:u1": 1700000000.0}, "platforms/pairing/telegram-pending.json": [{"hash": "<hash>", "salt": "<salt>", "user_id": "u1", "user_name": "Alice", "created_at": 1700000000.0}]}
+CASE|s04_approve|["u1", "Alice"]
+CASE|s04_is_approved|true
+CASE|s04_list_approved|[["telegram", "u1", "Alice"]]
+CASE|s04_pending|[]
+CASE|s04_env|{"TELEGRAM_ALLOWED_USERS": "111,u1"}
+CASE|s04_dump|{"platforms/pairing/_rate_limits.json": {"telegram:u1": 1700000000.0}, "platforms/pairing/telegram-approved.json": {"u1": {"user_name": "Alice", "approved_at": 1700000000.0}}, "platforms/pairing/telegram-pending.json": []}
+CASE|s05_reapprove|null
+CASE|s05_dump|{"platforms/pairing/_rate_limits.json": {"telegram:u1": 1700000000.0, "_failures:telegram": 1}, "platforms/pairing/telegram-approved.json": {"u1": {"user_name": "Alice", "approved_at": 1700000000.0}}, "platforms/pairing/telegram-pending.json": []}
+CASE|s06_gen_limited|null
+CASE|s06_gen_after|[true, true]
+CASE|s07_three|[[true, true], [true, true], [true, true]]
+CASE|s07_fourth|null
+CASE|s07_pending|[["discord", "<reqid>", "d1", "", 0], ["discord", "<reqid>", "d2", "", 0], ["discord", "<reqid>", "d3", "", 0]]
+[pairing] Platform slack locked out for 3600s after 5 failed attempts
+CASE|s08_wrong5|[null, null, null, null, null]
+CASE|s08_locked|true
+CASE|s08_remaining|60
+CASE|s08_correct_locked|null
+CASE|s08_correct_after|["s1", ""]
+CASE|s08_locked_after|false
+CASE|s09_by_reqid|["g1", ""]
+CASE|s09_again|null
+CASE|s09_garbage|[null, null, null]
+CASE|s09_locked|false
+CASE|s10_expired_approve|null
+CASE|s10_pending|[]
+CASE|s11_legacy_list|[["matrix", "", "old", "", 0]]
+CASE|s11_legacy_approve|null
+CASE|s11_pruned|[]
+CASE|s12_revoke|true
+CASE|s12_is_approved|false
+CASE|s12_revoke_again|false
+CASE|s12_env|{"TELEGRAM_ALLOWED_USERS": "111"}
+CASE|s13_before|false
+CASE|s13_after|true
+CASE|s13_23h59|true
+CASE|s13_24h|false
+CASE|s14_gen|[true, true]
+CASE|s14_pending|[["whatsapp", "<reqid>", "6012", "W", 0]]
+CASE|s14_approve|["6012", "W"]
+CASE|s14_alias_jid|true
+CASE|s14_alias_plus|true
+CASE|s14_alias_no|false
+CASE|s14_list|[["whatsapp", "6012", "W"]]
+CASE|s15_clear_junk|2
+CASE|s15_gen_legacy_full|null
+CASE|s15_dump|{"platforms/pairing/_declined.json": {"matrix:m1": 1700011403.0}, "platforms/pairing/_rate_limits.json": {"telegram:u1": 1700000601.0, "_failures:telegram": 1, "discord:d1": 1700000601.0, "discord:d2": 1700000601.0, "discord:d3": 1700000601.0, "slack:s1": 1700000601.0, "_failures:slack": 0, "_lockout:slack": 1700004201.0, "signal:g1": 1700004201.0, "email:e1": 1700004201.0, "_failures:email": 1, "_failures:matrix": 1, "whatsapp:15551234567": 1700097804.0, "whatsapp:6012:47@s.whatsapp.net": 1700097804.0, "whatsapp:6012": 1700097804.0}, "platforms/pairing/discord-pending.json": [{"hash": "<hash>", "salt": "<salt>", "user_id": "d1", "user_name": "", "created_at": 1700000601.0}, {"hash": "<hash>", "salt": "<salt>", "user_id": "d2", "user_name": "", "created_at": 1700000601.0}, {"hash": "<hash>", "salt": "<salt>", "user_id": "d3", "user_name": "", "created_at": 1700000601.0}], "platforms/pairing/email-pending.json": [], "platforms/pairing/matrix-pending.json": [], "platforms/pairing/signal-approved.json": {"g1": {"user_name": "", "approved_at": 1700004201.0}}, "platforms/pairing/signal-pending.json": [], "platforms/pairing/slack-approved.json": {"s1": {"user_name": "", "approved_at": 1700004201.0}}, "platforms/pairing/slack-pending.json": [], "platforms/pairing/sms-pending.json": [{"user_id": "a", "created_at": 1700097804.0}, {"user_id": "b", "created_at": 1700097804.0}, {"user_id": "c", "created_at": 1700097804.0}], "platforms/pairing/telegram-approved.json": {}, "platforms/pairing/telegram-pending.json": [{"hash": "<hash>", "salt": "<salt>", "user_id": "u1", "user_name": "Alice", "created_at": 1700000601.0}], "platforms/pairing/whatsapp-approved.json": {"6012": {"user_name": "W", "approved_at": 1700097804.0}}, "platforms/pairing/whatsapp-pending.json": []}
+CASE|s16_merged|[["telegram", "u8", "Otto"], ["telegram", "u9", "Nia"]]
+CASE|s16_dump|{"platforms/pairing/telegram-approved.json": {"u8": {"user_name": "Otto", "approved_at": 1000.0}}, "pairing/telegram-approved.json": {"u8": {"user_name": "Otto", "approved_at": 1000.0}, "u9": {"user_name": "Nia", "approved_at": 1000.0}}}
+CASE|s16_conflict|[["telegram", "u8", "OLD"]]
+CASE|s16_conflict_dump|{"platforms/pairing/telegram-approved.json": {"u8": {"user_name": "NEW", "approved_at": 1000.0}}, "pairing/telegram-approved.json": {"u8": {"user_name": "OLD", "approved_at": 1000.0}}}
+CASE|s17_approved_array|[]
+CASE|s17_pending_bad|[]
+CASE|s17_dump|{"platforms/pairing/_declined.json": {"matrix:m1": 1700011403.0}, "platforms/pairing/_rate_limits.json": {"telegram:u1": 1700000601.0, "_failures:telegram": 1, "discord:d1": 1700000601.0, "discord:d2": 1700000601.0, "discord:d3": 1700000601.0, "slack:s1": 1700000601.0, "_failures:slack": 0, "_lockout:slack": 1700004201.0, "signal:g1": 1700004201.0, "email:e1": 1700004201.0, "_failures:email": 1, "_failures:matrix": 1, "whatsapp:15551234567": 1700097804.0, "whatsapp:6012:47@s.whatsapp.net": 1700097804.0, "whatsapp:6012": 1700097804.0}, "platforms/pairing/discord-pending.json": [{"hash": "<hash>", "salt": "<salt>", "user_id": "d1", "user_name": "", "created_at": 1700000601.0}, {"hash": "<hash>", "salt": "<salt>", "user_id": "d2", "user_name": "", "created_at": 1700000601.0}, {"hash": "<hash>", "salt": "<salt>", "user_id": "d3", "user_name": "", "created_at": 1700000601.0}], "platforms/pairing/email-pending.json": [], "platforms/pairing/matrix-pending.json": [], "platforms/pairing/signal-approved.json": {"g1": {"user_name": "", "approved_at": 1700004201.0}}, "platforms/pairing/signal-pending.json": [], "platforms/pairing/slack-approved.json": {"s1": {"user_name": "", "approved_at": 1700004201.0}}, "platforms/pairing/slack-pending.json": [], "platforms/pairing/sms-pending.json": [{"user_id": "a", "created_at": 1700097804.0}, {"user_id": "b", "created_at": 1700097804.0}, {"user_id": "c", "created_at": 1700097804.0}], "platforms/pairing/telegram-approved.json": [1, 2], "platforms/pairing/telegram-pending.json": "<bad json>", "platforms/pairing/whatsapp-approved.json": {"6012": {"user_name": "W", "approved_at": 1700097804.0}}, "platforms/pairing/whatsapp-pending.json": []}
+CASE|s18_nbsp|["u2", "Bee"]

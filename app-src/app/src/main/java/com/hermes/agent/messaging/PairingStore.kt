@@ -187,13 +187,39 @@ class PairingStore(
             profile == "default" -> homeDir
             else -> File(File(homeDir, "profiles"), profile)
         }
-        dir = if (profileHome == null) {
-            File(homeDir, "platforms/pairing")
-        } else {
-            File(profileHome, "platforms/pairing")
-        }.apply { mkdirs() }
+        val baseHome = profileHome ?: homeDir
+        dir = resolvePairingDir(baseHome).apply { mkdirs() }
         // Purana `pairing/` vs naya `platforms/pairing` layout merge karo.
-        migrateSplitPairingDirs(homeDir, dir)
+        migrateSplitPairingDirs(baseHome, dir)
+    }
+
+    /**
+     * Asal `get_hermes_dir("platforms/pairing", "pairing")` — bhara hua
+     * legacy `pairing/` dir jeetta hai; khaali stub nahi (#27602 — khaali
+     * orphan dir populated `platforms/pairing/` ko shadow na kare).
+     */
+    private fun resolvePairingDir(home: File): File {
+        val oldDir = File(home, "pairing")
+        return if (legacyPathHasContent(oldDir)) oldDir else File(home, "platforms/pairing")
+    }
+
+    /**
+     * Asal `_legacy_path_has_content` — non-dir file ya bhari hui dir
+     * true; dangling symlink / missing / khaali dir false; I/O error
+     * par "occupied" maano (legacy data kabhi orphan na ho).
+     */
+    private fun legacyPathHasContent(path: File): Boolean {
+        return try {
+            val isLink = java.nio.file.Files.isSymbolicLink(path.toPath())
+            if (isLink && !path.exists()) return false // dangling symlink
+            if (!path.exists()) return false
+            if (path.isFile) return true
+            if (!path.isDirectory) return true
+            val entries = path.list() ?: return true
+            entries.isNotEmpty()
+        } catch (e: SecurityException) {
+            true
+        }
     }
 
     private fun pendingPath(platform: String): File = File(dir, "$platform-pending.json")
@@ -247,6 +273,14 @@ class PairingStore(
             emptyMap()
         }
     }
+
+    /**
+     * JSON object ki keys gino — values kaisi bhi hon (asal `_load_json`
+     * ki `len()` jaisi). Max-pending check aur clear_pending asal me
+     * kharab (non-object) entries ko bhi ginte hain — sirf object wali
+     * `loadJson` se ginna galat hota.
+     */
+    private fun loadRawCount(file: File): Int = loadRawJson(file).size
 
     /** Asal `_migrate_split_pairing_dirs` — purana/new layout merge; active jeetta hai. */
     private fun migrateSplitPairingDirs(home: File, active: File) {
@@ -418,7 +452,7 @@ class PairingStore(
         val normalizedUserId = normalizeUserId(platform, userId)
         if (isLockedOutLocked(platform) || isRateLimitedLocked(platform, userId)) return null
         val pending = loadJson(pendingPath(platform)).toMutableMap()
-        if (pending.size >= PAIRING_MAX_PENDING_PER_PLATFORM) return null
+        if (loadRawCount(pendingPath(platform)) >= PAIRING_MAX_PENDING_PER_PLATFORM) return null
         val code = buildString(PAIRING_CODE_LENGTH) {
             repeat(PAIRING_CODE_LENGTH) { append(PAIRING_ALPHABET[random.nextInt(PAIRING_ALPHABET.length)]) }
         }
@@ -449,8 +483,10 @@ class PairingStore(
         cleanupExpiredLocked(platform)
         // Chat UI code ke beech visual spacing daal deta hai — saari
         // whitespace hatao, phir exact match karo (aaju-baaju ke
-        // shabd phir bhi fail honge). Asal #89937.
-        val clean = code.uppercase().filter { !it.isWhitespace() }
+        // shabd phir bhi fail honge). Asal #89937. Python `str.split()`
+        // NBSP (\u00A0, \u2007, \u202F) ko bhi todta hai, Java ka
+        // `isWhitespace()` unhe nahi — isliye woh teen bhi hatao.
+        val clean = code.uppercase().filter { !it.isWhitespace() && it != '\u00A0' && it != '\u2007' && it != '\u202F' }
         // Lookup se pehle lockout — warna valid code lockout ko paar kar jata.
         if (isLockedOutLocked(platform)) return null
         val pending = loadJson(pendingPath(platform)).toMutableMap()
@@ -525,7 +561,7 @@ class PairingStore(
     fun clearPending(platform: String? = null): Int = synchronized(lock) {
         var count = 0
         for (p in platformsFor(platform, "pending")) {
-            count += loadJson(pendingPath(p)).size
+            count += loadRawCount(pendingPath(p))
             saveJson(pendingPath(p), emptyMap())
         }
         count
