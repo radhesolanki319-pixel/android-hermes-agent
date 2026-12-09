@@ -2277,3 +2277,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - 7 gateway adapters commit ho gaye (48 files, 16,853 lines — Signal, BlueBubbles, Weixin, WhatsApp Cloud seam, Yuanbao, QQBot, Webhook; worker jaanch: harness compile saaf, 646/646 fixture checks). Weixin ke baare me asal: Official Account/XML nahi, Tencent iLink Bot API hai (QR login, long-poll).
 - Uska CI run 48423290290 bhi wahi infra fail (3s, runner nahi mila, 0 steps) — kul 14 lagatar dead runs. §9 ab poora code ho gaya hai (8/8 hisse) — saare flips CI recovery par atke hain.
 - Chain: §14 ACP/editor bridge ka worker chal raha hai (§9 ke baad ka agla hissa).
+
+## 2026-12-10 ~05:07 IST — Mission loop mara hua mila, dobara chalaya
+- 04:03 cron run TIMEOUT (ACP Part 3 compile saaf, oracle baaki). Uski jaanch: PARITY 149/41/15 sahi thi.
+- Maine khud jaancha: mission loop MARA HUA tha (bash 141682/claude 153865 gayab; aakhri ROUND START 22:25 UTC, koi ROUND END nahi — ~1h10m atka hua round). Dobara chalaya: bash 6190 + claude 6192, naya ROUND START 23:34:22 UTC — alag ps se pakka.
+- ⚠️ Loop ki aakhri log line daava karti hai "153/205 (75%)" + Signal HermesApp me wired — PARITY_LIST.md file khud 149/41/15 hi hai, toh 153 ka daava file se nahi milta. Loop ke daave par bharosa nahi; sirf line-ginati aur CI hi sach hai.
+- ACP: cron aur chain worker dono usi hisse par kaam kar rahe hain — chain worker ki report aane par overlap jaanch kar commit karna hai, dohra commit nahi.
