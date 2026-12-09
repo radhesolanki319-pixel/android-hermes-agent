@@ -1,6 +1,7 @@
 package com.hermes.agent
 
 import android.app.Application
+import com.hermes.agent.agent.BackgroundReview
 import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.agent.MicroCompaction
 import com.hermes.agent.agent.Tier2Compressor
@@ -16,6 +17,7 @@ import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.plugins.PluginRegistry
 import com.hermes.agent.plugins.PluginsListTool
 import com.hermes.agent.plugins.bundledPluginManifests
+import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
@@ -80,6 +82,11 @@ class HermesApp : Application() {
 
     /** Provider/model/baseUrl ka chunav — koi default nahi (Kadam 2). */
     val providerConfigStore: ProviderConfigStore by lazy { ProviderConfigStore(this) }
+
+    /** §1 credential pool — kai keys ka chunav/rotation/cooldown.
+     * Keys `providerKeyStore` me hi rehti hain; pool sirf chunav
+     * karta hai. Ek key par vyavhaar purana hi rehta hai. */
+    val credentialPool: CredentialPool by lazy { CredentialPool(providerKeyStore, this) }
 
     /** OpenAI-compatible client — provider calls ke liye (Kadam 2). */
     val openAiClient: OpenAiClient by lazy { OpenAiClient() }
@@ -249,6 +256,24 @@ class HermesApp : Application() {
         MicroCompaction(sessionDb.sessionDao(), openAiClient)
     }
 
+    /**
+     * §1 background review / self-improving — turn ke baad memory/
+     * skill review (asal `agent/background_review.py`): session ke
+     * apne chune provider/model se, sirf whitelisted tools ke saath,
+     * apne scope me. Saar ki khabar abhi log me jati hai (asal
+     * callback ka Android roop; UI khabar BAAD ME judegi).
+     */
+    val backgroundReview: BackgroundReview by lazy {
+        BackgroundReview(
+            openAiClient = openAiClient,
+            toolRegistry = toolRegistry,
+            memoryManager = memoryManager,
+            onSummary = { sessionId, summary ->
+                android.util.Log.i("HermesBgReview", "[$sessionId] $summary")
+            }
+        )
+    }
+
     /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index + Kadam 7 persona. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
@@ -256,13 +281,15 @@ class HermesApp : Application() {
             openAiClient = openAiClient,
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
+            credentialPool = credentialPool,
             toolRegistry = toolRegistry,
             personaManager = personaManager,
             memoryManager = memoryManager,
             interruptBus = interruptBus,
             skillManager = skillManager,
             tier2Compressor = tier2Compressor,
-            microCompaction = microCompaction
+            microCompaction = microCompaction,
+            backgroundReview = backgroundReview
         )
     }
 

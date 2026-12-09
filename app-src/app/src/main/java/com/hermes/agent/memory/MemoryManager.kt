@@ -82,6 +82,16 @@ class MemoryManager(private val store: MemoryStore) {
         // Kuch baaki nahi — MemoryStore ki likhai turant file me jati hai.
     }
 
+    /**
+     * Live turn me `memory` tool chal gaya — nudge counter reset,
+     * taaki agla nudge/background-review poora interval baad aaye
+     * (asal `tool_executor.py` ka reset: memory istemal hote hi
+     * `_turns_since_memory = 0`).
+     */
+    fun noteMemorySaved(sessionId: String) {
+        turnsSinceMemory[sessionId] = 0
+    }
+
     /** Session badle toh nudge counter us session ka naya hoga. */
     fun onSessionSwitch() {
         // Nudge counter per-session map me hai — purana session chhoda

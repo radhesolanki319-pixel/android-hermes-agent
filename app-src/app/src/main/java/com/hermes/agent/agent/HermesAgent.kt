@@ -8,8 +8,10 @@ import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
+import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.OpenAiClient
+import com.hermes.agent.providers.OpenAiClientException
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ToolCallDto
@@ -160,6 +162,10 @@ class HermesAgent(
     private val openAiClient: OpenAiClient,
     private val providerKeyStore: ProviderKeyStore,
     private val providerConfigStore: ProviderConfigStore,
+    /** §1 credential pool — na ho toh key seedha Keystore se aati hai
+     * (purana vyavhaar); ho toh kai keys me rotation/cooldown chalta
+     * hai. Ek hi key par iska vyavhaar purane jaisa hi rehta hai. */
+    private val credentialPool: CredentialPool? = null,
     private val toolRegistry: ToolRegistry,
     /** Kadam 7 (persona) — pehchan wala prompt-block yahi se aayega. */
     private val personaManager: PersonaManager? = null,
@@ -183,7 +189,11 @@ class HermesAgent(
     private val nativeCompactionSession: NativeCompactionSession = NativeCompactionSession(),
     /** §1 prompt caching — enabled + ttl ("5m"/"1h"/"auto"; default
      * "5m", asal default). UI §4 config system ke saath aayega. */
-    private val promptCacheConfig: PromptCacheConfig = PromptCacheConfig()
+    private val promptCacheConfig: PromptCacheConfig = PromptCacheConfig(),
+    /** §1 background review / self-improving — turn ke baad memory/
+     * skill review (asal `agent/background_review.py`); na ho toh
+     * review kabhi nahi chalta. */
+    private val backgroundReview: BackgroundReview? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -217,6 +227,9 @@ class HermesAgent(
         // Bus par nishan bhi lagao taaki tool round bhi ruk jaye
         // (InterruptBus — Kadam 5; job cancel ke saath).
         interruptBus?.interrupt(sessionId)
+        // §1 background review: turn ruk raha hai toh us session ka
+        // review bhi ruke (asal session-teardown wala cancel).
+        backgroundReview?.cancelForLiveTurn(sessionId)
         val job = activeJobs[sessionId] ?: return false
         job.cancel()
         return true
@@ -293,6 +306,10 @@ class HermesAgent(
         // Kadam 5: pichle turn ka interrupt nishan hatao — naya turn
         // saaf shuru ho (InterruptBus.clear).
         interruptBus?.clear(sessionId)
+        // §1 background review: naya live turn purane review ko
+        // supersede karta hai (asal cancel_background_review_for_
+        // live_turn) — review live turn ko kabhi nahi rokta.
+        backgroundReview?.cancelForLiveTurn(sessionId)
         // Kadam 7: pehchan — API request ka override sabse upar, phir
         // persona (SOUL.md ho toh woh, warna formatIdentityPrompt),
         // phir saada default prompt. Persona ki gadbad turn ko kabhi
@@ -349,6 +366,7 @@ class HermesAgent(
             session = session,
             configStore = providerConfigStore,
             keyStore = providerKeyStore,
+            credentialPool = credentialPool,
             // Kadam 7: Gemini-3-only niyam — saaf setting, default band.
             geminiOnlyRuleEnabled = persona?.geminiOnlyRuleEnabled == true
         ).getOrElse { error ->
@@ -381,8 +399,13 @@ class HermesAgent(
         // base prompt par banta hai — memory se dedupe nahi badalta.
         // Memory ki gadbad turn ko kabhi nahi rokti (asal niyam:
         // failed memory side effect must never block the reply).
+        // §1 background review: is turn ke memory-nudge ka jhanda
+        // finalize par review trigger ke liye chahiye (asal
+        // turn_finalizer ka `_should_review_memory`).
+        var memoryNudgeFired = false
         val effectiveSystemPrompt = try {
             val memoryNudge = memoryManager?.beginTurn(sessionId) ?: false
+            memoryNudgeFired = memoryNudge
             // Kadam 6: skills index — suspend call buildString se PEHLE
             // (buildString ka lambda suspend nahi hota). Khaali ho toh
             // kuch nahi judta. Skills ki gadbad turn ko kabhi nahi
@@ -709,6 +732,14 @@ class HermesAgent(
                 currentCoroutineContext().ensureActive()
                 val result = runToolCall(sessionId, call)
                 toolCallCount++
+                // §1 background review ke nudge counters (asal
+                // tool_executor.py ke reset): skill_manage chale toh
+                // skill counter reset, memory chale toh memory
+                // counter reset; baaki calls par skill counter +1.
+                backgroundReview?.noteToolCall(sessionId, call.function.name)
+                if (call.function.name == "memory") {
+                    memoryManager?.noteMemorySaved(sessionId)
+                }
                 val toolDto = ChatMessageDto(
                     role = "tool",
                     content = result,
@@ -767,6 +798,22 @@ class HermesAgent(
         // Kadam 4: turn khatm — memory commit (likhai pehle hi
         // persist hai; yaha sirf chakkar poora hota hai).
         memoryManager?.commitTurn(sessionId)
+        // §1 background review / self-improving — aakhri jawab ke
+        // BAAD spawn hota hai aur apne scope me chalta hai (asal
+        // turn_finalizer: review hamesha delivery ke baad, live
+        // turn ko kabhi nahi rokta). Snapshot is turn ki working
+        // list ki copy hai — review use kabhi nahi badalta aur
+        // apni baat-cheet session DB me nahi likhta. Cron turns
+        // par nahi (asal skip_background_review).
+        if (finalMessage != null && request.source != "cron") {
+            backgroundReview?.onTurnFinished(
+                sessionId = sessionId,
+                snapshot = messages.toList(),
+                resolved = resolved,
+                reviewMemoryNudge = memoryNudgeFired,
+                source = request.source
+            )
+        }
         // §1 title — charan 2: pehla exchange poora hone par
         // background me model se title upgrade. Route §1 auxiliary
         // layer se (generator ke andar): user ka configure kiya
@@ -836,24 +883,64 @@ class HermesAgent(
     }
 
     /**
+     * §1 credential pool rotation — key wali galti (401/402/429) par
+     * fail key ko exhausted nishan karke dusri key wala `ResolvedCall`
+     * do; rotation na ho paye toh null (caller apni purani retry neeti
+     * chalaye). Pool na ho, ek hi key ho, ya galti key wali na ho toh
+     * hamesha null — vyavhaar bilkul pehle jaisa.
+     *
+     * 403 yaha jaan-boojh kar NAHI hai: asal pool 403 par tabhi ghumata
+     * hai jab error classifier use billing kahe (403 dono kaam ka hota
+     * hai — edge throttle bhi, spending limit bhi); classifier wala
+     * hissa (§1 error classifier) abhi is raaste me nahi juda, isliye
+     * 403 purani neeti par hi rehta hai. Provider ka reset samay bhi
+     * abhi nahi milta (client Retry-After nahi padhta) — TTL niyam hi
+     * lagta hai.
+     */
+    private fun rotateKeyIfPossible(
+        current: ResolvedCall,
+        error: Exception
+    ): ResolvedCall? {
+        val pool = credentialPool ?: return null
+        val ex = error as? OpenAiClientException ?: return null
+        if (ex.statusCode != 401 && ex.statusCode != 402 && ex.statusCode != 429) {
+            return null
+        }
+        if (pool.poolSize(current.profile.id) < 2) return null
+        val next = pool.markExhaustedAndRotate(
+            providerId = current.profile.id,
+            failedKey = current.apiKey,
+            statusCode = ex.statusCode,
+            model = current.model
+        ) ?: return null
+        if (next == current.apiKey) return null
+        return current.copy(apiKey = next)
+    }
+
+    /**
      * Ek model call + retry loop. 429/5xx/network par RetryPolicy ke
      * hisaab se ruk kar dobara; khaali jawab par ek baar dobara.
+     * Key wali galti par pehle credential pool rotation (§1) — dusri
+     * key mil jaye toh bina ruke usi se dobara.
      */
     private suspend fun callWithRetry(
         resolved: ResolvedCall,
         apiRequest: ChatCompletionRequest,
         emptyGuard: EmptyResponseGuard
     ): com.hermes.agent.providers.ChatCompletionResponse {
+        var current = resolved
         var attempt = 0
         while (true) {
             attempt++
             currentCoroutineContext().ensureActive()
             try {
                 val response = openAiClient.chatCompletion(
-                    baseUrl = resolved.baseUrl,
-                    apiKey = resolved.apiKey,
+                    baseUrl = current.baseUrl,
+                    apiKey = current.apiKey,
                     request = apiRequest
                 )
+                // Key chal gayi — pool me uska error-haal saaf karo.
+                credentialPool?.markSuccess(current.profile.id, current.apiKey, current.model)
                 val choice = response.choices.firstOrNull()
                 val reply = choice?.message
                 if (reply == null ||
@@ -886,6 +973,14 @@ class HermesAgent(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // §1 credential pool — key wali galti par pehle dusri
+                // key se koshish (bina backoff ke); rotation na ho toh
+                // purani retry neeti jaisi thi waisi hi.
+                val rotated = rotateKeyIfPossible(current, e)
+                if (rotated != null) {
+                    current = rotated
+                    continue
+                }
                 when (val d = RetryPolicy.decide(e, attempt)) {
                     is RetryDecision.RetryAfter -> {
                         delay(d.delayMs)
@@ -941,6 +1036,7 @@ class HermesAgent(
         emptyGuard: EmptyResponseGuard,
         onEvent: suspend (TurnStreamEvent) -> Unit
     ): ModelReply {
+        var current = resolved
         var attempt = 0
         while (true) {
             attempt++
@@ -956,8 +1052,8 @@ class HermesAgent(
             var sawRawText = false
             try {
                 openAiClient.chatCompletionChunkStream(
-                    baseUrl = resolved.baseUrl,
-                    apiKey = resolved.apiKey,
+                    baseUrl = current.baseUrl,
+                    apiKey = current.apiKey,
                     request = apiRequest
                 ).collect { chunk ->
                     currentCoroutineContext().ensureActive()
@@ -998,6 +1094,15 @@ class HermesAgent(
                 throw e
             } catch (e: Exception) {
                 if (!sawAnyChunk) {
+                    // §1 credential pool — koi tukda aane se pehle ki
+                    // key-galti par dusri key se dobara (stream aadhi
+                    // ho toh rotation bhi nahi, retry bhi nahi — upar
+                    // wali purani baat hi lagu).
+                    val rotated = rotateKeyIfPossible(current, e)
+                    if (rotated != null) {
+                        current = rotated
+                        continue
+                    }
                     when (val d = RetryPolicy.decide(e, attempt)) {
                         is RetryDecision.RetryAfter -> {
                             delay(d.delayMs)
@@ -1009,6 +1114,9 @@ class HermesAgent(
                     throw e
                 }
             }
+            // Stream bina galti ke khatm — key chal gayi, pool me
+            // uska error-haal saaf karo.
+            credentialPool?.markSuccess(current.profile.id, current.apiKey, current.model)
             // Stream khatm — scrubber ki poonchh chhodo (bina band wale
             // block ka roka hua hissa phenk diya jata hai).
             val tail = scrubber.flush()

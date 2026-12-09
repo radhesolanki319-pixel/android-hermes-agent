@@ -106,8 +106,17 @@ class ToolRegistry(
      * Naam na mile ya tool uplabdh na ho toh galti wali JSON string;
      * gate BLOCKED/NEEDS_APPROVAL (mana/timeout) par bhi wahi.
      * Cancellation (turn roka gaya) phir se uthegi — nigalni nahi hai.
+     *
+     * `autoDenyApproval` (§1 background review): bina user ke saamne
+     * chalne wale pass ke liye — NEEDS_APPROVAL wala kaam anumati
+     * maange bina khud mana ho jata hai (asal background_review ka
+     * `_bg_review_auto_deny`); live turn ka vyavhaar nahi badalta.
      */
-    suspend fun dispatch(name: String, argsJson: String): String {
+    suspend fun dispatch(
+        name: String,
+        argsJson: String,
+        autoDenyApproval: Boolean = false
+    ): String {
         val handler = tools[name]
             ?: return ToolJson.error("galti: auzaar '$name' nahi mila")
         if (!handler.isAvailable()) {
@@ -120,6 +129,12 @@ class ToolRegistry(
                     "galti: auzaar '$name' yeh kaam nahi kar sakta (mana hua kaam)"
                 )
                 ApprovalRisk.NEEDS_APPROVAL -> {
+                    if (autoDenyApproval) {
+                        return ToolJson.error(
+                            "galti: auzaar '$name' ko anumati chahiye — background review me " +
+                                "anumati khud se mana hoti hai (auto-deny), kaam nahi hoga"
+                        )
+                    }
                     val approved = gate.requestApproval(
                         toolName = name,
                         summary = approvalSummary(name, argsJson),

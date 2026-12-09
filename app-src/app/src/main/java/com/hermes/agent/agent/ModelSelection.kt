@@ -3,6 +3,7 @@ package com.hermes.agent.agent
 import com.hermes.agent.core.SessionEntity
 import com.hermes.agent.persona.GeminiModelRule
 import com.hermes.agent.providers.ChatExtras
+import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderProfile
@@ -78,7 +79,8 @@ object ModelSelection {
         session: SessionEntity?,
         configStore: ProviderConfigStore,
         keyStore: ProviderKeyStore,
-        geminiOnlyRuleEnabled: Boolean = false
+        geminiOnlyRuleEnabled: Boolean = false,
+        credentialPool: CredentialPool? = null
     ): Result<ResolvedCall> {
         // 1) Provider: request > session override > config.
         val providerId = requestProviderId?.takeIf { it.isNotBlank() }
@@ -127,9 +129,17 @@ object ModelSelection {
             )
         }
 
-        // 4) Key — Keystore se; na ho toh null (call bina key jayegi,
-        // server mana karega; baked key kabhi nahi).
-        val apiKey = keyStore.getApiKey(profile.id)
+        // 4) Key — pool ho toh pool ka chunav (§1 credential pool:
+        // kai keys me se uplabdh wali; ek hi key ho toh wahi, bilkul
+        // pehle jaisa), warna seedha Keystore se. Key na ho toh null
+        // (call bina key jayegi, server mana karega; baked key kabhi
+        // nahi). User ki saved key yaha kabhi badli/reset nahi hoti —
+        // pool sirf chunav karta hai, likhta nahi.
+        val apiKey = if (credentialPool != null) {
+            credentialPool.selectKey(profile.id, model)
+        } else {
+            keyStore.getApiKey(profile.id)
+        }
 
         // 5) Reasoning config — profile ke hisaab se, model dekh kar.
         val reasoning = profile.defaultReasoningConfig(model)
