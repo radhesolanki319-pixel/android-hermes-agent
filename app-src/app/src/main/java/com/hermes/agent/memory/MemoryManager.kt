@@ -1,5 +1,8 @@
 package com.hermes.agent.memory
 
+import android.util.Log
+import com.hermes.agent.providers.ChatMessageDto
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -35,12 +38,32 @@ import kotlinx.coroutines.sync.withLock
  * session-scoped cheez sirf baat-cheet hai, jo Room me alag
  * sessionId se bandhi hai.
  *
- * Bahari memory providers (holographic, byterover, retaindb) yaha
- * NAHI hain — FINAL_PLAN §7 drop list. `provider` config ka
- * default khaali = built-in only hai (khula sawal #5 ka jawab,
- * config_defaults.py se pakka).
+ * Bahari memory providers (§3 MemoryProvider contract):
+ * [BuiltinMemoryProvider] store ko hi contract ke peeche rakhta
+ * hai — woh hamesha pehla provider hai. Config se chuna hua EK
+ * bahari provider ([MemoryProviderRegistry] se resolution,
+ * `memory.provider` wala asal niyam) uske SAATH jud sakta hai;
+ * manager ke saare fan-out (prompt block, turn hooks, sync,
+ * memory-write mirror) fail-open hain — ek provider ki gadbad
+ * turn ko kabhi nahi rokti. Koi bahari provider na ho (aaj ki
+ * asal haalat) toh vyavhaar aaj jaisa hi hai, kyunki prompt
+ * blocks bhi ab builtin provider ke systemPromptBlock se hi
+ * aate hain — wahi snapshot, wahi kram, wahi jod.
  */
-class MemoryManager(private val store: MemoryStore) {
+class MemoryManager(
+    private val store: MemoryStore,
+    private val providerRegistry: MemoryProviderRegistry? = null,
+    private val selectedProviderName: () -> String? = { null },
+    private val providerInit: MemoryProviderInit? = null
+) {
+
+    /** Built-in store, contract ke peeche — hamesha pehla provider. */
+    val builtinProvider: MemoryProvider = BuiltinMemoryProvider(store)
+
+    private var externalProvider: MemoryProvider? = null
+    private var providersResolved = false
+    private var providersInitialized = false
+    private val sessionTurnCounts = mutableMapOf<String, Int>()
 
     private val loadLock = Mutex()
     private var loaded = false
@@ -64,6 +87,12 @@ class MemoryManager(private val store: MemoryStore) {
     suspend fun beginTurn(sessionId: String): Boolean {
         ensureLoaded()
         store.beginTurn()
+        // §3 contract: providers ko initialize (pehli baar) +
+        // onTurnStart tick — fail-open, nudge ke hisaab se alag.
+        initializeProviders(sessionId)
+        val turnNumber = (sessionTurnCounts[sessionId] ?: 0) + 1
+        sessionTurnCounts[sessionId] = turnNumber
+        fanOut("onTurnStart") { it.onTurnStart(turnNumber, "") }
         val count = (turnsSinceMemory[sessionId] ?: 0) + 1
         return if (count >= NUDGE_INTERVAL) {
             turnsSinceMemory[sessionId] = 0
@@ -77,6 +106,8 @@ class MemoryManager(private val store: MemoryStore) {
     /**
      * Turn khatm: likhai pehle hi turant persist hoti hai, isliye
      * yaha kuch karna baaki nahi — sirf chakkar poora karne ka nishan.
+     * (Turn ki jodi ka provider-sync [syncTurn] se hota hai —
+     * use content chahiye, isliye woh alag bulaya jata hai.)
      */
     fun commitTurn(sessionId: String) {
         // Kuch baaki nahi — MemoryStore ki likhai turant file me jati hai.
@@ -100,9 +131,11 @@ class MemoryManager(private val store: MemoryStore) {
 
     /**
      * System prompt ke volatile hisse ke tukde — kram: guidance
-     * pehle, phir memory block, phir user block (jo chalu aur
-     * ghair-khaali hon). Khaali list mile toh prompt me kuch
-     * nahi judta.
+     * pehle, phir har provider ka system_prompt_block (built-in
+     * pehle, bahari baad me — asal `build_system_prompt` ka
+     * kram). Khaali list mile toh prompt me kuch nahi judta.
+     * Built-in ke block me wahi memory/user snapshot hai jo pehle
+     * seedha store se aata tha — antim prompt badla nahi hai.
      */
     fun buildSystemPromptParts(): List<String> {
         val parts = mutableListOf<String>()
@@ -112,16 +145,142 @@ class MemoryManager(private val store: MemoryStore) {
             skillManageAvailable = false // skill likhna BAAD ME (Kadam 6)
         )
         if (guidance.isNotBlank()) parts += guidance
-        if (store.memoryEnabled) {
-            store.formatForSystemPrompt(MemoryTarget.MEMORY)?.let { parts += it }
-        }
-        if (store.userProfileEnabled) {
-            store.formatForSystemPrompt(MemoryTarget.USER)?.let { parts += it }
+        for (provider in activeProviders()) {
+            val block = try {
+                provider.systemPromptBlock()
+            } catch (e: Exception) {
+                Log.d(TAG, "Memory provider '${provider.name}' systemPromptBlock fail: ${e.message}")
+                ""
+            }
+            if (block.isNotBlank()) parts += block
         }
         return parts
     }
 
     fun memoryStore(): MemoryStore = store
+
+    // ------------------------------------------------------------------
+    // §3 MemoryProvider contract — registry resolution + fail-open
+    // fan-out (asal memory_manager.py ka _each_provider niyam:
+    // ek provider ki gadbad dusre ko ya turn ko kabhi nahi rokti).
+    // ------------------------------------------------------------------
+
+    /** Sakriya providers — built-in hamesha pehle, bahari ho toh uske baad. */
+    fun providers(): List<MemoryProvider> = activeProviders()
+
+    private fun activeProviders(): List<MemoryProvider> {
+        ensureResolved()
+        val external = externalProvider
+        return if (external == null) listOf(builtinProvider) else listOf(builtinProvider, external)
+    }
+
+    /**
+     * Chuna hua bahari provider ek baar resolve karo (lazy —
+     * pehle turn tak plugin load poora ho chuka hota hai).
+     * Resolution kabhi fail nahi karta: gadbad = built-in only.
+     */
+    private fun ensureResolved() {
+        if (providersResolved) return
+        providersResolved = true
+        externalProvider = try {
+            providerRegistry?.resolveExternal(selectedProviderName())
+        } catch (e: Exception) {
+            Log.d(TAG, "Memory provider resolution fail: ${e.message}")
+            null
+        }
+    }
+
+    /** Providers ko ek baar initialize karo (init saaman ho tabhi). */
+    private suspend fun initializeProviders(sessionId: String) {
+        if (providersInitialized) return
+        val init = providerInit ?: return
+        providersInitialized = true
+        for (provider in activeProviders()) {
+            try {
+                provider.initialize(sessionId, init)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.d(TAG, "Memory provider '${provider.name}' initialize fail: ${e.message}")
+            }
+        }
+    }
+
+    /** Har provider par call chalao — galti nigal kar aage badho. */
+    private fun fanOut(label: String, call: (MemoryProvider) -> Unit) {
+        for (provider in activeProviders()) {
+            try {
+                call(provider)
+            } catch (e: Exception) {
+                Log.d(TAG, "Memory provider '${provider.name}' $label fail: ${e.message}")
+            }
+        }
+    }
+
+    /**
+     * Turn ki jodi providers ko sync karo (asal `sync_all`).
+     * Built-in ke liye no-op hai (likhai pehle hi persist hai);
+     * bahari provider apna turn yaha save karta hai. Fail-open.
+     */
+    fun syncTurn(
+        sessionId: String,
+        userContent: String,
+        assistantContent: String,
+        messages: List<ChatMessageDto>? = null
+    ) {
+        fanOut("syncTurn") { it.syncTurn(userContent, assistantContent, sessionId, messages) }
+    }
+
+    /**
+     * Safal memory-tool likhai ka aaina bahari provider ko
+     * (asal `on_memory_write` — mirror sirf external ko jata
+     * hai; built-in khud store hai). Fail-open.
+     */
+    fun notifyMemoryWrite(
+        action: String,
+        target: MemoryTarget,
+        content: String,
+        previousContent: String? = null
+    ) {
+        ensureResolved()
+        val external = externalProvider ?: return
+        val metadata = mutableMapOf<String, String>()
+        metadata["tool_name"] = "memory"
+        if (previousContent != null) metadata["previous_content"] = previousContent
+        try {
+            external.onMemoryWrite(action, target.name.lowercase(), content, metadata)
+        } catch (e: Exception) {
+            Log.d(TAG, "Memory provider '${external.name}' onMemoryWrite fail: ${e.message}")
+        }
+    }
+
+    /**
+     * Pakka recall nishan (asal `describe_recall`) — aakhri
+     * prefetch ne kya ghusaya, provider-war jod kar. Kuch na
+     * ghusa ho toh khaali.
+     */
+    fun describeRecall(): String {
+        val segments = mutableListOf<String>()
+        for (provider in activeProviders()) {
+            val status = try {
+                provider.recallStatus()
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            val detail = when {
+                status.count == 1 -> "recalled 1 memory"
+                status.count > 1 -> "recalled ${status.count} memories"
+                else -> "recalled relevant memory"
+            }
+            segments += "${status.glyph} ${status.providerLabel} — $detail"
+        }
+        return segments.joinToString("  ")
+    }
+
+    /** Saare providers ko saaf band karo (asal `shutdown_all`). */
+    fun shutdownProviders() {
+        fanOut("shutdown") { it.shutdown() }
+    }
 
     // ------------------------------------------------------------------
     // Nudge — har 10 user turns par model ko yaad dilao ki yaad
@@ -134,6 +293,8 @@ class MemoryManager(private val store: MemoryStore) {
     private val turnsSinceMemory = mutableMapOf<String, Int>()
 
     companion object {
+        private const val TAG = "MemoryManager"
+
         const val NUDGE_INTERVAL = 10
 
         /** Nudge ka text — foreground turn me system prompt me judta hai. */

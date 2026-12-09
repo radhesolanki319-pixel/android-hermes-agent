@@ -298,6 +298,23 @@ class ProviderConfigStore(private val context: Context) {
     }
 
     /**
+     * Chuna hua bahari memory provider (§3 — asal config ka
+     * `memory.provider`). Khaali/core naam (default, builtin,
+     * none) ka matlab built-in store only — woh jaanch
+     * `isCoreMemoryProvider` karta hai; yaha sirf rakha naam
+     * wapas milta hai. Koi default set NAHI hota.
+     */
+    fun getMemoryProviderName(): String? =
+        prefs.getString(KEY_MEMORY_PROVIDER, null)?.takeIf { it.isNotBlank() }
+
+    fun setMemoryProviderName(name: String?) {
+        prefs.edit().apply {
+            if (name.isNullOrBlank()) remove(KEY_MEMORY_PROVIDER)
+            else putString(KEY_MEMORY_PROVIDER, name.trim().lowercase())
+        }.apply()
+    }
+
+    /**
      * Provider ka base URL override — user ne apna URL diya ho toh wahi,
      * warna null (phir profile ka `defaultBaseUrl` chalega).
      */
@@ -561,6 +578,7 @@ class ProviderConfigStore(private val context: Context) {
         private const val PREFS_NAME = "hermes_provider_config"
         private const val KEY_SELECTED_PROVIDER = "selected_provider"
         private const val KEY_SELECTED_MODEL = "selected_model"
+        private const val KEY_MEMORY_PROVIDER = "memory_provider"
         private const val KEY_BASE_URL_PREFIX = "base_url_"
         private const val KEY_API_MODE_PREFIX = "api_mode_"
         private const val KEY_AUX_MODEL = "auxiliary_model"

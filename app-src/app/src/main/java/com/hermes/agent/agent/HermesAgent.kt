@@ -1067,6 +1067,12 @@ class HermesAgent(
         // Kadam 4: turn khatm — memory commit (likhai pehle hi
         // persist hai; yaha sirf chakkar poora hota hai).
         memoryManager?.commitTurn(sessionId)
+        // §3 memory provider contract: turn ki jodi bahari memory
+        // providers ko sync (asal sync_all; manager ke andar
+        // fail-open — builtin ke liye no-op hai).
+        memoryManager?.syncTurn(
+            sessionId, effectiveUserText, finalMessage?.content.orEmpty()
+        )
         // §1 background review / self-improving — aakhri jawab ke
         // BAAD spawn hota hai aur apne scope me chalta hai (asal
         // turn_finalizer: review hamesha delivery ke baad, live

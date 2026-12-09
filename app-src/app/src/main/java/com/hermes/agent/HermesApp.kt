@@ -21,6 +21,8 @@ import com.hermes.agent.core.SessionSearchTool
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.gateway.ServerKeyStore
 import com.hermes.agent.memory.MemoryManager
+import com.hermes.agent.memory.MemoryProviderInit
+import com.hermes.agent.memory.MemoryProviderRegistry
 import com.hermes.agent.memory.MemoryStore
 import com.hermes.agent.memory.MemoryTool
 import com.hermes.agent.persona.PersonaManager
@@ -152,6 +154,14 @@ class HermesApp : Application() {
     }
 
     /**
+     * §3 memory providers ka registry — plugins apne providers
+     * `ctx.registerMemoryProvider(...)` se yahi darj karte hain
+     * (plugin load toolRegistry bante samay hota hai); manager
+     * config ke chune naam se yahi se resolve karta hai.
+     */
+    val memoryProviderRegistry: MemoryProviderRegistry by lazy { MemoryProviderRegistry() }
+
+    /**
      * §1 LLM execution middleware — asal `hermes_cli/middleware.py`
      * ki parat ka registry (chaar kismein: llm/tool request +
      * execution). App-bhar me ek hi registry hai — agent, child
@@ -273,7 +283,7 @@ class HermesApp : Application() {
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.
-            pluginRegistry.loadAll(registry)
+            pluginRegistry.loadAll(registry, memoryProviderRegistry)
         }
     }
 
@@ -294,8 +304,18 @@ class HermesApp : Application() {
     /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). */
     val memoryStore: MemoryStore by lazy { MemoryStore(this) }
 
-    /** Memory ka turn-chakkar — prefetch → prompt → commit (Kadam 4). */
-    val memoryManager: MemoryManager by lazy { MemoryManager(memoryStore) }
+    /** Memory ka turn-chakkar — prefetch → prompt → commit (Kadam 4) + §3 provider contract. */
+    val memoryManager: MemoryManager by lazy {
+        MemoryManager(
+            store = memoryStore,
+            providerRegistry = memoryProviderRegistry,
+            selectedProviderName = { providerConfigStore.getMemoryProviderName() },
+            providerInit = MemoryProviderInit(
+                hermesHome = filesDir,
+                platform = "android"
+            )
+        )
+    }
 
     /** Skill usage ka hisaab — skills/.usage.json (§1 learning graph ki neev). */
     val skillUsageStore: SkillUsageStore by lazy { SkillUsageStore(skillsDir) }

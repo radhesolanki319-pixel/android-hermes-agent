@@ -1,5 +1,7 @@
 package com.hermes.agent.plugins
 
+import com.hermes.agent.memory.MemoryProvider
+import com.hermes.agent.memory.MemoryProviderRegistry
 import com.hermes.agent.tools.ToolHandler
 import com.hermes.agent.tools.ToolRegistry
 
@@ -37,6 +39,10 @@ import com.hermes.agent.tools.ToolRegistry
  *   karti hai)
  * - `image_gen` backend (tool: `image_generate`)
  * - `web/ddgs` backend (tools: `web_search`, `web_extract`)
+ * - built-in memory provider (§3 contract ka default roop —
+ *   manifest yaha darj hai; asal provider `memory/` package me
+ *   MemoryProviderRegistry se judta hai, model-provider
+ *   manifests wali hi tarah sirf introspection ke liye)
  *
  * Baaki plugin sansar (image/video providers, Kanban, Meet aadi)
  * PARITY_LIST §12 me 🔨 hai — bante jayenge toh yahi darj honge.
@@ -58,6 +64,8 @@ data class PluginManifest(
     val providesHooks: List<String> = emptyList(),
     /** Jin provider profiles ko yeh deta hai (model-provider plugins ke liye). */
     val providesProviders: List<String> = emptyList(),
+    /** Jin memory providers ko yeh deta hai (memory-provider plugins ke liye — §3). */
+    val providesMemoryProviders: List<String> = emptyList(),
     /** Srot: "bundled" (app ke saath) ya "runtime" (baad me darj). */
     val source: String = "bundled",
     /**
@@ -78,11 +86,14 @@ data class PluginManifest(
 
 /**
  * Load ke samay plugin ko mila hua haath — asal `PluginContext`.
- * Abhi sirf tool darj karna hai; hook wala dispatch baad ke hisso
+ * Tool darj karna + memory provider darj karna (§3 — asal
+ * `plugins/memory` loader ka `register(ctx)` se provider nikalna
+ * yahi ka Android roop hai). Hook wala dispatch baad ke hisso
  * (§12 ke 🔨 plugins) ke saath aayega.
  */
 class PluginContext internal constructor(
-    private val toolRegistry: ToolRegistry
+    private val toolRegistry: ToolRegistry,
+    private val memoryProviders: MemoryProviderRegistry? = null
 ) {
     /** Plugin apna tool darj kare (asal `ctx.register_tool()`). */
     fun registerTool(tool: ToolHandler) {
@@ -91,6 +102,16 @@ class PluginContext internal constructor(
 
     /** Pehle se darj tool dekho (plugin apna saathi dhoondh sake). */
     fun findTool(name: String): ToolHandler? = toolRegistry.find(name)
+
+    /**
+     * Plugin apna memory provider darj kare (§3 contract —
+     * asal memory loader ka collector yahi kaam karta hai).
+     * Registry na mili ho toh khabar chup-chaap gir jati hai
+     * (purane load raaste par memory door band hai).
+     */
+    fun registerMemoryProvider(provider: MemoryProvider) {
+        memoryProviders?.register(provider)
+    }
 }
 
 /**
@@ -193,8 +214,8 @@ class PluginRegistry {
      * per-plugin galti nigal kar aage badhta hai).
      */
     @Synchronized
-    fun loadAll(toolRegistry: ToolRegistry) {
-        val ctx = PluginContext(toolRegistry)
+    fun loadAll(toolRegistry: ToolRegistry, memoryProviders: MemoryProviderRegistry? = null) {
+        val ctx = PluginContext(toolRegistry, memoryProviders)
         for ((key, entry) in entries.toMap()) {
             if (!entry.enabled || entry.loaded) continue
             val plugin = entry.plugin
@@ -248,6 +269,15 @@ class PluginRegistry {
             wanted in entry.manifest.providesProviders.map { it.lowercase() }
         }
     }
+
+    /** Kaunsa plugin is memory provider ko deta hai (§3). */
+    @Synchronized
+    fun providerOfMemoryProvider(providerName: String): Entry? {
+        val wanted = providerName.trim().lowercase()
+        return entries.values.firstOrNull { entry ->
+            wanted in entry.manifest.providesMemoryProviders.map { it.lowercase() }
+        }
+    }
 }
 
 /**
@@ -284,6 +314,17 @@ fun bundledPluginManifests(): List<PluginManifest> = listOf(
         providesProviders = listOf("openrouter"),
         kind = "model-provider",
         key = "model-providers/openrouter"
+    ),
+    PluginManifest(
+        name = "builtin-memory",
+        version = "1.0.0",
+        description = "Built-in file-backed memory provider (MEMORY.md / USER.md) — " +
+            "§3 MemoryProvider contract ka default roop; bahari providers " +
+            "(holographic/byterover/retaindb) §3 ke alag hisse hain",
+        author = "NousResearch",
+        providesMemoryProviders = listOf("builtin"),
+        kind = "memory-provider",
+        key = "memory/builtin"
     ),
     PluginManifest(
         name = "image_gen",

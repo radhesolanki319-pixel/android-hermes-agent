@@ -119,9 +119,56 @@ class MemoryTool(private val memoryManager: MemoryManager) : ToolHandler {
                 )
                 else -> return errorJson("Unknown action '$action'. Use add, replace, remove, or batch.")
             }
+            if (result.success) {
+                try {
+                    notifyWrite(action, target, args, result)
+                } catch (e: Exception) {
+                    // Mirror best-effort hai — likhai ka natija nahi badalta.
+                }
+            }
             resultJson(result)
         } catch (e: Exception) {
             errorJson("memory tool fail: ${e.message ?: e::class.simpleName}")
+        }
+    }
+
+    /**
+     * §3 contract: safal likhai ka aaina bahari memory provider
+     * ko (MemoryManager.notifyMemoryWrite — asal `on_memory_write`;
+     * mirror sirf external provider ko jata hai). Dry-run
+     * (resolve_batch) par khabar NAHI jati — asal bhi asal likhai
+     * par hi bhejta hai. Batch me har operation ki alag khabar,
+     * purani entry result ke per-op maps se (1-based op number).
+     */
+    private fun notifyWrite(
+        action: String?,
+        target: MemoryTarget,
+        args: JsonObject,
+        result: MemoryOpResult
+    ) {
+        when (action) {
+            "add" -> memoryManager.notifyMemoryWrite(
+                "add", target,
+                args["content"]?.jsonPrimitive?.contentOrNull ?: ""
+            )
+            "replace" -> memoryManager.notifyMemoryWrite(
+                "replace", target,
+                args["content"]?.jsonPrimitive?.contentOrNull
+                    ?: args["new_text"]?.jsonPrimitive?.contentOrNull ?: "",
+                previousContent = result.replacedEntries?.values?.firstOrNull()
+            )
+            "remove" -> memoryManager.notifyMemoryWrite(
+                "remove", target, "",
+                previousContent = result.removedEntries?.values?.firstOrNull()
+            )
+            "batch" -> {
+                val ops = parseOperations(args)
+                for ((i, op) in ops.withIndex()) {
+                    val previous = result.replacedEntries?.get(i + 1)
+                        ?: result.removedEntries?.get(i + 1)
+                    memoryManager.notifyMemoryWrite(op.action, target, op.content, previous)
+                }
+            }
         }
     }
 
