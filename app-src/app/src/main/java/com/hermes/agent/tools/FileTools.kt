@@ -144,11 +144,14 @@ class FileTools(private val root: File) {
                 ?: return@withContext ToolJson.error("write_file: path sandbox ke bahar hai: $path")
             try {
                 file.parentFile?.mkdirs()
+                // §6 checkpoint: badlav se pehle snapshot (per-turn dedup).
+                CheckpointManager.shared?.ensureCheckpoint(root.absolutePath, "auto")
                 file.writeText(content, Charsets.UTF_8)
                 // On-disk hash verify — asal `verified:true` wala niyam.
                 val written = file.readText(Charsets.UTF_8)
                 val verified = sha256(written) == sha256(content)
                 if (!verified) return@withContext ToolJson.error("write_file: likhne ke baad verify nahi hua: $path")
+                CheckpointManager.shared?.recordAgentWrite(file.absolutePath)
                 ToolJson.ok {
                     put("path", file.name)
                     put("verified", true)
@@ -234,7 +237,10 @@ class FileTools(private val root: File) {
                         replaced = content.replace(oldString, newString)
                     }
                 }
+                // §6 checkpoint: badlav se pehle snapshot (per-turn dedup).
+                CheckpointManager.shared?.ensureCheckpoint(root.absolutePath, "auto")
                 file.writeText(replaced, Charsets.UTF_8)
+                CheckpointManager.shared?.recordAgentWrite(file.absolutePath)
                 ToolJson.ok {
                     put("path", file.name)
                     put("replaced", count.coerceAtLeast(1))

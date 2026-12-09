@@ -67,15 +67,19 @@ import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.skills.SkillTool
 import com.hermes.agent.skills.SkillUsageStore
 import com.hermes.agent.skills.SkillsListTool
+import com.hermes.agent.cron.CronBlueprintTool
 import com.hermes.agent.cron.CronJobTool
 import com.hermes.agent.cron.CronRunner
 import com.hermes.agent.cron.CronScheduler
 import com.hermes.agent.cron.CronStore
+import com.hermes.agent.cron.CronSuggestions
 import com.hermes.agent.tools.AndroidCameraTool
 import com.hermes.agent.tools.AndroidMediaTool
 import com.hermes.agent.tools.AndroidTools
 import com.hermes.agent.tools.AndroidTools2
 import com.hermes.agent.tools.ApprovalGate
+import com.hermes.agent.tools.CheckpointManager
+import com.hermes.agent.tools.CheckpointTool
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.ClarifyTool
 import com.hermes.agent.tools.DelegateTaskTool
@@ -458,6 +462,13 @@ class HermesApp : Application() {
             registry.register(PluginsListTool(pluginRegistry))
             registry.register(SkillManageTool(skillManager))
             registry.register(ClarifyTool(clarifyStore))
+            registry.register(CheckpointTool(checkpointManager, fileToolsRoot))
+            registry.register(
+                CronBlueprintTool(
+                    cronStore,
+                    CronSuggestions(File(profileHome, "cron/suggestions.json"))
+                )
+            )
             registry.register(ExecuteCodeTool(this, fileToolsRoot))
             registry.register(TextToSpeechTool(this, fileToolsRoot))
             registry.register(
@@ -758,6 +769,11 @@ class HermesApp : Application() {
             clarifyStore = clarifyStore,
             approvalGate = approvalGate
         )
+    }
+
+    /** Checkpoint manager — §6 (asal `tools/checkpoint_manager.py` ka Android roop). */
+    val checkpointManager: CheckpointManager by lazy {
+        CheckpointManager(File(profileHome, "checkpoints")).also { CheckpointManager.shared = it }
     }
 
     /** Cron jobs ka store — default par filesDir/cron/jobs.json, naam wale profile par uske home ki cron (Kadam 8 + §4). */

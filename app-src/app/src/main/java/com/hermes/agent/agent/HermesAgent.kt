@@ -27,6 +27,7 @@ import com.hermes.agent.providers.ToolDefinitionDto
 import com.hermes.agent.providers.UsageDto
 import com.hermes.agent.providers.VertexClient
 import com.hermes.agent.skills.SkillManager
+import com.hermes.agent.tools.CheckpointManager
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.SmartApproval
 import com.hermes.agent.tools.TodoStore
@@ -519,6 +520,8 @@ class HermesAgent(
         onEvent: (suspend (TurnStreamEvent) -> Unit)? = null
     ): TurnResult {
         val sessionId = request.sessionId
+        // §6 checkpoint manager: naya turn — per-turn dedup reset.
+        CheckpointManager.shared?.newTurn()
         // Kadam 5: pichle turn ka interrupt nishan hatao — naya turn
         // saaf shuru ho (InterruptBus.clear).
         interruptBus?.clear(sessionId)
