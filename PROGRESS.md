@@ -2283,3 +2283,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Maine khud jaancha: mission loop MARA HUA tha (bash 141682/claude 153865 gayab; aakhri ROUND START 22:25 UTC, koi ROUND END nahi — ~1h10m atka hua round). Dobara chalaya: bash 6190 + claude 6192, naya ROUND START 23:34:22 UTC — alag ps se pakka.
 - ⚠️ Loop ki aakhri log line daava karti hai "153/205 (75%)" + Signal HermesApp me wired — PARITY_LIST.md file khud 149/41/15 hi hai, toh 153 ka daava file se nahi milta. Loop ke daave par bharosa nahi; sirf line-ginati aur CI hi sach hai.
 - ACP: cron aur chain worker dono usi hisse par kaam kar rahe hain — chain worker ki report aane par overlap jaanch kar commit karna hai, dohra commit nahi.
+
+## 2026-12-10 ~05:15 IST — §14 ACP committed; CI abhi bhi band (15 dead runs)
+- ACP commit ho gaya (14 files, 5,483 lines; worker jaanch: harness compile saaf, 185/185 fixture checks). Loop ne same package me apni tooti AcpAdapter.kt (2,264 lines, syntax error + duplicate names) likh di thi — worker ke verified set ko rakha, loop wali file hatayi (dono ek saath commit hote toh CI duplicate-declaration se fail hota).
+- Uska CI run 48432421379 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 15 lagatar dead runs. §14 flip bhi CI recovery par atka hai.
+- Chain: §11 ke 6 baaki hisse (slash commands, voice mode, wake word, TTS providers, pets/skins/themes, journey/insights) ka worker chal raha hai.
