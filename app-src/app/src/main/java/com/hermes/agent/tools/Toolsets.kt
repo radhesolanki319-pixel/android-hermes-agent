@@ -66,7 +66,7 @@ object Toolsets {
     /** Disk safai wale auzaar (`disk_cleanup` — PARITY_LIST §12 disk-cleanup plugin ka Android roop). */
     const val DISK_CLEANUP = "disk_cleanup"
 
-/** Skill manage auzaar (`skill_manage` — PARITY_LIST §6a). */
+    /** Skill manage auzaar (`skill_manage` — PARITY_LIST §6a). */
     const val SKILL_MANAGE = "skill_manage"
 
     /** Video dekhne wale auzaar (`video_analyze` — PARITY_LIST §6a; asal toolset naam bhi `video` hai). */
@@ -74,6 +74,12 @@ object Toolsets {
 
     /** Video banane wale auzaar (`video_generate` + `xai_video_edit`/`xai_video_extend` — PARITY_LIST §6a; asal toolset naam bhi `video_gen` hai). */
     const val VIDEO_GEN = "video_gen"
+
+    /** Kanban wale auzaar (`kanban_*` tools — PARITY_LIST §6a). */
+    const val KANBAN = "kanban"
+
+    /** Delegation wale auzaar (`delegate_task` — PARITY_LIST §1; asal toolset naam bhi `delegation` hai). */
+    const val DELEGATION = "delegation"
 
     /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
@@ -117,9 +123,13 @@ object Toolsets {
      * video banaye (chune hue provider ke OpenAI-compatible /videos
      * route se) aur xAI chuna ho toh video edit/extend kare
      * (video_gen plugin providers §12 baad me).
+     * PARITY_LIST §1 (delegation): `delegation` bhi yaha hai — model
+     * apne chhote agents bana kar kaam baant sake (child ka apna
+     * session/context; parent ko sirf summary milta hai; leaf
+     * children ke liye yeh toolset khud strip ho jata hai).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION)
 }

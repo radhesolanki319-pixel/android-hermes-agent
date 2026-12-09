@@ -6,6 +6,7 @@ import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.agent.LearningGraph
 import com.hermes.agent.agent.LearningMutations
 import com.hermes.agent.agent.MicroCompaction
+import com.hermes.agent.agent.SubagentLifecycle
 import com.hermes.agent.agent.Tier2Compressor
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
@@ -38,12 +39,14 @@ import com.hermes.agent.tools.AndroidTools2
 import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.ClarifyTool
+import com.hermes.agent.tools.DelegateTaskTool
 import com.hermes.agent.tools.DiskCleanupTool
 import com.hermes.agent.tools.ExecuteCodeTool
 import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
 import com.hermes.agent.tools.InterruptBus
+import com.hermes.agent.tools.KanbanShowTool
 import com.hermes.agent.tools.ProcessManageTool
 import com.hermes.agent.tools.ProcessRegistry
 import com.hermes.agent.tools.TerminalTool
@@ -114,6 +117,13 @@ class HermesApp : Application() {
     /** Background terminal processes ka hisaab — PARITY_LIST §6a. */
     val processRegistry: ProcessRegistry by lazy { ProcessRegistry(this, appScope) }
 
+    /**
+     * Subagent lifecycle registry — PARITY_LIST §1: `delegate_task`
+     * ke saare children (handle/state/natija) yahi darj hote hain;
+     * process-local hai, asal in-process registry jaisa.
+     */
+    val subagentLifecycle: SubagentLifecycle by lazy { SubagentLifecycle() }
+
     /** App bhar ke background kaam (jaise cronjob `run`) ke liye scope. */
     val appScope: CoroutineScope by lazy {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -172,6 +182,10 @@ class HermesApp : Application() {
      * job + polling, taiyaar video agent-files/videos me) +
      * `xai_video_edit`/`xai_video_extend` bhi (sirf xAI chuna ho
      * toh dikhte hain); kul 40 tools.
+     * PARITY_LIST §6a (kanban): `kanban_show` bhi (stub) — kul 41 tools.
+     * PARITY_LIST §1 (delegation): `delegate_task` bhi — agent apne
+     * chhote agents bana kar kaam baante (child ka alag session,
+     * chhaanta hua registry, parent ko sirf summary); kul 42 tools.
      */
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
@@ -224,6 +238,18 @@ class HermesApp : Application() {
             )
             registry.register(XaiVideoEditTool(providerKeyStore, providerConfigStore))
             registry.register(XaiVideoExtendTool(providerKeyStore, providerConfigStore))
+            // Kanban tools — stub implementation (full TODO list + database backing coming)
+            registry.register(KanbanShowTool())
+            // Delegation — PARITY_LIST §1: child agent factory
+            // neeche buildChildAgent hai (chhaanta hua registry).
+            registry.register(
+                DelegateTaskTool(
+                    sessionDb.sessionDao(),
+                    subagentLifecycle,
+                    scope = appScope,
+                    childAgentFor = { orchestrator -> buildChildAgent(orchestrator) }
+                )
+            )
             // Plugin ledger ko "loaded" nishan do — declarative
             // bundled hisse pehle se wire hain; swatantra plugins
             // hote toh unke register(ctx) yahi chalte.
@@ -237,10 +263,9 @@ class HermesApp : Application() {
     /** Skills reader — scan + frontmatter + index (Kadam 6, sirf padhna). */
     val skillManager: SkillManager by lazy { SkillManager(skillsDir) }
 
-    /** App kehta hai ki skills seed karo (FINAL_PLAN §2). */
+    /** App shuru hote hi cron ka tick zinda rakho (FINAL_PLAN Kadam 8). */
     override fun onCreate() {
         super.onCreate()
-        AssetSkillSeeder.seedAllSkills(this, skillsDir)
         // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
         // rehta hai taaki naya job turant schedule ho sake.
         CronScheduler.ensureScheduled(this)
@@ -328,6 +353,45 @@ class HermesApp : Application() {
         )
     }
 
+    /**
+     * `delegate_task` ke child ke liye HermesAgent — PARITY_LIST §1.
+     * Child ko band auzaar ([DelegateTaskTool.BLOCKED_FOR_CHILDREN]
+     * — `clarify`, `memory`, `cronjob_manage`, `kanban_show`, aur
+     * leaf ke liye `delegate_task` khud) NAHI milte: unke bina ek
+     * alag ToolRegistry banta hai, isliye woh model ko dikhte bhi
+     * nahi aur dispatch bhi nahi hote. Provider/model/key wahi jo
+     * user ne Settings me chuna hai (HermesAgent ka apna
+     * ModelSelection; koi default nahi, koi key hardcode nahi).
+     * Persona/memory/skills-index child ko NAHI milta — asal child
+     * ki focused system prompt hi uski pehchan hai aur asal me
+     * child memory se bhi kata rehta hai.
+     */
+    private fun buildChildAgent(orchestrator: Boolean): HermesAgent {
+        val childRegistry = ToolRegistry(
+            approvalGate = approvalGate,
+            fileRoot = fileToolsRoot
+        )
+        for (tool in toolRegistry.available()) {
+            if (tool.name in DelegateTaskTool.BLOCKED_FOR_CHILDREN) {
+                if (orchestrator && tool.name == DelegateTaskTool.TOOL_NAME) {
+                    childRegistry.register(tool)
+                }
+                continue
+            }
+            childRegistry.register(tool)
+        }
+        return HermesAgent(
+            sessionDao = sessionDb.sessionDao(),
+            openAiClient = openAiClient,
+            providerKeyStore = providerKeyStore,
+            providerConfigStore = providerConfigStore,
+            credentialPool = credentialPool,
+            toolRegistry = childRegistry,
+            interruptBus = interruptBus,
+            microCompaction = microCompaction
+        )
+    }
+
     /** Port 8642 wala Ktor server (FINAL_PLAN Kadam 1) — HermesService chalata hai. */
     val apiServer: HermesApiServer by lazy {
         HermesApiServer(
@@ -351,13 +415,6 @@ class HermesApp : Application() {
             agent = hermesAgent,
             sessionManager = sessionManager
         )
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
-        // rehta hai taaki naya job turant schedule ho sake.
-        CronScheduler.ensureScheduled(this)
     }
 
     companion object {
