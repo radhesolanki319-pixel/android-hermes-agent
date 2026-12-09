@@ -6,6 +6,8 @@ import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionEntity
 import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.persona.PersonaManager
+import com.hermes.agent.providers.AnthropicClient
+import com.hermes.agent.providers.ApiModes
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.CredentialPool
@@ -49,8 +51,11 @@ import java.util.concurrent.ConcurrentHashMap
  *   turn context banana → model bulana (retry neeti ke saath)
  *   → tool round → compression Tier 1 → finalize (jawab + session save)
  *
- * Pehle sirf OpenAI-compatible (chat_completions) rasta; Codex/
- * Anthropic-native raaste BAAD ME (FINAL_PLAN §2).
+ * Pehle sirf OpenAI-compatible (chat_completions) rasta tha; ab
+ * Anthropic-native (anthropic_messages) rasta bhi hai (§1) —
+ * `ResolvedCall.apiMode` dekh kar har call ka client bant-ta hai,
+ * baaki loop (retry/compression/tool-round) dono par saajha hai.
+ * Codex rasta abhi BAAD ME (FINAL_PLAN §2).
  *
  * §1 streaming: `runConversationStreaming` — model call SSE chunks
  * se hoti hai (tukde `TextDelta` se, aakhir me `TurnFinished`); baaki
@@ -208,7 +213,11 @@ class HermesAgent(
     /** §1 goals — turn ke baad goal judge ka faisla (asal
      * `hermes_cli/goals.py`); na ho toh goals kabhi nahi chalte
      * aur TurnResult.goalDecision hamesha null rehta hai. */
-    private val goalService: GoalService? = null
+    private val goalService: GoalService? = null,
+    /** §1 Anthropic-native client — sirf tab chalta hai jab
+     * `ResolvedCall.apiMode` anthropic_messages ho; warna har call
+     * pehle ki tarah [openAiClient] se hi jati hai. */
+    private val anthropicClient: AnthropicClient = AnthropicClient()
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -603,7 +612,7 @@ class HermesAgent(
                 PromptCaching.anthropicPromptCachePolicy(
                     provider = resolved.profile.id,
                     baseUrl = resolved.baseUrl,
-                    apiMode = "chat_completions",
+                    apiMode = resolved.apiMode,
                     model = resolved.model,
                     cacheDisabled = false
                 )
@@ -1050,11 +1059,23 @@ class HermesAgent(
             attempt++
             currentCoroutineContext().ensureActive()
             try {
-                val response = openAiClient.chatCompletion(
-                    baseUrl = current.baseUrl,
-                    apiKey = current.apiKey,
-                    request = request
-                )
+                // §1 api_mode — anthropic_messages ho toh native
+                // client, warna pehle wala OpenAI-compatible client.
+                // Dono ka jawab ek hi roop (ChatCompletionResponse)
+                // me aata hai, isliye aage ka saara loop saajha hai.
+                val response = if (current.apiMode == ApiModes.ANTHROPIC_MESSAGES) {
+                    anthropicClient.chatCompletion(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request
+                    )
+                } else {
+                    openAiClient.chatCompletion(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request
+                    )
+                }
                 // Key chal gayi — pool me uska error-haal saaf karo.
                 credentialPool?.markSuccess(current.profile.id, current.apiKey, current.model)
                 val choice = response.choices.firstOrNull()
@@ -1181,11 +1202,23 @@ class HermesAgent(
             val runawayWatch = RunawayStreamWatch()
             var sawRawText = false
             try {
-                openAiClient.chatCompletionChunkStream(
-                    baseUrl = current.baseUrl,
-                    apiKey = current.apiKey,
-                    request = request
-                ).collect { chunk ->
+                // §1 api_mode — anthropic_messages ho toh native
+                // client ki SSE (OpenAI-chunk roop me badli hui),
+                // warna pehle wala chunk stream. Accumulator ek hi.
+                val chunkStream = if (current.apiMode == ApiModes.ANTHROPIC_MESSAGES) {
+                    anthropicClient.chatCompletionChunkStream(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request
+                    )
+                } else {
+                    openAiClient.chatCompletionChunkStream(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request
+                    )
+                }
+                chunkStream.collect { chunk ->
                     currentCoroutineContext().ensureActive()
                     sawAnyChunk = true
                     val choice = chunk.choices.firstOrNull()

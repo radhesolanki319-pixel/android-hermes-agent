@@ -237,6 +237,29 @@ class ProviderConfigStore(private val context: Context) {
         getBaseUrlOverride(profile.id) ?: profile.defaultBaseUrl
 
     /**
+     * Provider ka api_mode override (§1) — user ne rakha ho toh
+     * wahi ("anthropic_messages" / "chat_completions"); na rakha
+     * ho toh null, phir `ApiModeResolver` ki ladder (provider /
+     * host / URL suffix) chalti hai. **Koi default nahi** — pehli
+     * baar har provider ke liye null hota hai.
+     */
+    fun getApiMode(providerId: String): String? {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return null
+        return prefs.getString(KEY_API_MODE_PREFIX + id, null)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Api_mode override rakho/hatao — khaali dene ka matlab hatana hai. */
+    fun setApiMode(providerId: String, apiMode: String?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        prefs.edit().apply {
+            if (apiMode.isNullOrBlank()) remove(KEY_API_MODE_PREFIX + id)
+            else putString(KEY_API_MODE_PREFIX + id, apiMode.trim().lowercase())
+        }.apply()
+    }
+
+    /**
      * Auxiliary (side-job) model — §1 auxiliary layer ke liye.
      * Sirf user ke configure karne par hota hai; **koi default
      * nahi**. Pehle task-khaas key (`auxiliary_model_<task>`),
@@ -351,6 +374,7 @@ class ProviderConfigStore(private val context: Context) {
         private const val KEY_SELECTED_PROVIDER = "selected_provider"
         private const val KEY_SELECTED_MODEL = "selected_model"
         private const val KEY_BASE_URL_PREFIX = "base_url_"
+        private const val KEY_API_MODE_PREFIX = "api_mode_"
         private const val KEY_AUX_MODEL = "auxiliary_model"
         private const val KEY_AUX_MODEL_PREFIX = "auxiliary_model_"
         private const val KEY_MOA_REFERENCE_MODELS = "moa_reference_models"

@@ -2,6 +2,8 @@ package com.hermes.agent.agent
 
 import com.hermes.agent.core.SessionEntity
 import com.hermes.agent.persona.GeminiModelRule
+import com.hermes.agent.providers.ApiModeResolver
+import com.hermes.agent.providers.ApiModes
 import com.hermes.agent.providers.ChatExtras
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.ProviderConfigStore
@@ -50,7 +52,15 @@ data class ResolvedCall(
      * Gemini-3-only niyam (Kadam 7) ne model badla ho toh asal model ka
      * naam — na badla ho toh null. Sirf jaanch/report ke liye hai.
      */
-    val modelUpgradedFrom: String? = null
+    val modelUpgradedFrom: String? = null,
+    /**
+     * Wire ka andaaz (§1 api_mode ladder) — [ApiModes.CHAT_COMPLETIONS]
+     * ya [ApiModes.ANTHROPIC_MESSAGES]. Loop isi se client chun-ta
+     * hai; chunav `ApiModeResolver` karta hai (explicit config >
+     * anthropic provider > api.anthropic.com host > /anthropic
+     * suffix). Isse koi provider/model/key default nahi banta.
+     */
+    val apiMode: String = ApiModes.CHAT_COMPLETIONS
 )
 
 /** Chunav me kya kami hai — turn isi liye nahi chal sakta. */
@@ -129,6 +139,16 @@ object ModelSelection {
             )
         }
 
+        // 3b) Api mode (§1 ladder) — user ka explicit override ho
+        // toh wahi, warna provider/host/URL dekh kar. Sirf wire ka
+        // andaaz pakka hota hai; provider/model/key ka chunav upar
+        // pehle hi ho chuka hai aur isse kabhi badalta nahi.
+        val apiMode = ApiModeResolver.resolve(
+            providerId = profile.id,
+            baseUrl = baseUrl,
+            explicitApiMode = configStore.getApiMode(profile.id)
+        )
+
         // 4) Key — pool ho toh pool ka chunav (§1 credential pool:
         // kai keys me se uplabdh wali; ek hi key ho toh wahi, bilkul
         // pehle jaisa), warna seedha Keystore se. Key na ho toh null
@@ -155,7 +175,8 @@ object ModelSelection {
                 model = model,
                 reasoningEffort = reasoningEffort,
                 extraBody = extras.extraBody.takeIf { it.isNotEmpty() },
-                modelUpgradedFrom = modelUpgradedFrom
+                modelUpgradedFrom = modelUpgradedFrom,
+                apiMode = apiMode
             )
         )
     }

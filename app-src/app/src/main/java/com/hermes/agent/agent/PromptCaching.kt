@@ -35,9 +35,14 @@ import java.security.MessageDigest
  * 3 messages). Saare nishan ek hi TTL share karte hain (5m ya 1h).
  *
  * Android badlav:
- * - App ka ek hi transport hai (chat_completions) — `native_anthropic`
- *   aaj hamesha false hai; Anthropic-native adapter (§1 wala 🔨
- *   hissa) aane par policy ki native shakhaein khud kaam karengi.
+ * - Do transports hain: chat_completions aur anthropic_messages
+ *   (§1 Anthropic-native client). `native_anthropic` ab asal route
+ *   par nirbhar hai — HermesAgent policy ko `resolved.apiMode`
+ *   deta hai, aur native route par plan ke markers inner content
+ *   blocks par lagte hain, jinhe `AnthropicClient` ka converter
+ *   hu-ba-hu wire par le jata hai. Direct tool-cache layout
+ *   (`directNativeToolCache`) abhi bhi band hai — asal transport
+ *   bhi aam rasta (markers wala) hi istemal karta hai.
  * - Scope: app me compression session id nahi badalti (in-place),
  *   gateway_session_key nahi hai (koi messaging platform nahi), fork
  *   nahi hote — isliye scope = session id (cron-normalized). Declared
