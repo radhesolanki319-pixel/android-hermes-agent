@@ -4,6 +4,10 @@ import com.hermes.agent.tools.ToolHandler
 import com.hermes.agent.tools.ToolJson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 
 /**
  * Kanban show tool — PARITY_LIST §6a.
@@ -38,29 +42,25 @@ Returns a JSON object with the task details, or a hint if no task is assigned.""
 
     override suspend fun execute(argsJson: String): String = withContext(Dispatchers.IO) {
         val args = ToolJson.parseArgs(argsJson)
-        val taskId = args.string("task_id")
+        val taskId = with(ToolJson) { args.string("task_id") }
             ?: return@withContext ToolJson.error("kanban_show: 'task_id' chahiye")
 
         // For now, return a placeholder response since the Kanban DB is not yet implemented
         // This will be replaced with actual DB calls when Kanban system is fully implemented
         return@withContext ToolJson.ok {
             put("task", buildJsonObject {
-                put("id", taskId)
-                put("title", "Sample Task")
-                put("status", "todo")
-                put("assignee", null)
-                put("priority", 0)
+                put("id", JsonPrimitive(taskId))
+                put("title", JsonPrimitive("Sample Task"))
+                put("status", JsonPrimitive("todo"))
+                put("assignee", JsonNull)
+                put("priority", JsonPrimitive(0))
             })
-            put("parents", emptyList<String>())
-            put("children", emptyList<String>())
-            put("comments", emptyList<String>())
-            put("events", emptyList<String>())
-            put("runs", emptyList<String>())
-            put("hint", "Kanban DB not yet implemented - stub response")
+            put("parents", buildJsonArray { })
+            put("children", buildJsonArray { })
+            put("comments", buildJsonArray { })
+            put("events", buildJsonArray { })
+            put("runs", buildJsonArray { })
+            put("hint", JsonPrimitive("Kanban DB not yet implemented - stub response"))
         }
-    }
-
-    private fun buildJsonObject(block: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit): kotlinx.serialization.json.JsonElement {
-        return kotlinx.serialization.json.buildJsonObject(block)
     }
 }

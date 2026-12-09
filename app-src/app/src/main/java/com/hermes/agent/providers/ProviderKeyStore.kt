@@ -266,6 +266,86 @@ class ProviderConfigStore(private val context: Context) {
         }.apply()
     }
 
+    /**
+     * MoA (§1) reference models — sirf user ke configure karne
+     * par. **Koi default list nahi**: khaali ho toh MoA band
+     * rehta hai (asal Python preset ke baked defaults yaha
+     * jaan-boojh kar NAHI laye gaye). Ek hi string me newline
+     * ya comma se alag karke rakhe jate hain; padhne par saaf
+     * karke milte hain (dedupe [Moa] apne paas karta hai).
+     */
+    fun getMoaReferenceModels(): List<String> {
+        val raw = prefs.getString(KEY_MOA_REFERENCE_MODELS, null) ?: return emptyList()
+        return raw.split('\n', ',')
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+    }
+
+    /** MoA reference models rakho — khaali list matlab MoA band. */
+    fun setMoaReferenceModels(models: List<String>) {
+        val cleaned = models.map { it.trim() }.filter { it.isNotBlank() }
+        prefs.edit().apply {
+            if (cleaned.isEmpty()) remove(KEY_MOA_REFERENCE_MODELS)
+            else putString(KEY_MOA_REFERENCE_MODELS, cleaned.joinToString("\n"))
+        }.apply()
+    }
+
+    /**
+     * MoA aggregator model — user ne pin kiya ho toh wahi
+     * synthesis karta hai; na ho toh null, phir session ka apna
+     * model aggregator banta hai (koi default nahi).
+     */
+    fun getMoaAggregatorModel(): String? =
+        prefs.getString(KEY_MOA_AGGREGATOR_MODEL, null)?.takeIf { it.isNotBlank() }
+
+    fun setMoaAggregatorModel(model: String?) {
+        prefs.edit().apply {
+            if (model.isNullOrBlank()) remove(KEY_MOA_AGGREGATOR_MODEL)
+            else putString(KEY_MOA_AGGREGATOR_MODEL, model.trim())
+        }.apply()
+    }
+
+    /** MoA reference calls ka temperature — pin na ho toh null (provider default). */
+    fun getMoaReferenceTemperature(): Double? =
+        prefs.getString(KEY_MOA_REFERENCE_TEMPERATURE, null)?.toDoubleOrNull()
+
+    fun setMoaReferenceTemperature(temperature: Double?) {
+        prefs.edit().apply {
+            if (temperature == null) remove(KEY_MOA_REFERENCE_TEMPERATURE)
+            else putString(KEY_MOA_REFERENCE_TEMPERATURE, temperature.toString())
+        }.apply()
+    }
+
+    /** MoA aggregator call ka temperature — pin na ho toh null (provider default). */
+    fun getMoaAggregatorTemperature(): Double? =
+        prefs.getString(KEY_MOA_AGGREGATOR_TEMPERATURE, null)?.toDoubleOrNull()
+
+    fun setMoaAggregatorTemperature(temperature: Double?) {
+        prefs.edit().apply {
+            if (temperature == null) remove(KEY_MOA_AGGREGATOR_TEMPERATURE)
+            else putString(KEY_MOA_AGGREGATOR_TEMPERATURE, temperature.toString())
+        }.apply()
+    }
+
+    /**
+     * MoA degraded policy — fail hue advisors ki khabar guidance
+     * me dikhe ("loud", asal default) ya chup rahe ("silent").
+     * Kharab value hamesha "loud" hi mani jati hai (asal coercion).
+     */
+    fun getMoaDegradedPolicy(): String =
+        if (prefs.getString(KEY_MOA_DEGRADED_POLICY, null)?.trim()?.lowercase() == "silent") {
+            "silent"
+        } else {
+            "loud"
+        }
+
+    fun setMoaDegradedPolicy(policy: String?) {
+        prefs.edit().apply {
+            if (policy.isNullOrBlank()) remove(KEY_MOA_DEGRADED_POLICY)
+            else putString(KEY_MOA_DEGRADED_POLICY, policy.trim().lowercase())
+        }.apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "hermes_provider_config"
         private const val KEY_SELECTED_PROVIDER = "selected_provider"
@@ -273,5 +353,10 @@ class ProviderConfigStore(private val context: Context) {
         private const val KEY_BASE_URL_PREFIX = "base_url_"
         private const val KEY_AUX_MODEL = "auxiliary_model"
         private const val KEY_AUX_MODEL_PREFIX = "auxiliary_model_"
+        private const val KEY_MOA_REFERENCE_MODELS = "moa_reference_models"
+        private const val KEY_MOA_AGGREGATOR_MODEL = "moa_aggregator_model"
+        private const val KEY_MOA_REFERENCE_TEMPERATURE = "moa_reference_temperature"
+        private const val KEY_MOA_AGGREGATOR_TEMPERATURE = "moa_aggregator_temperature"
+        private const val KEY_MOA_DEGRADED_POLICY = "moa_degraded_policy"
     }
 }

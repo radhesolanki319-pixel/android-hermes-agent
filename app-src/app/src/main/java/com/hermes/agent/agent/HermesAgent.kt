@@ -217,6 +217,13 @@ class HermesAgent(
      */
     private val auxiliaryModels = AuxiliaryModels(openAiClient, providerConfigStore)
 
+    /**
+     * §1 MoA (Mixture of Agents) — user ne 2+ reference models
+     * configure kiye hon tabhi chalta hai; warna har turn bilkul
+     * purana (single-model) rehta hai. Koi default list nahi.
+     */
+    private val moa = Moa(openAiClient, providerConfigStore)
+
     private val titleGenerator = SessionTitleGenerator(sessionDao, openAiClient, auxiliaryModels)
 
     /** Chal rahe turns — beech me rokne ke liye (InterruptBus Kadam 5 me). */
@@ -506,6 +513,11 @@ class HermesAgent(
         // ke andar hi rehti hai); galti ki kisam natije me darj hoti hai.
         val emptyGuard = EmptyResponseGuard()
         var lastErrorKind: String? = null
+        // §1 MoA — guidance turn me ek hi baar banti hai (asal
+        // user_turn cadence); `moaChecked` ke baad dobara koshish
+        // nahi hoti, chahe MoA band ho ya fan-out fail ho gaya ho.
+        var moaGuidance: MoaGuidance? = null
+        var moaChecked = false
 
         // 5) Gol chakkar — jab tak model aakhri jawab na de.
         while (iterations < request.maxIterations) {
@@ -623,9 +635,43 @@ class HermesAgent(
                     null
                 }
             cacheApplied = cacheApplied || promptCacheApplied
+            // §1 MoA — pehli iteration par reference fan-out +
+            // aggregator synthesis se guidance banao (configure na
+            // ho toh kuch nahi banta — request bilkul purani rehti
+            // hai). Guidance hamesha request-copy ke aakhir me ek
+            // alag user message bankar judti hai, stored `messages`
+            // me kabhi nahi — isiliye cache plan ke BAAD judti hai
+            // aur prefix byte-stable rehta hai (asal
+            // `_attach_reference_guidance` wala invariant). Baad ke
+            // iterations me wahi guidance stale note ke saath judti
+            // hai. Fail-open: MoA ki gadbad turn ko kabhi nahi rokti.
+            if (!moaChecked) {
+                moaChecked = true
+                try {
+                    moaGuidance = moa.guidanceForTurn(
+                        resolved, request.userText, messages.toList()
+                    )
+                    moaGuidance?.let { guidance ->
+                        // MoA calls ka kharcha bhi turn ke hisaab
+                        // me (asal fan-out accounting wala niyam).
+                        totalInput += guidance.inputTokens
+                        totalOutput += guidance.outputTokens
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    moaGuidance = null
+                }
+            }
+            val requestMessages = moaGuidance?.let { guidance ->
+                plannedMessages + ChatMessageDto(
+                    role = "user",
+                    content = guidance.render(stale = iterations > 1)
+                )
+            } ?: plannedMessages
             val apiRequest = ChatCompletionRequest(
                 model = resolved.model,
-                messages = plannedMessages,
+                messages = requestMessages,
                 reasoningEffort = resolved.reasoningEffort,
                 extraBody = resolved.extraBody,
                 tools = plannedTools.ifEmpty { null },
