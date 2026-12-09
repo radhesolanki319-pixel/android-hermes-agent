@@ -993,7 +993,7 @@ class GeminiNativeClient(
         return buildJsonObject {
             putJsonObject("functionResponse") {
                 put("name", name)
-                if (structured) {
+                if (parsed is JsonObject && structured) {
                     put("response", parsed)
                 } else {
                     putJsonObject("response") { put("output", content) }
