@@ -622,7 +622,8 @@ class HermesApp : Application() {
             providerConfigStore = providerConfigStore,
             openAiClient = openAiClient,
             agent = hermesAgent,
-            clarifyStore = clarifyStore
+            clarifyStore = clarifyStore,
+            approvalGate = approvalGate
         )
     }
 

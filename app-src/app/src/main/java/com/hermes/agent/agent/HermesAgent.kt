@@ -27,8 +27,11 @@ import com.hermes.agent.providers.UsageDto
 import com.hermes.agent.providers.VertexClient
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.InterruptBus
+import com.hermes.agent.tools.SmartApproval
 import com.hermes.agent.tools.TodoStore
 import com.hermes.agent.tools.TodoTool
+import com.hermes.agent.tools.isYoloMode
+import com.hermes.agent.tools.withYoloMode
 import com.hermes.agent.tools.ToolJson
 import com.hermes.agent.tools.ToolRegistry
 import com.hermes.agent.tools.Toolsets
@@ -322,6 +325,75 @@ class HermesAgent(
 
     private val titleGenerator = SessionTitleGenerator(sessionDao, openAiClient, auxiliaryModels)
 
+    /**
+     * §6a smart approval — har session ka turn-time model call.
+     * Guardian ko session ka apna call chahiye (asal auxiliary
+     * client session se resolve karta hai); turn shuru me bharo,
+     * turn khatm hote hi hatao (runTurnWithLock ka finally).
+     */
+    private val currentResolvedBySession = ConcurrentHashMap<String, ResolvedCall>()
+
+    /**
+     * Permanent ("always") allowlist ka state_meta key — asal
+     * `~/.hermes/shell-hooks-allowlist.json` ki jagah (app me
+     * state_meta table; newline-joined sorted list).
+     */
+    private val PERMANENT_ALLOWLIST_META_KEY: String =
+        "approval_permanent_allowlist"
+
+    init {
+        // §6a approval ke dusre roop — gate wiring (smart guardian +
+        // interrupt + yolo persist + permanent allowlist). Gate
+        // HermesApp ka shared singleton hai; yeh wiring sirf is
+        // agent ke turn-time saaman bandhti hai.
+        toolRegistry.approvalGate()?.let { gate ->
+            gate.interruptBus = interruptBus
+            gate.smartApproval = SmartApproval(guardianCall = { sessionId, messages, maxTokens ->
+                val call = currentResolvedBySession[sessionId]
+                    ?: return@SmartApproval null
+                when (val result = auxiliaryModels.callText(
+                    AuxTask.APPROVAL, call, messages, maxTokens = maxTokens
+                )) {
+                    is AuxResult.Success -> result.text
+                    else -> null
+                }
+            })
+            gate.yoloPersist = { sessionKey, enabled ->
+                titleScope.launch {
+                    runCatching {
+                        val s = sessionDao.getSession(sessionKey)
+                        if (s != null) {
+                            sessionDao.updateMetadata(
+                                sessionKey, withYoloMode(s.metadataJson, enabled)
+                            )
+                        }
+                    }
+                }
+            }
+            gate.loadPermanentAllowlist = {
+                parsePermanentAllowlist(
+                    sessionDao.getStateMeta(PERMANENT_ALLOWLIST_META_KEY)
+                )
+            }
+            gate.persistPermanentAllowlist = { patterns ->
+                titleScope.launch {
+                    runCatching {
+                        sessionDao.putStateMeta(
+                            PERMANENT_ALLOWLIST_META_KEY,
+                            patterns.sorted().joinToString("\n")
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /** state_meta text se allowlist set banao (khaali/kharab → khaali). */
+    private fun parsePermanentAllowlist(text: String?): Set<String> {
+        if (text.isNullOrBlank()) return emptySet()
+        return text.lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
     /** Chal rahe turns — beech me rokne ke liye (InterruptBus Kadam 5 me). */
     private val activeJobs = ConcurrentHashMap<String, Job>()
 
@@ -378,6 +450,7 @@ class HermesAgent(
                 runTurnLocked(request, onEvent)
             } finally {
                 activeJobs.remove(request.sessionId)
+                currentResolvedBySession.remove(request.sessionId)
             }
         }
     }
@@ -447,6 +520,13 @@ class HermesAgent(
             sessionDao.insertSession(session)
         }
 
+        // §6a yolo restore — persisted bypass (metadataJson ka
+        // `yolo_mode`) naye process me dobara chalu karo (asal
+        // `restore_session_yolo`).
+        toolRegistry.approvalGate()?.restoreSessionYolo(
+            sessionId, isYoloMode(session.metadataJson)
+        )
+
         // 1b) §1 title — charan 1: naye session par turant derived
         // title (pehle message ki pehli line; bina model, kabhi
         // fail nahi). Model bulane se PEHLE lagta hai — provider
@@ -483,6 +563,9 @@ class HermesAgent(
             onEvent?.invoke(TurnStreamEvent.TurnFinished(result))
             return result
         }
+
+        // §6a smart approval — guardian ko is turn ka model call do.
+        currentResolvedBySession[sessionId] = resolved
 
         // §1 plan mode / learn — slash trigger: message `/plan` ya
         // `/learn` se shuru ho toh turn ka user text PlanPrompts ke

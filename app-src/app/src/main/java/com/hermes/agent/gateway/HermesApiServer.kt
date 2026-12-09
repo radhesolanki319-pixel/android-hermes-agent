@@ -35,6 +35,7 @@ import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.PendingClarify
 import kotlinx.serialization.json.Json
@@ -76,7 +77,9 @@ class HermesApiServer(
     /** Kadam 3 — /v1/chat/completions ke liye (na ho toh 501). */
     private val agent: HermesAgent? = null,
     /** §6a clarify — pending sawal padhna/jawab dena (na ho toh 501). */
-    private val clarifyStore: ClarifyStore? = null
+    private val clarifyStore: ClarifyStore? = null,
+    /** §6a approval — pending anumati padhna/jawab dena (na ho toh 501). */
+    private val approvalGate: ApprovalGate? = null
 ) {
     private var engine: ApplicationEngine? = null
 
@@ -88,7 +91,7 @@ class HermesApiServer(
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate)
         }.start(wait = false)
     }
 
@@ -171,6 +174,30 @@ data class ClarifyPendingResponse(val `object`: String = "list", val data: List<
 @Serializable
 data class ClarifyAck(val ok: Boolean)
 
+/**
+ * /v1/approvals/pending ka ek item — intezaar karti anumati
+ * (PARITY_LIST §6a, gateway approval wait ka surface roop).
+ * `smart_denied` ho toh UI sirf once/deny dikhaye (owner override
+ * — kuch persist nahi hota); warna once/session/always/deny.
+ */
+@Serializable
+data class PendingApprovalInfo(
+    val id: String,
+    val `object`: String = "approval",
+    @SerialName("tool_name") val toolName: String,
+    val summary: String,
+    @SerialName("session_id") val sessionId: String,
+    val command: String? = null,
+    val description: String? = null,
+    @SerialName("pattern_key") val patternKey: String = "",
+    @SerialName("smart_denied") val smartDenied: Boolean = false,
+    @SerialName("allow_persist_choices") val allowPersistChoices: Boolean = true,
+    @SerialName("created_at") val createdAt: Long
+)
+
+@Serializable
+data class ApprovalsPendingResponse(val `object`: String = "list", val data: List<PendingApprovalInfo>)
+
 @Serializable
 data class ErrorBody(val message: String, val type: String)
 
@@ -235,7 +262,8 @@ fun Application.hermesModule(
     providerConfigStore: ProviderConfigStore? = null,
     openAiClient: OpenAiClient? = null,
     agent: HermesAgent? = null,
-    clarifyStore: ClarifyStore? = null
+    clarifyStore: ClarifyStore? = null,
+    approvalGate: ApprovalGate? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -432,6 +460,157 @@ fun Application.hermesModule(
                     ErrorResponse(
                         ErrorBody(
                             message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
+                            type = "not_found"
+                        )
+                    )
+                )
+                return@post
+            }
+            call.respond(ClarifyAck(ok = true))
+        }
+
+        /**
+         * §6a approval — pending anumati padhna (asal gateway ka
+         * `list_gateway_approvals` + pending store). Agent khatarnak
+         * kaam se pehle yaha anumati daal kar intezaar karta hai; koi
+         * bhi surface (chat dialog, API client) yaha se padh kar
+         * jawab bhej sakta hai.
+         */
+        get("/v1/approvals/pending") {
+            if (approvalGate == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Approval abhi nahi juda — gate nahi mila.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+                return@get
+            }
+            call.respond(
+                ApprovalsPendingResponse(
+                    data = approvalGate.pendingRequests.value.map { req ->
+                        PendingApprovalInfo(
+                            id = req.id,
+                            toolName = req.toolName,
+                            summary = req.summary,
+                            sessionId = req.sessionKey,
+                            command = req.command,
+                            description = req.description,
+                            patternKey = req.patternKey,
+                            smartDenied = req.smartDenied,
+                            allowPersistChoices = req.allowPersistChoices,
+                            createdAt = req.createdAtMs
+                        )
+                    }
+                )
+            )
+        }
+
+        /**
+         * §6a approval — pending anumati ka jawab. Body:
+         * `{"choice": "once"|"session"|"always"|"deny", "reason": "..."}`
+         * (`reason` sirf deny ke saath — agent adapt kar sake).
+         * Jawab milte hi intezaar karta tool aage badhta hai.
+         */
+        post("/v1/approvals/{id}/answer") {
+            if (approvalGate == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Approval abhi nahi juda — gate nahi mila.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+                return@post
+            }
+            val approvalId = call.parameters["id"].orEmpty()
+            val body = try {
+                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+            } catch (e: Exception) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
+                            type = "invalid_request_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            val choice = body["choice"]?.let { element ->
+                runCatching { element.jsonPrimitive.content }.getOrNull()
+            }?.takeIf { it.isNotBlank() }
+            if (choice == null) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "body me `choice` chahiye: \"once\"|\"session\"|\"always\"|\"deny\".",
+                            type = "invalid_request_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            val reason = body["reason"]?.let { element ->
+                runCatching { element.jsonPrimitive.content }.getOrNull()
+            }
+            val accepted = approvalGate.resolveChoice(approvalId, choice, reason)
+            if (!accepted) {
+                call.respond(
+                    HttpStatusCode.NotFound,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Pending approval '$approvalId' nahi mila (jawag mil chuka ya samay khatm).",
+                            type = "not_found"
+                        )
+                    )
+                )
+                return@post
+            }
+            call.respond(ClarifyAck(ok = true))
+        }
+
+        /**
+         * §6a approval — pending anumati wapas lena. Withdrawal hai,
+         * user deny nahi — intezaar karta tool `cancelled` ke saath
+         * khatm hota hai. Body: `{"cause": "..."}` (optional).
+         */
+        post("/v1/approvals/{id}/cancel") {
+            if (approvalGate == null) {
+                call.respond(
+                    HttpStatusCode.NotImplemented,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Approval abhi nahi juda — gate nahi mila.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+                return@post
+            }
+            val approvalId = call.parameters["id"].orEmpty()
+            val body = try {
+                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+            } catch (_: Exception) {
+                null
+            }
+            val cause = body?.get("cause")?.let { element ->
+                runCatching { element.jsonPrimitive.content }.getOrNull()
+            }?.takeIf { it.isNotBlank() } ?: "withdrawn"
+            val withdrawn = approvalGate.withdrawRequest(approvalId, cause)
+            if (!withdrawn) {
+                call.respond(
+                    HttpStatusCode.NotFound,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Pending approval '$approvalId' nahi mila (jawag mil chuka ya samay khatm).",
                             type = "not_found"
                         )
                     )

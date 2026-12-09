@@ -53,6 +53,11 @@ interface ToolHandler {
     suspend fun execute(argsJson: String): String
 }
 
+/** execute_code gate ki description — asal `_EXECUTE_CODE_DESCRIPTION` akshar-ba-akshar. */
+const val EXECUTE_CODE_DESCRIPTION: String =
+    "execute_code script execution. The script can spawn subprocesses or " +
+        "mutate files without passing through terminal command approval; approval is one-shot for this run."
+
 class ToolRegistry(
     /** Khatarnak kaam se pehle anumati — na ho toh gate nahi lagta. */
     private val approvalGate: ApprovalGate? = null,
@@ -64,6 +69,9 @@ class ToolRegistry(
     private val middlewareRegistry: MiddlewareRegistry? = null
 ) {
     private val tools = LinkedHashMap<String, ToolHandler>()
+
+    /** Gate (HermesAgent wiring ke liye — smart approval / yolo / interrupt). */
+    fun approvalGate(): ApprovalGate? = approvalGate
 
     fun register(tool: ToolHandler) {
         tools[tool.name] = tool
@@ -175,10 +183,10 @@ class ToolRegistry(
                 ToolJson.parseArgs(argsJson),
                 MiddlewareContext(sessionId = sessionId)
             ) { effectiveArgs ->
-                gatedExecute(handler, name, effectiveArgs.toString(), autoDenyApproval)
+                gatedExecute(handler, name, effectiveArgs.toString(), autoDenyApproval, sessionId)
             }
         }
-        return gatedExecute(handler, name, effectiveArgsJson, autoDenyApproval)
+        return gatedExecute(handler, name, effectiveArgsJson, autoDenyApproval, sessionId)
     }
 
     /**
@@ -190,7 +198,8 @@ class ToolRegistry(
         handler: ToolHandler,
         name: String,
         argsJson: String,
-        autoDenyApproval: Boolean
+        autoDenyApproval: Boolean,
+        sessionId: String = ""
     ): String {
         val gate = approvalGate
         if (gate != null) {
@@ -205,15 +214,39 @@ class ToolRegistry(
                                 "anumati khud se mana hoti hai (auto-deny), kaam nahi hoga"
                         )
                     }
-                    val approved = gate.requestApproval(
+                    // Smart gate + human wait ke liye command/description/
+                    // pattern — asal `check_dangerous_command` /
+                    // `check_execute_code_guard` ke jaise.
+                    val parsed = ToolJson.parseArgs(argsJson)
+                    var command: String? = null
+                    var description: String? = null
+                    var patternKey: String = ""
+                    when (name) {
+                        "terminal" -> {
+                            command = with(ToolJson) { parsed.string("command") }
+                            val finding = command?.let { gate.detectDangerous(it) }
+                            description = finding?.description
+                            patternKey = finding?.patternKey ?: ""
+                        }
+                        "execute_code" -> {
+                            command = with(ToolJson) { parsed.string("code") }
+                            description = EXECUTE_CODE_DESCRIPTION
+                            patternKey = "execute_code"
+                        }
+                    }
+                    val outcome = gate.requestApproval(
                         toolName = name,
                         summary = approvalSummary(name, argsJson),
-                        argsJson = argsJson
+                        argsJson = argsJson,
+                        sessionId = sessionId,
+                        command = command,
+                        description = description,
+                        patternKey = patternKey,
+                        patternKeys = listOf(patternKey).filter { it.isNotEmpty() },
+                        autoDeny = autoDenyApproval
                     )
-                    if (!approved) {
-                        return ToolJson.error(
-                            "galti: auzaar '$name' ke liye anumati nahi mili — kaam ruka"
-                        )
+                    if (!outcome.approved) {
+                        return ToolJson.error(deniedMessage(name, outcome, description))
                     }
                 }
                 ApprovalRisk.ALLOWED -> { /* seedha chalega */ }
@@ -227,6 +260,33 @@ class ToolRegistry(
             ToolJson.error(
                 "galti: auzaar '$name' chalte hue fail — ${e.message ?: e::class.simpleName}"
             )
+        }
+    }
+
+    /**
+     * Mana hui approval ka model-facing sandesh — asal gate ke
+     * BLOCKED texts ke jaise (smart-denied / withdrawn / notify-fail
+     * / timeout alag-alag batate hain, taaki agent adapt kar sake).
+     * `/deny <reason>` ka reason bhi judta hai.
+     */
+    private fun deniedMessage(
+        name: String,
+        outcome: ApprovalOutcome,
+        description: String?
+    ): String {
+        val reasonPart = outcome.reason?.takeIf { it.isNotBlank() }
+            ?.let { " (wajah: $it)" } ?: ""
+        val breaker = outcome.breakerAddendum
+        return when {
+            outcome.notifyFailed ->
+                "BLOCKED: Failed to send approval request to user. Do NOT retry."
+            outcome.cancelled != null ->
+                "galti: auzaar '$name' ki anumati wapas le li gayi (${outcome.cancelled}) — user deny nahi hai; kaam ruka$reasonPart"
+            outcome.smartDenied ->
+                "BLOCKED by smart approval: ${description ?: name}. The command was assessed as genuinely " +
+                    "dangerous. Do NOT retry.$breaker$reasonPart"
+            else ->
+                "galti: auzaar '$name' ke liye anumati nahi mili — kaam ruka$breaker$reasonPart"
         }
     }
 
