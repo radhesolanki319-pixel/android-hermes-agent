@@ -28,6 +28,9 @@ class SessionManager(private val dao: SessionDao, private val db: SessionDB? = n
     /** §2 export/import — baat ko bahar nikaalna / andar laana (`SessionPortability`). */
     val portability: SessionPortability by lazy { SessionPortability(dao, db) }
 
+    /** §2 purane (Python wale) sessions ka migration — purana `state.db` padh kar baatein laana (`SessionMigration`). */
+    val migration: SessionMigration by lazy { SessionMigration(dao, db) }
+
     /** §2 timeline — human prompts ki list + bounded jump (`SessionTimeline`). */
     val timeline: SessionTimeline by lazy { SessionTimeline(dao, db) }
 
