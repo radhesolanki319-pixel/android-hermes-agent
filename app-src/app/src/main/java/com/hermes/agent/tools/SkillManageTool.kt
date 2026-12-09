@@ -354,7 +354,7 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                             put("success", true)
                             put("action", "delete")
                             put("name", name)
-                            put("message", "Skill deleted successfully${absorbedInto != null ? " absorbed into $absorbedInto" : ""}")
+                            put("message", "Skill deleted successfully${if (absorbedInto != null) " absorbed into $absorbedInto" else ""}")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill delete fail: ${e.message ?: e::class.simpleName}")
