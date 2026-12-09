@@ -28,6 +28,9 @@ class SessionManager(private val dao: SessionDao, private val db: SessionDB? = n
     /** §2 export/import — baat ko bahar nikaalna / andar laana (`SessionPortability`). */
     val portability: SessionPortability by lazy { SessionPortability(dao, db) }
 
+    /** §2 timeline — human prompts ki list + bounded jump (`SessionTimeline`). */
+    val timeline: SessionTimeline by lazy { SessionTimeline(dao, db) }
+
     /** §2 session_model_usage — model ke hisaab se kharcha likho (asal `_record_model_usage`). */
     suspend fun recordModelUsage(
         sessionId: String,
