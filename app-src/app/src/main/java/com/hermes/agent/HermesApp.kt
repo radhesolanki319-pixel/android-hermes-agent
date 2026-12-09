@@ -25,6 +25,11 @@ import com.hermes.agent.memory.MemoryProviderInit
 import com.hermes.agent.memory.MemoryProviderRegistry
 import com.hermes.agent.memory.MemoryStore
 import com.hermes.agent.memory.MemoryTool
+import com.hermes.agent.memory.byterover.BrvCurateTool
+import com.hermes.agent.memory.byterover.BrvQueryTool
+import com.hermes.agent.memory.byterover.BrvStatusTool
+import com.hermes.agent.memory.byterover.ByteRoverPlugin
+import com.hermes.agent.memory.byterover.ByteRoverMemoryProvider
 import com.hermes.agent.memory.holographic.FactFeedbackTool
 import com.hermes.agent.memory.holographic.FactStoreTool
 import com.hermes.agent.memory.holographic.HolographicMemoryPlugin
@@ -165,6 +170,28 @@ class HermesApp : Application() {
                     configSaver = { values -> providerConfigStore.saveHolographicConfig(values) }
                 )
             )
+            // §3 byterover memory plugin — asal register(ctx)
+            // wala roop. Config ProviderConfigStore ke
+            // memory.byterover hisse se; cloud sync ki chaabi
+            // ProviderKeyStore ke encrypted hisse me
+            // "byterover" id se (asal BRV_API_KEY secret scope
+            // ka roop — user ki rakhi hui, kabhi hardcoded
+            // nahi). Uplabdhata asal ki tarah brv CLI par hai.
+            registry.register(
+                ByteRoverPlugin(
+                    configLoader = { providerConfigStore.getByteRoverConfig() },
+                    configSaver = { values -> providerConfigStore.saveByteRoverConfig(values) },
+                    apiKeyLoader = { providerKeyStore.getApiKey(BYTEROVER_KEY_STORE_ID) },
+                    apiKeySaver = { key ->
+                        if (key.isNullOrBlank()) {
+                            providerKeyStore.clearApiKey(BYTEROVER_KEY_STORE_ID)
+                        } else {
+                            providerKeyStore.setApiKey(BYTEROVER_KEY_STORE_ID, key)
+                        }
+                    },
+                    homeDir = filesDir
+                )
+            )
         }
     }
 
@@ -244,6 +271,13 @@ class HermesApp : Application() {
             // injection ka roop).
             registry.register(FactStoreTool { activeHolographicProvider() })
             registry.register(FactFeedbackTool { activeHolographicProvider() })
+            // §3 byterover: brv_query + brv_curate + brv_status —
+            // sirf tab dikhte hain jab byterover provider chuna
+            // aur uplabdh (brv CLI maujood) ho (isAvailable wahi
+            // jaanchta hai; asal provider-tool injection ka roop).
+            registry.register(BrvQueryTool { activeByteRoverProvider() })
+            registry.register(BrvCurateTool { activeByteRoverProvider() })
+            registry.register(BrvStatusTool { activeByteRoverProvider() })
             registry.register(SkillTool(skillManager))
             registry.register(SkillsListTool(skillManager))
             registry.register(SessionSearchTool(sessionManager))
@@ -349,6 +383,19 @@ class HermesApp : Application() {
     fun activeHolographicProvider(): HolographicMemoryProvider? =
         memoryProviderRegistry.resolveExternal(providerConfigStore.getMemoryProviderName())
             as? HolographicMemoryProvider
+
+    /**
+     * Sakriya byterover provider (§3) — config me
+     * `memory.provider = byterover` chuna ho, plugin load se
+     * provider darj ho aur brv CLI uplabdh ho, tabhi milta
+     * hai; warna null. brv_query / brv_curate / brv_status
+     * tools ki uplabdhata aur kaam dono yahi se bante hain
+     * (asal activation niyam:
+     * [MemoryProviderRegistry.resolveExternal]).
+     */
+    fun activeByteRoverProvider(): ByteRoverMemoryProvider? =
+        memoryProviderRegistry.resolveExternal(providerConfigStore.getMemoryProviderName())
+            as? ByteRoverMemoryProvider
 
     /** Skill usage ka hisaab — skills/.usage.json (§1 learning graph ki neev). */
     val skillUsageStore: SkillUsageStore by lazy { SkillUsageStore(skillsDir) }
@@ -527,6 +574,9 @@ class HermesApp : Application() {
     }
 
     companion object {
+        /** ByteRover ki cloud chaabi ka ProviderKeyStore id (§3 — provider naam hi id hai). */
+        const val BYTEROVER_KEY_STORE_ID: String = "byterover"
+
         fun from(context: android.content.Context): HermesApp =
             context.applicationContext as HermesApp
     }

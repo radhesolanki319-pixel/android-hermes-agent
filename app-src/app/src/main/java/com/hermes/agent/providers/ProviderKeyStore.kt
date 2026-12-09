@@ -344,6 +344,36 @@ class ProviderConfigStore(private val context: Context) {
     }
 
     /**
+     * ByteRover memory provider ki config (§3 — asal
+     * config.yaml ka `memory.byterover` hissa: sirf
+     * `auto_extract`). Cloud sync ki chaabi yaha NAHI rehti —
+     * woh secret hai, isliye [ProviderKeyStore] ke
+     * Keystore-encrypted hisse me "byterover" id ke neeche
+     * rehti hai (asal `BRV_API_KEY` secret scope ka roop).
+     * Sirf wohi keys milti hain jo kabhi rakhi gayi hon —
+     * koi default yaha set NAHI hota.
+     */
+    fun getByteRoverConfig(): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (key in BYTEROVER_CONFIG_KEYS) {
+            val value = prefs.getString(KEY_BYTEROVER_PREFIX + key, null)
+            if (!value.isNullOrBlank()) out[key] = value
+        }
+        return out
+    }
+
+    /** ByteRover config likho — khaali value wala key hat jata hai. */
+    fun saveByteRoverConfig(values: Map<String, String>) {
+        prefs.edit().apply {
+            for (key in BYTEROVER_CONFIG_KEYS) {
+                val value = values[key]
+                if (value.isNullOrBlank()) remove(KEY_BYTEROVER_PREFIX + key)
+                else putString(KEY_BYTEROVER_PREFIX + key, value.trim())
+            }
+        }.apply()
+    }
+
+    /**
      * Provider ka base URL override — user ne apna URL diya ho toh wahi,
      * warna null (phir profile ka `defaultBaseUrl` chalega).
      */
@@ -609,6 +639,10 @@ class ProviderConfigStore(private val context: Context) {
         private const val KEY_SELECTED_MODEL = "selected_model"
         private const val KEY_MEMORY_PROVIDER = "memory_provider"
         private const val KEY_HOLOGRAPHIC_PREFIX = "holographic_"
+        private const val KEY_BYTEROVER_PREFIX = "byterover_"
+
+        /** ByteRover plugin ki jaani-hui gair-secret config keys (§3 — asal `memory.byterover`). */
+        private val BYTEROVER_CONFIG_KEYS = listOf("auto_extract")
 
         /** Holographic plugin ki jaani-hui config keys (§3 — asal `plugins.hermes-memory-store`). */
         private val HOLOGRAPHIC_CONFIG_KEYS = listOf(
