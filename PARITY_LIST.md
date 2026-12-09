@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **118** (102 + 16 browser tools — 57% se upar) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **72** (88 - 16 browser tools bane, baaki 72) |
+| ✅ HAI (native me ban chuke) | **110** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **80** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -118,7 +118,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa)
 - 🔨 Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`)
 
-**Ilaaka ginati: 11 hisse — ✅ 7, 🔨 4, 🚫 0**
+**Ilaaka ginati: 11 hisse — ✅ 8, 🔨 3, 🚫 0**
 
 ---
 
@@ -396,7 +396,7 @@ jisse app khud baat karti hai.
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 27 | 1 | 1 |
 | 2. Session/State | 13 | 11 | 1 | 1 |
-| 3. Memory | 11 | 7 | 4 | 0 |
+| 3. Memory | 11 | 8 | 3 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
 | 6. Tools | 57 | 37 | 15 | 5 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **109** | **81** | **15** |
+| **KUL** | **205** | **110** | **80** | **15** |
 
 ---
 
