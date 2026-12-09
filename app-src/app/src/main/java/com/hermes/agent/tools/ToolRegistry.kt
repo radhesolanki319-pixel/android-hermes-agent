@@ -1,5 +1,10 @@
 package com.hermes.agent.tools
 
+import com.hermes.agent.agent.MiddlewareContext
+import com.hermes.agent.agent.MiddlewareKinds
+import com.hermes.agent.agent.MiddlewareRegistry
+import com.hermes.agent.agent.applyToolRequestMiddleware
+import com.hermes.agent.agent.runToolExecutionMiddleware
 import com.hermes.agent.providers.FunctionDefinitionDto
 import com.hermes.agent.providers.ToolDefinitionDto
 import kotlinx.coroutines.CancellationException
@@ -52,7 +57,11 @@ class ToolRegistry(
     /** Khatarnak kaam se pehle anumati — na ho toh gate nahi lagta. */
     private val approvalGate: ApprovalGate? = null,
     /** File tools ka sandbox root — gate ki BLOCKED jaanch ke liye. */
-    private val fileRoot: File? = null
+    private val fileRoot: File? = null,
+    /** §1 middleware registry (asal `hermes_cli/middleware.py` ki
+     * parat) — na ho toh tool middleware kabhi nahi chalta aur
+     * dispatch pehle ki tarah seedha chalta hai. */
+    private val middlewareRegistry: MiddlewareRegistry? = null
 ) {
     private val tools = LinkedHashMap<String, ToolHandler>()
 
@@ -115,13 +124,74 @@ class ToolRegistry(
     suspend fun dispatch(
         name: String,
         argsJson: String,
-        autoDenyApproval: Boolean = false
+        autoDenyApproval: Boolean = false,
+        sessionId: String = ""
     ): String {
         val handler = tools[name]
             ?: return ToolJson.error("galti: auzaar '$name' nahi mila")
         if (!handler.isAvailable()) {
             return ToolJson.error("galti: auzaar '$name' is phone par uplabdh nahi hai")
         }
+        // §1 tool request middleware — badle hue args hi aage
+        // gate aur execution ko dikhte hain (asal
+        // `apply_tool_request_middleware` ka kram: rewrite hooks/
+        // guardrails/approvals/execution se PEHLE hota hai; asal
+        // call site ki tarah yaha bhi fail-open — middleware ki
+        // gadbad par asal args hi aage jate hain).
+        var effectiveArgsJson = argsJson
+        val mwRegistry = middlewareRegistry
+        if (mwRegistry != null &&
+            mwRegistry.hasMiddleware(MiddlewareKinds.TOOL_REQUEST)
+        ) {
+            val parsed = ToolJson.parseArgs(argsJson)
+            val result = try {
+                applyToolRequestMiddleware(
+                    mwRegistry,
+                    name,
+                    parsed,
+                    MiddlewareContext(sessionId = sessionId)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (result != null && result.changed) {
+                effectiveArgsJson = result.payload.toString()
+            }
+        }
+        // §1 tool execution middleware — asal dispatch (gate +
+        // execute) ko lapet-ta hai (asal `run_tool_execution_
+        // middleware` authorized dispatch ko lapet-ta hai); kuch
+        // darj na ho toh seedha wahi dispatch.
+        if (mwRegistry != null &&
+            mwRegistry.hasMiddleware(MiddlewareKinds.TOOL_EXECUTION)
+        ) {
+            val parsedArgs = ToolJson.parseArgs(effectiveArgsJson)
+            return runToolExecutionMiddleware(
+                mwRegistry,
+                name,
+                parsedArgs,
+                ToolJson.parseArgs(argsJson),
+                MiddlewareContext(sessionId = sessionId)
+            ) { effectiveArgs ->
+                gatedExecute(handler, name, effectiveArgs.toString(), autoDenyApproval)
+            }
+        }
+        return gatedExecute(handler, name, effectiveArgsJson, autoDenyApproval)
+    }
+
+    /**
+     * Gate + asal execute — dispatch ka andar wala hissa (tool
+     * execution middleware isiliye lapet-ta hai taaki anumati
+     * wala raasta bhi chain ke andar rahe, asal ki tarah).
+     */
+    private suspend fun gatedExecute(
+        handler: ToolHandler,
+        name: String,
+        argsJson: String,
+        autoDenyApproval: Boolean
+    ): String {
         val gate = approvalGate
         if (gate != null) {
             when (gate.classify(name, argsJson, fileRoot)) {

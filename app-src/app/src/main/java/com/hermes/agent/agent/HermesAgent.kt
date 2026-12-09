@@ -275,7 +275,14 @@ class HermesAgent(
     /** §1 pre_verify hook — plugin ka continue-message dene wala;
      * na ho toh gate kabhi nahi chalta (asal `has_hook("pre_verify")`
      * ke jhooth jaisa) aur rukne wala jawab seedha final hota hai. */
-    private val preVerifyHook: PreVerifyHook? = null
+    private val preVerifyHook: PreVerifyHook? = null,
+    /** §1 LLM execution middleware — asal `hermes_cli/middleware.py`
+     * ki parat ka registry; na ho toh middleware kabhi nahi chalta
+     * aur har model/tool call pehle ki tarah seedha dispatch hota
+     * hai (asal `has_middleware` jhooth wala raasta). Registry ho
+     * par koi callback darj na ho toh bhi vyavhaar bilkul waisa
+     * hi rehta hai. */
+    private val middlewareRegistry: MiddlewareRegistry? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -809,9 +816,9 @@ class HermesAgent(
             )
             val modelReply: ModelReply? = try {
                 if (onEvent != null) {
-                    callWithStream(resolved, apiRequest, emptyGuard, onEvent)
+                    callWithStream(resolved, apiRequest, emptyGuard, sessionId, onEvent)
                 } else {
-                    val response = callWithRetry(resolved, apiRequest, emptyGuard)
+                    val response = callWithRetry(resolved, apiRequest, emptyGuard, sessionId)
                     val choice = response.choices.firstOrNull()
                     ModelReply(
                         message = choice?.message,
@@ -1332,10 +1339,125 @@ class HermesAgent(
      * Key wali galti par pehle credential pool rotation (§1) — dusri
      * key mil jaye toh bina ruke usi se dobara.
      */
+    /**
+     * §1 middleware context — asal turn_api_request/turn_api_call
+     * call sites ke kwargs ka roop: pehchan is prayas ke
+     * [current] se, ginati prayas se; task/turn/request ids is
+     * app me hain hi nahi, isliye khaali (jhooth nahi banti).
+     */
+    private fun middlewareContext(
+        current: ResolvedCall,
+        sessionId: String,
+        attempt: Int,
+        trace: List<Map<String, String>> = emptyList()
+    ): MiddlewareContext = MiddlewareContext(
+        sessionId = sessionId,
+        model = current.model,
+        provider = current.profile.id,
+        baseUrl = current.baseUrl,
+        apiMode = current.apiMode,
+        apiCallCount = attempt,
+        middlewareTrace = trace
+    )
+
+    /**
+     * LLM request middleware — fail-open (asal call site ka
+     * try/except: middleware ki gadbad par asal request hi aage
+     * jata hai, trace khaali). Registry na ho ya kuch darj na ho
+     * toh request jaisa ka waisa.
+     */
+    private fun applyLlmRequestMiddlewareFailOpen(
+        request: ChatCompletionRequest,
+        current: ResolvedCall,
+        sessionId: String,
+        attempt: Int
+    ): RequestMiddlewareResult<ChatCompletionRequest> {
+        val registry = middlewareRegistry
+            ?: return RequestMiddlewareResult(request, request)
+        if (!registry.hasMiddleware(MiddlewareKinds.LLM_REQUEST)) {
+            return RequestMiddlewareResult(request, request)
+        }
+        return try {
+            applyLlmRequestMiddleware(
+                registry, request, middlewareContext(current, sessionId, attempt)
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            RequestMiddlewareResult(request, request)
+        }
+    }
+
+    /**
+     * Ek model prayas ki asal dispatch — §1 api_mode ke hisaab
+     * se client chunta hai: anthropic_messages ho toh native
+     * client, codex_responses ho toh Responses client,
+     * gemini_native ho toh Gemini native client, bedrock/vertex
+     * ho toh unke clients, warna pehle wala OpenAI-compatible
+     * client. Saare clients ka jawab ek hi roop
+     * (ChatCompletionResponse) me aata hai, isliye aage ka saara
+     * loop saajha hai.
+     */
+    private suspend fun dispatchModelCall(
+        current: ResolvedCall,
+        request: ChatCompletionRequest
+    ): com.hermes.agent.providers.ChatCompletionResponse =
+        when (current.apiMode) {
+            ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletion(
+                baseUrl = current.baseUrl,
+                apiKey = current.apiKey,
+                request = request
+            )
+            ApiModes.CODEX_RESPONSES -> callCodexWithCompactionRetry(current, request)
+            ApiModes.GEMINI_NATIVE -> geminiNativeClient.chatCompletion(
+                baseUrl = current.baseUrl,
+                apiKey = current.apiKey,
+                request = request
+            )
+            ApiModes.BEDROCK_CONVERSE -> callBedrock(current, request)
+            ApiModes.VERTEX -> callVertex(current, request)
+            else -> openAiClient.chatCompletion(
+                baseUrl = current.baseUrl,
+                apiKey = current.apiKey,
+                request = request
+            )
+        }
+
+    /**
+     * Ek model prayas middleware parat ke saath — asal
+     * turn_api_request + turn_api_call ka kram: pehle request
+     * middleware (har prayas par, fail-open), phir execution
+     * middleware ki chain asal dispatch ke chaaro ore (request
+     * middleware ka trace execution context me jata hai, asal
+     * `middleware_trace` kwarg ki tarah). Kuch darj na ho toh
+     * seedha dispatch — vyavhaar pehle jaisa hi.
+     */
+    private suspend fun executeModelCall(
+        current: ResolvedCall,
+        request: ChatCompletionRequest,
+        sessionId: String,
+        attempt: Int
+    ): com.hermes.agent.providers.ChatCompletionResponse {
+        val mw = applyLlmRequestMiddlewareFailOpen(request, current, sessionId, attempt)
+        val registry = middlewareRegistry
+        if (registry == null ||
+            !registry.hasMiddleware(MiddlewareKinds.LLM_EXECUTION)
+        ) {
+            return dispatchModelCall(current, mw.payload)
+        }
+        return runLlmExecutionMiddleware(
+            registry,
+            request = mw.payload,
+            originalRequest = mw.originalPayload,
+            context = middlewareContext(current, sessionId, attempt, mw.trace)
+        ) { effective -> dispatchModelCall(current, effective) }
+    }
+
     private suspend fun callWithRetry(
         resolved: ResolvedCall,
         apiRequest: ChatCompletionRequest,
-        emptyGuard: EmptyResponseGuard
+        emptyGuard: EmptyResponseGuard,
+        sessionId: String
     ): com.hermes.agent.providers.ChatCompletionResponse {
         var current = resolved
         var request = apiRequest
@@ -1344,32 +1466,11 @@ class HermesAgent(
             attempt++
             currentCoroutineContext().ensureActive()
             try {
-                // §1 api_mode — anthropic_messages ho toh native
-                // client, codex_responses ho toh Responses client,
-                // gemini_native ho toh Gemini native client, warna
-                // pehle wala OpenAI-compatible client. Chaaro ka
-                // jawab ek hi roop (ChatCompletionResponse) me
-                // aata hai, isliye aage ka saara loop saajha hai.
-                val response = when (current.apiMode) {
-                    ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletion(
-                        baseUrl = current.baseUrl,
-                        apiKey = current.apiKey,
-                        request = request
-                    )
-                    ApiModes.CODEX_RESPONSES -> callCodexWithCompactionRetry(current, request)
-                    ApiModes.GEMINI_NATIVE -> geminiNativeClient.chatCompletion(
-                        baseUrl = current.baseUrl,
-                        apiKey = current.apiKey,
-                        request = request
-                    )
-                    ApiModes.BEDROCK_CONVERSE -> callBedrock(current, request)
-                    ApiModes.VERTEX -> callVertex(current, request)
-                    else -> openAiClient.chatCompletion(
-                        baseUrl = current.baseUrl,
-                        apiKey = current.apiKey,
-                        request = request
-                    )
-                }
+                // §1 middleware — request + execution parat ke
+                // saath asal dispatch (kuch darj na ho toh seedha
+                // dispatch, pehle jaisa hi); api_mode wala client
+                // chunav executeModelCall ke andar hai.
+                val response = executeModelCall(current, request, sessionId, attempt)
                 // Key chal gayi — pool me uska error-haal saaf karo.
                 credentialPool?.markSuccess(current.profile.id, current.apiKey, current.model)
                 val choice = response.choices.firstOrNull()
@@ -1478,6 +1579,7 @@ class HermesAgent(
         resolved: ResolvedCall,
         apiRequest: ChatCompletionRequest,
         emptyGuard: EmptyResponseGuard,
+        sessionId: String,
         onEvent: suspend (TurnStreamEvent) -> Unit
     ): ModelReply {
         var current = resolved
@@ -1500,6 +1602,17 @@ class HermesAgent(
             val scrubber = StreamingThinkScrubber()
             val runawayWatch = RunawayStreamWatch()
             var sawRawText = false
+            // §1 middleware — request parat har prayas par (asal
+            // per-attempt kram, fail-open). Execution parat
+            // streaming raaste par NAHI lagti: asal execution
+            // middleware us call ko lapet-ta hai jo poora jawab
+            // lautati hai, par yaha stream ke tukde retry loop ke
+            // andar hi jodte hain (aadhi stream ke baad dobara
+            // bhejna mana hai) — isliye woh parat sirf
+            // non-streaming dispatch (callWithRetry) par hai.
+            val attemptRequest = applyLlmRequestMiddlewareFailOpen(
+                request, current, sessionId, attempt
+            ).payload
             try {
                 // §1 api_mode — anthropic_messages ho toh native
                 // client ki SSE (OpenAI-chunk roop me badli hui),
@@ -1511,14 +1624,14 @@ class HermesAgent(
                     ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
-                        request = request
+                        request = attemptRequest
                     )
                     ApiModes.CODEX_RESPONSES -> {
                         val route = codexRoute(current)
                         codexResponsesClient.chatCompletionChunkStream(
                             baseUrl = current.baseUrl,
                             apiKey = current.apiKey,
-                            request = request,
+                            request = attemptRequest,
                             route = route,
                             contextManagement = codexContextManagement(current, route)
                         )
@@ -1526,12 +1639,12 @@ class HermesAgent(
                     ApiModes.GEMINI_NATIVE -> geminiNativeClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
-                        request = request
+                        request = attemptRequest
                     )
                     ApiModes.BEDROCK_CONVERSE -> bedrockClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
-                        request = request,
+                        request = attemptRequest,
                         credentials = providerKeyStore.getAwsCredentials(current.profile.id),
                         regionOverride = providerConfigStore.getBedrockRegion(current.profile.id),
                         guardrail = providerConfigStore.getBedrockGuardrail(current.profile.id)
@@ -1539,14 +1652,14 @@ class HermesAgent(
                     ApiModes.VERTEX -> vertexClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
-                        request = request,
+                        request = attemptRequest,
                         regionOverride = providerConfigStore.getVertexRegion(current.profile.id),
                         projectOverride = providerConfigStore.getVertexProjectId(current.profile.id)
                     )
                     else -> openAiClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
-                        request = request
+                        request = attemptRequest
                     )
                 }
                 chunkStream.collect { chunk ->
@@ -1829,7 +1942,9 @@ class HermesAgent(
             return "galti: turn roka gaya — auzaar '${call.function.name}' nahi chala"
         }
         return try {
-            toolRegistry.dispatch(call.function.name, call.function.arguments)
+            toolRegistry.dispatch(
+                call.function.name, call.function.arguments, sessionId = sessionId
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

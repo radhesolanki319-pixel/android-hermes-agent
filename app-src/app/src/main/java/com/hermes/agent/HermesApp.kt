@@ -12,6 +12,7 @@ import com.hermes.agent.agent.ShellGateRunner
 import com.hermes.agent.agent.LearningGraph
 import com.hermes.agent.agent.LearningMutations
 import com.hermes.agent.agent.MicroCompaction
+import com.hermes.agent.agent.MiddlewareRegistry
 import com.hermes.agent.agent.SubagentLifecycle
 import com.hermes.agent.agent.Tier2Compressor
 import com.hermes.agent.core.SessionDB
@@ -151,6 +152,18 @@ class HermesApp : Application() {
     }
 
     /**
+     * §1 LLM execution middleware — asal `hermes_cli/middleware.py`
+     * ki parat ka registry (chaar kismein: llm/tool request +
+     * execution). App-bhar me ek hi registry hai — agent, child
+     * agents aur tool dispatch sab wahi dekhte hain (asal me
+     * PluginManager process-global hota hai). Kuch darj na ho
+     * toh har call pehle ki tarah seedha chalta hai; plugin taraf
+     * ka `ctx.register_middleware` §12 plugin kaam ke saath is
+     * par darj karega.
+     */
+    val middlewareRegistry: MiddlewareRegistry by lazy { MiddlewareRegistry() }
+
+    /**
      * Tool registry — Kadam 5: `memory` (Kadam 4) + file tools +
      * Android ke 6 tools (torch/battery/clipboard/vibrate/camera/media)
      * + Kadam 5 follow-up ke baaki 8 (notification/toast/tts/wifi/
@@ -196,7 +209,8 @@ class HermesApp : Application() {
     val toolRegistry: ToolRegistry by lazy {
         ToolRegistry(
             approvalGate = approvalGate,
-            fileRoot = fileToolsRoot
+            fileRoot = fileToolsRoot,
+            middlewareRegistry = middlewareRegistry
         ).also { registry ->
             registry.register(MemoryTool(memoryManager))
             registry.register(SkillTool(skillManager))
@@ -388,7 +402,8 @@ class HermesApp : Application() {
             tier2Compressor = tier2Compressor,
             microCompaction = microCompaction,
             backgroundReview = backgroundReview,
-            goalService = goalService
+            goalService = goalService,
+            middlewareRegistry = middlewareRegistry
         )
     }
 
@@ -408,7 +423,8 @@ class HermesApp : Application() {
     private fun buildChildAgent(orchestrator: Boolean): HermesAgent {
         val childRegistry = ToolRegistry(
             approvalGate = approvalGate,
-            fileRoot = fileToolsRoot
+            fileRoot = fileToolsRoot,
+            middlewareRegistry = middlewareRegistry
         )
         for (tool in toolRegistry.available()) {
             if (tool.name in DelegateTaskTool.BLOCKED_FOR_CHILDREN) {
@@ -427,7 +443,8 @@ class HermesApp : Application() {
             credentialPool = credentialPool,
             toolRegistry = childRegistry,
             interruptBus = interruptBus,
-            microCompaction = microCompaction
+            microCompaction = microCompaction,
+            middlewareRegistry = middlewareRegistry
         )
     }
 
