@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **114** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **76** |
+| ✅ HAI (native me ban chuke) | **115** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **75** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -116,9 +116,9 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ ByteRover memory provider (cloud) — API se ban sakta hai; BrvCliClient + provider + schemas + plugin + tools built; 34/34 + 6/6 harness; HermesApp + ProviderKeyStore wired
 - ✅ RetainDB memory provider (cloud) — `memory/retaindb/` 6 files (asal cloud HTTP API ka poora port: OkHttp client + saari routes/fallbacks, write-behind SQLite queue, 10 tools, plugin; key sirf Keystore se; 64/64 harness) + HermesApp wiring; CI run 48274955123 SUCCESS
 - ✅ Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa) — `memory/EgressRedaction.kt` (asal `redact.py` engine: 56 vendor patterns, vault scrub, fence stripping, streaming scrubber, fail-closed; 77/77 harness) + MemoryManager sync/write seema wiring + provider tool adapters; CI run 48277499376 SUCCESS
-- 🔨 Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`)
+- ✅ Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`) — `memory/QueryRewrite.kt` (bounded message, aux task `memory_query_rewrite` 8s/96-token, sakht validation — fail par asal sawal; 47/47 harness) + AuxiliaryModels slot + MemoryManager seema; CI run 48279145611 SUCCESS
 
-**Ilaaka ginati: 11 hisse — ✅ 10, 🔨 1, 🚫 0**
+**Ilaaka ginati: 11 hisse — ✅ 11, 🔨 0, 🚫 0**
 
 ---
 
@@ -396,7 +396,7 @@ jisse app khud baat karti hai.
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 28 | 0 | 1 |
 | 2. Session/State | 13 | 11 | 1 | 1 |
-| 3. Memory | 11 | 10 | 1 | 0 |
+| 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 7 | 2 | 0 |
 | 6. Tools | 57 | 38 | 14 | 5 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **114** | **76** | **15** |
+| **KUL** | **205** | **115** | **75** | **15** |
 
 ---
 
