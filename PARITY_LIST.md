@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **111** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **79** |
+| ✅ HAI (native me ban chuke) | **112** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **78** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`) — `agent/ToolGuardrails.kt` (loop caps, exact-failure/no-progress blocks, identical-call notice, cycle detection, stub badlav) + `agent/VerifyHooks.kt` (pre-verify nudge gate) + HermesAgent tool-round wiring; ApprovalGate vaise ka vaisa; CI run 48263392043 SUCCESS
 - ✅ LLM execution middleware (`hermes_cli/middleware.py` ki parat) — `agent/Middleware.kt` (4 kismein: llm/tool request + execution chains, registry + leases, warn-once reporter; 28/28 harness) + HermesAgent/ToolRegistry/HermesApp wiring; khaali registry par purana vyavhaar; CI run 48264925094 SUCCESS
 
-**Ilaaka ginati: 29 hisse — ✅ 27, 🔨 1, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 28, 🔨 0, 🚫 1**
 
 ---
 
@@ -150,7 +150,7 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 - 🔨 Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai
 - ✅ Provider discovery (Android roop — pehle 🚫 tha) — asal roop folder scan karke Python plugin import karta tha; Android roop = Kotlin registry-based discovery: `ProviderRegistry.discover()` bundled profile modules ki band soochi ko "scan" karke registry bharta hai, `register()` runtime par naya Kotlin profile darj karta hai (last-writer-wins, srot ke saath — asal `register_provider`/`provider_source` ki tarah), `find()` me `custom:<route>` ka generic-custom fallback, `findByBaseUrl()` host se khoj; natija `/v1/providers` route par milta hai — `providers/ModelProvider.kt`, `gateway/HermesApiServer.kt`
 
-**Ilaaka ginati: 9 hisse — ✅ 8, 🔨 1, 🚫 0**
+**Ilaaka ginati: 9 hisse — ✅ 7, 🔨 2, 🚫 0**
 
 ---
 
@@ -394,11 +394,11 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 27 | 1 | 1 |
+| 1. Agent loop | 29 | 28 | 0 | 1 |
 | 2. Session/State | 13 | 11 | 1 | 1 |
 | 3. Memory | 11 | 9 | 2 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
-| 5. Providers | 9 | 6 | 3 | 0 |
+| 5. Providers | 9 | 7 | 2 | 0 |
 | 6. Tools | 57 | 37 | 15 | 5 |
 | 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **111** | **79** | **15** |
+| **KUL** | **205** | **112** | **78** | **15** |
 
 ---
 
