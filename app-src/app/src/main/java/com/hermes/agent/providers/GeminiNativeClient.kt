@@ -993,8 +993,11 @@ class GeminiNativeClient(
         return buildJsonObject {
             putJsonObject("functionResponse") {
                 put("name", name)
-                if (parsed is JsonObject && structured) {
-                    put("response", parsed)
+                // `structured` sirf tab true hai jab `parsed` JsonObject ho —
+                // explicit cast (smart cast is builder lambda me nahi lagta,
+                // CI 48259523359 ki galti wahi thi).
+                if (structured) {
+                    put("response", parsed as JsonObject)
                 } else {
                     putJsonObject("response") { put("output", content) }
                 }
