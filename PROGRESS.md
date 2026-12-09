@@ -5,6 +5,97 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~08:15 IST)
+
+- **Is run (2026-12-09 ~08:15 IST) — §1 native compaction ka NATIVE hissa POORA (code):**
+  PARITY_LIST ginati ab **✅ 83, 🔨 107, 🚫 15 — KUL 205** (206 NAHI raha;
+  neeche "206 → 205" dekho). §1 line-ginati se milayi — §1: ✅ 11,
+  🔨 17, 🚫 1 (29); saare 16 ilaake + neeche wali table bhi mile.
+  - `agent/NativeCompaction.kt` (naya): asal `agent/native_compaction.py`
+    ka port — provider ka apna server-side compaction (Responses API
+    `context_management: [{type: compaction, compact_threshold: N}]`).
+    Eligibility (gpt-5.6 substring / gpt-6-astra + openai-codex + official
+    Codex URL), direct OpenAI route (api.openai.com / Codex backend),
+    capability resolve (resolved-false model switch ke baad bhi rehta hai),
+    threshold (local Tier 2 trigger − 8192 margin / configured clamp /
+    200k default), 400-rejection pehchan (field naam + rejection shabd —
+    5xx echo kabhi downgrade nahi karta) par one-shot recovery (strip +
+    session-disable + retry), checkpoint ke paar retention (`prunePreCheckpointItems`:
+    user 64k / saar 32k budget, boundary head-truncate, saar poora hi ya
+    bilkul nahi, duplicate nahi, image-only user poora, source-based saar
+    synthesized message) + `mergeInterimReasoningItems` + rough token
+    estimate (CJK ~1 token, baaki ceil(UTF-8 bytes/4) — asal
+    `estimate_tokens_rough` jaisa). Config opt-in default BAND (asal
+    `codex_responses_native` jaisa); koi model/provider default nahi.
+    `NativeCompactionSession` (per-session state: config + capability +
+    disabled flag) + `HermesAgent.nativeCompaction()` hook.
+  - Wiring ki seema (saaf likhi): Responses adapter (§1 Codex Responses
+    wala hissa) abhi nahi bana — `context_management` sirf usi raaste
+    par lagta hai, isliye aaj ke chat-completions turn me native kabhi
+    nahi chalta. Micro-compaction (turn ke baad chhote saar + defrag,
+    `agent/micro_compaction.py`) is line ka BAAD wala hissa hai — §1
+    wali line **🔨 hi rahegi** (transcription wali misaal jaisi — native
+    hissa ban gaya, note line par hai, ginati tabhi badhegi jab micro
+    bhi ban jaye).
+  - ✅ **ASAL CODE SE JAANCH (kotlinc 2.0.20 + Python oracle):**
+    `notes/native_compaction_test/` — `Main.kt` (94 cases) + `oracle.py`
+    (asal `agent/native_compaction.py` / `model_metadata` /
+    `context_compressor` ke REAL functions — venv me `ruamel.yaml` laga
+    kar import chala) — **ORACLE MATCH: 94/94 cases Kotlin == asal
+    Python** (eligibility/capability/URL/route/threshold/rejection/
+    estimate/gate/prune/merge/checkpoint/summary-classify/session).
+    `run_test.sh` se dobara chalaya — phir MATCH. Pakdi hui baat:
+    VM ka locale POSIX/ASCII hai — JVM stdout em-dash ko "?" bana
+    deta hai; compile + run par `-Dfile.encoding=UTF-8
+    -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8` zaroori hai
+    (sirf `-Dfile.encoding` kaafi NAHI — `javap` se pakka kiya ki
+    compiled constant me `\u2014` sahi hai, gadbad sirf stdout ki thi).
+    Kotlinc yaha mila: `~/android-tools/kotlin-compiler.jar` (pehle se
+    tha — `find /` se nahi mila tha, kyunki woh sirf `kotlinc` naam
+    dhoondh raha tha).
+  - Khud jaanch: nayi file dobara padhi; saari 69 .kt files
+    braces/parens balanced (2 purani files ka 1-brace fark scanner
+    artifact hai — string me `{` wale JSON schema, HEAD me bhi wahi);
+    koi TODO baaki nahi (sirf `TodoStore.TODO_INJECTION_HEADER` constant
+    ka naam); code me koi baked key nahi. **Local full-app compile nahi
+    ho sakta (VM par Gradle daemon nahi chalta — pakki baat); compile
+    ki jaanch CI par hogi jab workflow lagega.**
+  - ⚠️ **206 → 205 — MISSION LOOP NE LINE MITAYI (dedupe):** is run
+    ke beech mission loop ne §6a wali `- 🔨 skill_manage tool` line
+    MITA di (woh §7 wali "Skill banana/badalna/mitana + suraksha
+    jaanch" line ki duplicate thi) aur §7 wali line ko ✅ kar diya
+    ("implemented in native Android"). Uska code (SkillManageTool.kt)
+    asal me ab stub nahi raha — delete/write_file ab sach me
+    likhte/mitate hain (diff dekha: `deleteRecursively` + asli write);
+    woh abhi bhi usi file ko sudhaar raha hai (commits `f722ce1`,
+    `d730ea7`, `ead1565` — import/ternary ki galtiyaan). **Muse ne
+    skill_manage ki poori jaanch NAHI ki** — ✅ uska daava hai, uske
+    round ke aakhir me dobara ginati milani hai. Kul ab 205 hai;
+    "pure 206" wala user order ab "pure 205" hua — aakhri report me
+    yeh badlav saaf batana hoga.
+  - ⚠️ **MISSION LOOP KE SAATH TAKRAAV (is run me):** loop ne mere
+    likhte hi mere files ko apne commit me samet liya — `f722ce1`
+    (NativeCompaction.kt + HermesAgent wiring + uska SkillManageTool
+    fix) aur `d730ea7` (meri PARITY_LIST + uska import fix). Usne
+    PARITY_LIST.md ki ginati bhi do baar galat likhi (KUL 82/107/17 +
+    beech me galat "58 hisse — ✅ 35, 🔨 22, 🚫 5" wali line, phir top
+    table 83/106/17) — Muse ne line-ginati se wapas milakar sahi kiya
+    (83/107/15, kul 205; 16 ilaake + table sab mile). **Seekh: loop
+    ke saath ek hi file par kaam karte hue har run me ginati
+    line-count se dobara milani hai — uski likhi ginati par bharosa
+    nahi.**
+  - ⚠️ **LOOP WATCHDOG — VM phir restart hua (AATHVI baar):**
+    `uptime` sirf 6 min (02:19 UTC ke aas-paas) — dono loop mare hue
+    mile (mission ROUND START 00:26:28 UTC, uske baad ROUND END nahi;
+    mission round 1h59m se atka tha). Dono dobara chalaye aur **alag
+    exec call se verify kiya** — mission bash 1744 + claude 1747
+    (ROUND START 02:25:30 UTC), 17-loop bash 1955 (ROUND START
+    02:26:06 UTC). 17-loop ki pehli (ek saath wali) setsid launch
+    **phir nahi lagi** (chauthi baar yahi pattern) — alag se chalaya.
+    LOOP-STATUS file update ki.
+  - Raat ka run — user ko update nahi bheja (23:36 wale order se:
+    pure 205 pure hone tak koi update nahi).
+
 ## Haal (2026-12-09 ~06:10 IST)
 
 - **Is run (2026-12-09 ~06:10 IST) — §1 "chhote rakshak" POORE (code):**
