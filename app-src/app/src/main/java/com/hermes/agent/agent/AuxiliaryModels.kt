@@ -60,6 +60,16 @@ object AuxTask {
 
     /** Smart approval guardian (`tools/approval_smart.py` — task "approval"). */
     const val APPROVAL = "approval"
+
+    /**
+     * Memory query rewrite — recall se pehle user ke aakhri
+     * message ko saaf retrieval sawal me badalna
+     * (`plugins/memory/query_rewrite.py` — task
+     * "memory_query_rewrite"; asal config `_aux(8)`: timeout 8s,
+     * reasoning_effort key jaan-bujh kar NAHI — [QueryRewrite]
+     * dekho).
+     */
+    const val MEMORY_QUERY_REWRITE = "memory_query_rewrite"
 }
 
 /** Ek auxiliary call ka natija — fail-open, kabhi exception nahi. */
@@ -123,7 +133,8 @@ class AuxiliaryModels(
         sessionCall: ResolvedCall,
         messages: List<ChatMessageDto>,
         maxTokens: Int? = null,
-        extraBody: JsonObject? = null
+        extraBody: JsonObject? = null,
+        temperature: Double? = null
     ): AuxResult {
         val call = resolveCall(task, sessionCall)
         val usedConfigured = call.model != sessionCall.model
@@ -135,6 +146,7 @@ class AuxiliaryModels(
                     model = call.model,
                     messages = messages,
                     maxTokens = maxTokens,
+                    temperature = temperature,
                     reasoningEffort = call.reasoningEffort,
                     extraBody = extraBody ?: call.extraBody
                 )

@@ -23,6 +23,7 @@ import com.hermes.agent.gateway.ServerKeyStore
 import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.memory.MemoryProviderInit
 import com.hermes.agent.memory.MemoryProviderRegistry
+import com.hermes.agent.memory.MemoryQueryRewriter
 import com.hermes.agent.memory.MemoryStore
 import com.hermes.agent.memory.MemoryTool
 import com.hermes.agent.memory.byterover.BrvCurateTool
@@ -422,6 +423,12 @@ class HermesApp : Application() {
             providerInit = MemoryProviderInit(
                 hermesHome = filesDir,
                 platform = "android"
+            ),
+            // §3 query rewrite: recall query session ke apne
+            // provider/model se banti hai (§1 auxiliary task
+            // `memory_query_rewrite`; koi default model nahi).
+            queryRewriter = MemoryQueryRewriter(
+                AuxiliaryModels(openAiClient, providerConfigStore)
             )
         )
     }

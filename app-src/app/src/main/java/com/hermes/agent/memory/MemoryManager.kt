@@ -1,6 +1,7 @@
 package com.hermes.agent.memory
 
 import android.util.Log
+import com.hermes.agent.agent.ResolvedCall
 import com.hermes.agent.providers.ChatMessageDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -54,7 +55,8 @@ class MemoryManager(
     private val store: MemoryStore,
     private val providerRegistry: MemoryProviderRegistry? = null,
     private val selectedProviderName: () -> String? = { null },
-    private val providerInit: MemoryProviderInit? = null
+    private val providerInit: MemoryProviderInit? = null,
+    private val queryRewriter: MemoryQueryRewriter? = null
 ) {
 
     /** Built-in store, contract ke peeche — hamesha pehla provider. */
@@ -220,6 +222,33 @@ class MemoryManager(
                 Log.d(TAG, "Memory provider '${provider.name}' $label fail: ${e.message}")
             }
         }
+    }
+
+    /**
+     * Recall query taiyaar karo — §3 query rewrite ki seema
+     * (asal `plugins/memory/query_rewrite.py` ka
+     * `rewrite_memory_query`, jo koi bhi provider apna query
+     * rewriter bana sakta hai).
+     *
+     * Rewriter wired ho aur session call mile toh aakhri
+     * user message pehle ek saaf retrieval sawal me badalta
+     * hai ([MemoryQueryRewriter]); rewrite na bane (fail /
+     * nakara / koi route nahi) toh kachcha message hi query
+     * rehta hai — asal "" = purana vyavhaar wala niyam.
+     * Rewriter hi na ho toh message jaisa hai waisa.
+     *
+     * Note: yeh seema sirf query BADALTI hai. Provider ki
+     * taraf jaane se pehle ki egress safai ([EgressRedaction])
+     * isse alag kadam hai — asal me bhi manager query ko
+     * pehle redact karke provider ko deta hai aur rewrite
+     * provider ke andar hota hai; yaha rewrite seema par hai
+     * isliye bulane wala fan-out pehle redact, phir yeh,
+     * phir provider — kram asal jaisa hi banta hai.
+     */
+    suspend fun prepareRetrievalQuery(userMessage: String, sessionCall: ResolvedCall?): String {
+        val rewriter = queryRewriter ?: return userMessage
+        if (sessionCall == null) return userMessage
+        return rewriter.rewriteOrOriginal(userMessage, sessionCall)
     }
 
     /**
