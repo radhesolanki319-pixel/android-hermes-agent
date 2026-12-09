@@ -19,15 +19,25 @@ package com.hermes.agent.tools
  *   hai (R1/R2 asal shabd par ek baar nikalte hain, absolute rehte hain).
  *
  * Exception lists: step 1a wali poori hai; step 1b wali (inning /
- * outing / canning / herring / earring / proceed / exceed /
- * succeed) bhi. Invariant forms (kabhi na stem hone wale shabd)
- * oracle test se nap kar jode jayenge — yaha guess karke nahi likhe.
+ * outing / canning / herring / earring / evening / proceed / exceed /
+ * succeed) bhi. Invariant forms (kabhi na stem hone wale shabd:
+ * andes / atlas / bias / cosmos / howe / news / sky) bhi — asal
+ * Snowball `a_11` se (oracle test se nap kar jode gaye).
+ * R1/R2: asal `mark_regions` jaisi — `gener`/`commun`/`arsen` ke
+ * saath `emerg`/`inter`/`later`/`organ`/`past`/`univers` bhi
+ * prefix hain; R1 par "kam se kam 3" wali clamp NAHI hai (asal me
+ * nahi hai — clamp se `image`/`electrical`/`adoption` galat stem
+ * hote the).
  */
 object EnglishStemmer {
 
     /** Ek token stem karo (pehle se lowercase hona chahiye). */
     fun stem(word: String): String {
         if (word.length <= 2) return word
+        // Invariant forms (asal a_11, -1 wale): kabhi stem nahi hote.
+        if (word in setOf("andes", "atlas", "bias", "cosmos", "howe", "news", "sky")) {
+            return word
+        }
         val w = StringBuilder(word)
         // Step 1a exceptions (poora shabd match — step 1a se pehle).
         when (word) {
@@ -69,15 +79,21 @@ object EnglishStemmer {
 
     private fun r1Index(word: String): Int {
         when {
-            word.startsWith("gener") -> return 5
-            word.startsWith("commun") -> return 6
             word.startsWith("arsen") -> return 5
+            word.startsWith("commun") -> return 6
+            word.startsWith("emerg") -> return 5
+            word.startsWith("gener") -> return 5
+            word.startsWith("inter") -> return 5
+            word.startsWith("later") -> return 5
+            word.startsWith("organ") -> return 5
+            word.startsWith("past") -> return 4
+            word.startsWith("univers") -> return 7
         }
         var i = 0
         while (i < word.length && !isVowelAt(word, i)) i++
         while (i < word.length && isVowelAt(word, i)) i++
         if (i < word.length) i++ // non-vowel ke baad
-        return maxOf(3, i).coerceAtMost(word.length)
+        return i.coerceAtMost(word.length)
     }
 
     private fun r2Index(word: String, r1: Int): Int {
@@ -162,7 +178,7 @@ object EnglishStemmer {
         val s = w.toString()
         if (s in setOf(
                 "inning", "outing", "canning", "herring", "earring",
-                "proceed", "exceed", "succeed"
+                "evening", "proceed", "exceed", "succeed"
             )
         ) return
         // Sabse lamba suffix pehle: eedly, ingly, edly, eed, ing, ed.
@@ -190,7 +206,13 @@ object EnglishStemmer {
         val t = w.toString()
         when {
             t.endsWith("at") || t.endsWith("bl") || t.endsWith("iz") -> w.append("e")
-            endsWithDouble(t) -> w.setLength(t.length - 1)
+            // Double consonant: ek hatana — SIWAY us double ke jiske
+            // pehle a/e/o ho aur woh shabd ke shuru me ho (jaise
+            // "ebb"/"add" — asal a_6 ka guard; "popp"→"pop" me hat-ta hai).
+            endsWithDouble(t) -> {
+                val beforeDoubleAtStart = t.length == 3 && t[0] in setOf('a', 'e', 'o')
+                if (!beforeDoubleAtStart) w.setLength(t.length - 1)
+            }
             isShortWord(t, r1) -> w.append("e")
         }
     }
@@ -203,16 +225,19 @@ object EnglishStemmer {
         }
     }
 
-    /** Step 2: R1 ke andar wale bade suffix badlav. */
+    /** Step 2: R1 ke andar wale bade suffix badlav (asal a_7 — sabse lamba pehle). */
     private fun step2(w: StringBuilder, r1: Int) {
         val s = w.toString()
-        // (suffix, replacement) — sabse lamba pehle.
+        // (suffix, replacement) — sabse lamba pehle (among longest-match).
         val rules = listOf(
-            "ational" to "ate", "fulness" to "ful", "ousness" to "ous",
-            "ization" to "ize", "tional" to "tion", "biliti" to "ble",
-            "iviti" to "ive", "alness" to "al", "ousli" to "ous",
-            "entli" to "ent", "alli" to "al", "enci" to "ence",
-            "anci" to "ance", "abli" to "able", "izer" to "ize"
+            "ational" to "ate", "tional" to "tion", "ization" to "ize",
+            "fulness" to "ful", "ousness" to "ous", "iveness" to "ive",
+            "biliti" to "ble", "lessli" to "less", "fulli" to "ful",
+            "ousli" to "ous", "entli" to "ent", "aliti" to "al",
+            "iviti" to "ive", "alism" to "al", "ation" to "ate",
+            "ator" to "ate", "ogist" to "og", "alli" to "al",
+            "abli" to "able", "enci" to "ence", "anci" to "ance",
+            "izer" to "ize", "bli" to "ble"
         )
         for ((suffix, replacement) in rules) {
             if (s.endsWith(suffix)) {
@@ -238,12 +263,13 @@ object EnglishStemmer {
         }
     }
 
-    /** Step 3: R1 (ative ke liye R2) ke andar wale suffix. */
+    /** Step 3: R1 (ative ke liye R2) ke andar wale suffix (asal a_8). */
     private fun step3(w: StringBuilder, r1: Int, r2: Int) {
         val s = w.toString()
         val rules = listOf(
-            "ational" to "ate", "tional" to "tion", "alli" to "al",
-            "iciti" to "ic", "ical" to "ic", "ful" to "", "ness" to ""
+            "ational" to "ate", "tional" to "tion", "icate" to "ic",
+            "alize" to "al", "iciti" to "ic", "ical" to "ic",
+            "ness" to "", "ful" to ""
         )
         for ((suffix, replacement) in rules) {
             if (s.endsWith(suffix)) {

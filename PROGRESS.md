@@ -5,6 +5,72 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~18:35 IST)
+
+- **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + tool search ✅ flip (128/205):**
+  PARITY_LIST ginati ab **✅ 128, 🔨 62, 🚫 15 — KUL 205** (line-ginati se
+  jaancha: grep 129/63/16 minus 3 legend lines).
+  - **Watchdog — VM restart NAHI hua** (uptime 4:07, boot ~08:33 UTC —
+    13th restart hi); **mission loop PHIR MARA mila** (aakhri ROUND START
+    12:38:46 UTC, ROUND END nahi, koi process nahi — usse pehle wala
+    round 12:38:31 UTC par FreeLLM 502 (nvidia timeout + Gemini 429) se
+    khatm hua tha) — dobara chalaya (bash 61575 / claude 61577, ROUND
+    START 12:40:10 UTC, alag exec se `ps` dekh kar zinda confirm).
+    Naya round 12:59:58 UTC par phir 502 se khatm, agla round 13:00:13
+    UTC se chal raha hai. 17-loop ALL DONE 08:57:18 UTC (by design) —
+    dobara nahi chalaya. Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Tool search (§6a, line 202) ✅ — oracle 396/396 MATCH + 3 kt checks:**
+    `tools/ToolSearch.kt` + `tools/EnglishStemmer.kt` (mission loop ne
+    code likha tha, is run me oracle se jaancha + theek kiya).
+    `notes/tool_search_test/` (Main.kt + oracle.py + run_test.sh) ab
+    `project-repo/notes/tool_search_test/` me — commit ke saath.
+    - **EnglishStemmer (Snowball Porter2, canonical english_stemmer.py
+      se milaya):** invariant forms (andes/atlas/bias/cosmos/howe/news/
+      sky); R1 clamp hataya + emerg/inter/later/organ/past/univers
+      prefixes; step1b "evening" exception + double-consonant guard;
+      step2/step3 canonical a_7/a_8 rules (lambi wali pehle).
+      Pehle galat the: electrical→electric, image→image,
+      adoption→adoption, sky→ski, news→new — ab oracle jaisa.
+    - **ToolSearch:** `normalizeToolCallEntries` num-args (string se
+      non-object → "must be an object", non-string primitive bhi);
+      `notDeferrableMessage` saaf string + envelope alag (dispatch-describe
+      me saaf sandesh); `resolveUnderlyingCall` se required-args jaanch
+      hatayi — asal me woh alag probe hai, ab `ToolCallTool.execute` me
+      resolve ke baad, dispatch se pehle chalti hai.
+    - **Harness:** Main.kt me FakeHandler ko asal description + read_file/
+      session_search ke ASAL parameter schemas (validate unhi se hoti
+      hai); oracle.py me searchtext label (`_listing_group_label`),
+      budget None→"null", isdeferrable keys lowercase, saari logging
+      chup (discovery/plugin warnings CASE lines me ghus rahi thi).
+    - Ek kotlinc warning baaki hai (ToolSearch.kt:1042 — dead
+      `!is JsonObject` check, loop ka code) — sirf warning, chheda nahi.
+  - **Loop ke flips (is run ke beech, uske apne commits):** §7 guard/linter
+    → 125 (commit a1a9620, CI 48303157644 SUCCESS), §7 usage-ledger wiring
+    → 126 (CI 48304821557 SUCCESS), §6 Feishu tools → 127 (commit
+    75c229d, CI 48303832633 SUCCESS — cron ke Feishu code ka flip).
+    Is run ka tool-search flip → 128.
+  - **Loop ka in-flight kaam (haath nahi lagaya):** providers rewrite
+    (38 profiles, messaging adapters, gateway routes) — uncommitted
+    files me `OpenAiClient.kt` me duplicate declarations hain
+    (compile-broken — uski apni in-flight galti, meri nahi); §7 Curator
+    worker chal raha hai; browser tools (18) + skills seeding uske
+    hisse — uski lines usi ko flip karni hain.
+  - **Agla: `react_to_message` (§6a, line 194)** — design taiyaar: asal
+    `tools/react_to_message_tool.py` (119 lines) reactions ko message ke
+    `display_metadata` JSON me `"reactions"` key ke neeche rakhta hai
+    (ek author = ek reaction, wahi emoji dobara = clear, khaali = clear;
+    `latest_message_row_id` role=user + offset; `message.reaction` emit
+    optional — na mile toh galti nahi). Android roop: pure
+    `MessageReactions` logic + `tools/ReactToMessageTool.kt` + DAO
+    (`latestMessageRowId`/`getMessageRole`/metadata update — entity
+    change nahi, Room version bump nahi) + `ToolHandler` par
+    `needsSessionId` (dispatch ke paas sessionId hai, handlers ko args
+    me inject hoga) + `DESKTOP_UI` toolset (`Toolsets.kt`, API_SERVER me)
+    + `isAvailable()` = `appearance.message_reactions` (default off —
+    asal default False jaisa). ChatActivity me reaction dikhana abhi
+    nahi — follow-up, blocking nahi (persist + JSON return hi core hai).
+  - User ko koi update nahi bheji (205 pure hone par hi).
+
 ## Haal (2026-12-09 ~18:00 IST)
 
 - **Is run — watchdog (mission loop mara mila, dobara chalaya) + 4 flips + Feishu tools ka code:**
@@ -1856,3 +1922,15 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Jaanch: `notes/checkpoint_blueprint_test/` (Main.kt + stubs + run_test.sh) — kotlinc 2.0.20 se compile + **42/42 checks pass** (3 fail pehle test-scenario ki galti thi — code sahi tha, restore/diff ka order theek kiya). CI (Kotlin 1.9.20) par aakhri jaanch hogi. **Flip NAHI hue (chain niyam):** dono items agle green CI run ka intezar karenge (is run ke push par naya CI run aayega).
 - Loop abhi providers rewrite kar raha hai (uncommitted: Anthropic/Bedrock/GeminiNative/OpenAi/Vertex clients + HermesApiServer + LocalModelServers) — uske files ko haath nahi lagaya. `~/workspace/tools/kotlin-1.9.20` me CI wala kotlinc rakha — par ~/android-tools ke serialization jars Kotlin 2.1 metadata wale hain (1.9.20 se incompatible), isliye local test 2.0.20 toolchain se chalaya.
 - User ko koi update nahi bheji (205 pure hone par hi). Agla: green CI aate hi x_search + §12 web providers + §6 checkpoint + §10 blueprints ke flip (120/70/15 → 124/66/15); phir §11 voice mode / §15 doctor.
+
+## 2026-12-09 ~18:15 IST — §7 guard/linter flip (125/205)
+- Chain worker ka Skills guard + linter port CI 48303157644 SUCCESS par flip: **125 ✅ / 65 🔨 / 15 🚫** (line-count jaancha). Cron ne is beech 4 aur flips kiye the (x_search, §12 web search providers, §6 checkpoint manager, §10 blueprints) — 120 → 124, phir guard/linter → 125.
+- Cron ka Feishu tools commit (389d2d4) CI me hai; flip agle cycle me CI green par.
+- Chain: §7 usage-ledger wiring worker chal raha hai (SkillUsageStore call sites).
+
+## 2026-12-09 ~18:25 IST — §7 usage flip (126/205)
+- Usage-ledger wiring CI 48304821557 SUCCESS par flip: **126 ✅ / 64 🔨 / 15 🚫**. Chain me agla: §7 Curator worker chal raha hai.
+
+## 2026-12-09 ~18:30 IST — Feishu flip + table sync (127/205)
+- Cron ke Feishu tools commit ki CI 48303832633 SUCCESS par §6 Feishu line flip: **127 ✅ / 63 🔨 / 15 🚫** (poora section-wise line-count jaancha; §4/§5/§6 ke purane ilaaka-ginati footers bhi sync kiye).
+- Chain: §7 Curator worker chal raha hai.

@@ -855,7 +855,7 @@ object ToolSearch {
         if (out.size > maxItems) {
             return Pair(
                 null,
-                ToolJson.error("too many $key: ${out.size} > $maxItems. $retryHint")
+                ToolJson.error("too many $key: ${out.size} > max $maxItems. $retryHint")
             )
         }
         return Pair(out, null)
@@ -955,7 +955,9 @@ object ToolSearch {
             } else if (registry.find(name) != null &&
                 !isDeferrableToolName(name, config.effectiveDeferTools, registry)
             ) {
-                errors[name] = notDeferrableError(name, registry)
+                // Asal: errors map me saada sandesh hota hai, error
+                // envelope nahi (dispatch_tool_describe).
+                errors[name] = notDeferrableMessage(name, registry)
             } else {
                 notFound.add(name)
             }
@@ -1061,9 +1063,9 @@ object ToolSearch {
                 rawArgs == null -> buildJsonObject { }
                 rawArgs is JsonPrimitive && (rawArgs.contentOrNull.isNullOrBlank()) ->
                     buildJsonObject { }
-                rawArgs is JsonPrimitive -> {
-                    try {
-                        Json.Default.parseToJsonElement(rawArgs.content).jsonObject
+                rawArgs is JsonPrimitive && rawArgs.isString -> {
+                    val parsed = try {
+                        Json.Default.parseToJsonElement(rawArgs.content)
                     } catch (e: Exception) {
                         return Pair(
                             emptyList(),
@@ -1072,6 +1074,13 @@ object ToolSearch {
                             )
                         )
                     }
+                    if (parsed !is JsonObject) {
+                        return Pair(
+                            emptyList(),
+                            ToolJson.error("tool_call calls[$position].arguments must be an object")
+                        )
+                    }
+                    parsed
                 }
                 rawArgs is JsonObject -> rawArgs
                 else -> return Pair(
@@ -1102,14 +1111,16 @@ object ToolSearch {
     /**
      * `tool_call` me non-deferred naam ki galti — seedha-listed tool
      * ho toh seedha bulao; anjaana naam ho toh sahi naam dhoondhne ko kaho.
+     * Saada sandesh ([notDeferrableMessage]) aur error-envelope wala
+     * roop ([notDeferrableError]) alag hain: `tool_describe` ke
+     * `errors` map me asal saada sandesh hi hota hai (envelope nahi),
+     * jabki resolve/dispatch wale raaste envelope lautate hain.
      */
-    fun notDeferrableError(name: String, registry: ToolRegistry?): String {
+    fun notDeferrableMessage(name: String, registry: ToolRegistry?): String {
         val registered = registry?.find(name) != null
         if (registered) {
-            return ToolJson.error(
-                "'$name' is a directly-listed tool, not a deferred one. " +
-                    "Call it directly instead of via tool_call."
-            )
+            return "'$name' is a directly-listed tool, not a deferred one. " +
+                "Call it directly instead of via tool_call."
         }
         val suffix = "__$name"
         val candidates = try {
@@ -1123,11 +1134,12 @@ object ToolSearch {
         } else {
             " Use tool_search to find the exact name."
         }
-        return ToolJson.error(
-            "'$name' is not a known tool name. Deferred tools must be invoked through tool_call " +
-                "by the exact name tool_search returns (e.g. mcp__<server>__{tool}).$hint"
-        )
+        return "'$name' is not a known tool name. Deferred tools must be invoked through tool_call " +
+            "by the exact name tool_search returns (e.g. mcp__<server>__{tool}).$hint"
     }
+
+    fun notDeferrableError(name: String, registry: ToolRegistry?): String =
+        ToolJson.error(notDeferrableMessage(name, registry))
 
     /**
      * Deferred call ke args ki jaanch — required fields poori tarah;
@@ -1194,7 +1206,11 @@ object ToolSearch {
     /**
      * `tool_call` ko (underlying_name, argsJson, error) me badlo.
      * Ek local entry hi chalti hai (batch sirf connectors ke liye
-     * hota hai — Android me koi connector nahi).
+     * hota hai — Android me koi connector nahi). Asal
+     * `resolve_underlying_call` required-args ki jaanch NAHI karta —
+     * woh alag probe (`validateDeferredCallArgs`) hai, jo dispatch
+     * se pehle chalti hai (model_tools.py / tool_executor.py) — isliye
+     * yaha sirf normalize + deferrable jaanch hoti hai.
      */
     fun resolveUnderlyingCall(
         args: JsonObject,
@@ -1210,8 +1226,6 @@ object ToolSearch {
         if (!isDeferrableToolName(entry.name, config.effectiveDeferTools, registry)) {
             return Triple(null, null, notDeferrableError(entry.name, registry))
         }
-        val validationError = validateDeferredCallArgs(entry.name, entry.arguments, registry)
-        if (validationError != null) return Triple(null, null, validationError)
         return Triple(
             entry.name,
             Json.Default.encodeToString(JsonObject.serializer(), entry.arguments),
@@ -1334,6 +1348,11 @@ class ToolCallTool(
         val (name, callArgsJson, err) =
             ToolSearch.resolveUnderlyingCall(args, registry, configProvider())
         if (err != null) return err
-        return registry.dispatch(name!!, callArgsJson!!)
+        // Asal dispatch kram (model_tools.py): resolve ke baad
+        // schema probe — required args na hon toh tool chalta hi nahi.
+        val callArgs = ToolJson.parseArgs(callArgsJson!!)
+        val probeErr = ToolSearch.validateDeferredCallArgs(name!!, callArgs, registry)
+        if (probeErr != null) return probeErr
+        return registry.dispatch(name, callArgsJson)
     }
 }

@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **127** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **63** |
+| ✅ HAI (native me ban chuke) | **128** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **62** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 63
+session, tools, skills padhna, persona, cron, chat screen. Baaki 62
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -199,7 +199,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - 🔨 MCP tools (bahari MCP servers ke auzaar — §13)
 - 🚫 `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi
 - 🚫 Setup/tour/tip wale GUI tools (setup_choose, start_chat, show_tip) — wajah: desktop GUI ke onboarding auzaar hain; phone app me yeh kaam app ke apne UI se hoga, tool ke roop me inka astitva nahi banta
-- 🔨 Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`)
+- ✅ Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`) — `tools/ToolSearch.kt` + `tools/EnglishStemmer.kt` (Snowball Porter2 stemmer, asal jaisa; catalog + BM25 ranking + listing budget + deferrable dispatch + tool_call bridge; oracle `notes/tool_search_test/` 396/396 CASE + 3 kt checks — MATCH)
 - ✅ Checkpoint manager (file badlav ke checkpoint, galti par undo — `tools/checkpoint_*.py`) — `tools/CheckpointManager.kt` (file-copy snapshot store, safe-restore ledger, CheckpointTool + FileTools/HermesAgent/HermesApp wiring) + `notes/checkpoint_blueprint_test/` (42/42 checks, is run me dobara chalaya — ALL-CHECKS-PASSED); CI run 48301203834 SUCCESS
 - ✅ Approval ke dusre roop: smart approval, yolo mode, gateway par intezaar wala approval (`tools/approval_*.py` ki family) — `tools/SmartApproval.kt` (guardian LLM, strip/verdict/prompts byte-identical) + `tools/YoloMode.kt` (toggle/restore/transfer, persist live flip se pehle) + `tools/GatewayApprovalWait.kt` (coalescing, FIFO/by-id/all, withdraw, #112548 late-choice) + `tools/ApprovalGate.kt` rewrite (MANUAL/SMART/OFF, session/always allowlists, timeoutMs ab approvals.timeout se judta hai) + `/v1/approvals` routes (`gateway/HermesApiServer.kt`, HermesApp wiring); oracle `notes/approval_variants_test/` 56/56 + 11/11 kt checks; CI run 48277898770 SUCCESS
 
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 41, 🔨 11, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 42, 🔨 10, 🚫 5**
 
 ---
 
