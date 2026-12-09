@@ -110,6 +110,21 @@ interface ProviderProfile {
     ): ChatExtras
 
     /**
+     * Model-aware extras — kuch profiles (LM Studio) ko reasoning
+     * ke liye model ki published jaankari chahiye hoti hai, isliye
+     * agent ([com.hermes.agent.agent.ModelSelection]) model ke
+     * saath yahi bulata hai. Default roop aam [buildChatExtras] hi
+     * hai — jin profiles ko model se farak nahi padta, unka
+     * vyavhaar bilkul waisa ka waisa rahega।
+     */
+    fun buildChatExtrasForModel(
+        reasoning: ReasoningConfig?,
+        baseUrl: String,
+        model: String,
+        ollamaNumCtx: Int? = null
+    ): ChatExtras = buildChatExtras(reasoning, baseUrl, ollamaNumCtx)
+
+    /**
      * Server se model list lao — na mile ya base URL khali ho toh null
      * (caller phir `fallbackModels` istemal karega). Asal `fetch_models`
      * (timeout 8s default) ka roop; network ka kaam `OpenAiClient` karta hai.
@@ -172,8 +187,23 @@ object ProviderRegistry {
     private val bundledProfiles: List<ProviderProfile> = listOf(
         CustomProfile,
         FreeLlmApiProfile,
-        OpenRouterProfile
+        LmStudioProfile,
+        OllamaProfile,
+        OpenRouterProfile,
+        XAIProfile,
+        XaiOAuthProfile,
+        QwenOAuthProfile,
+        CopilotProfile
     )
+
+    /**
+     * URL se khud pehchane na jane wale providers — asal
+     * `_NO_AUTO_DETECT_PROVIDERS` (auth.py): `lmstudio` ka default
+     * base loopback hai; host-milan se use chunna har
+     * 127.0.0.1/localhost endpoint (Ollama, llama.cpp, vLLM) ko
+     * LM Studio bana dega aur local-server khoj band ho jayegi।
+     */
+    private val NO_AUTO_DETECT_IDS = setOf("lmstudio")
 
     private val registry = LinkedHashMap<String, ProviderProfile>()
     private val sources = HashMap<String, String>()
@@ -297,6 +327,7 @@ object ProviderRegistry {
         val host = hostOfUrl(raw)
         if (host.isNotEmpty()) {
             for (profile in registry.values) {
+                if (profile.id in NO_AUTO_DETECT_IDS) continue
                 val defaultHost = hostOfUrl(profile.defaultBaseUrl)
                 if (defaultHost.isNotEmpty() &&
                     (host == defaultHost || host.endsWith(".$defaultHost"))

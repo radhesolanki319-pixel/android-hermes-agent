@@ -174,8 +174,11 @@ object ModelSelection {
         }
 
         // 5) Reasoning config — profile ke hisaab se, model dekh kar.
+        // Model-aware rasta: LM Studio jaise profiles ko reasoning
+        // clamp ke liye model chahiye hota hai; baaki sab ke liye
+        // default roop wahi purana buildChatExtras hai।
         val reasoning = profile.defaultReasoningConfig(model)
-        val extras: ChatExtras = profile.buildChatExtras(reasoning, baseUrl)
+        val extras: ChatExtras = profile.buildChatExtrasForModel(reasoning, baseUrl, model)
         val reasoningEffort = extras.topLevel["reasoning_effort"]
             ?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
 

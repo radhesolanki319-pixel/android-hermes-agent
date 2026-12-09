@@ -117,6 +117,23 @@ object CustomProfile : ProviderProfile {
     ): List<String>? {
         // base_url user-configured hai; set hi nahi toh fetch bhi nahi.
         if (baseUrl.isBlank()) return null
+        // Endpoint asal me Ollama ho (pakka port + /api/tags probe)
+        // toh native soochi hi pakki hai — asal
+        // `should_use_ollama_native_catalog` custom ke liye bhi
+        // yahi kehta hai; warna aam OpenAI-style /models।
+        if (OllamaLocal.shouldUseNativeCatalog(
+                providerId = id,
+                baseUrl = baseUrl,
+                configuredBaseUrl = null,
+                http = localProbeHttpClient,
+                apiKey = apiKey
+            )
+        ) {
+            val native = OllamaLocal.probeLocalModels(
+                localProbeHttpClient, baseUrl, apiKey
+            )
+            if (native != null) return native
+        }
         return client.fetchModels(baseUrl, apiKey)
     }
 }
