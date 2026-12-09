@@ -19,6 +19,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
@@ -30,6 +31,7 @@ import com.hermes.agent.agent.HermesAgent
 import com.hermes.agent.agent.TurnRequest
 import com.hermes.agent.agent.TurnStatus
 import com.hermes.agent.agent.TurnStreamEvent
+import com.hermes.agent.core.SessionDao
 import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.OpenAiClient
@@ -93,11 +95,19 @@ class HermesApiServer(
      * in-memory store banta hai; HermesApp file-backed store de —
      * pending wiring, tab tak replay restart ke paar nahi tikta).
      */
-    private val runIdempotencyStore: RunIdempotencyStore? = null
+    private val runIdempotencyStore: RunIdempotencyStore? = null,
+    /**
+     * §8 Sessions — SessionDB ka DAO (na ho toh sessions routes 503
+     * dete hain; HermesApp `sessionDb.sessionDao()` de — pending
+     * wiring).
+     */
+    private val sessionDao: SessionDao? = null
 ) {
     private var engine: ApplicationEngine? = null
     /** §8 Runs — background runs ka handler (start() me banta hai). */
     private var runsHandler: RunsHandler? = null
+    /** §8 Sessions — sessions CRUD ka handler (start() me banta hai). */
+    private var sessionsHandler: SessionsHandler? = null
 
     val isRunning: Boolean
         get() = engine != null
@@ -109,8 +119,11 @@ class HermesApiServer(
         if (runsHandler == null) {
             runsHandler = RunsHandler(agent, responseStore, approvalGate, runIdempotencyStore)
         }
+        if (sessionsHandler == null) {
+            sessionsHandler = SessionsHandler(sessionDao)
+        }
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao)
         }.start(wait = false)
     }
 
@@ -286,14 +299,19 @@ fun Application.hermesModule(
     clarifyStore: ClarifyStore? = null,
     approvalGate: ApprovalGate? = null,
     responseStore: ResponseStore? = null,
-    runsHandler: RunsHandler? = null
+    runsHandler: RunsHandler? = null,
+    sessionsHandler: SessionsHandler? = null,
+    sessionDao: SessionDao? = null
 ) {
     install(ContentNegotiation) { json() }
 
-    // Key ki jaanch — routing se pehle, sirf /v1/* raasto par.
+    // Key ki jaanch — routing se pehle, /v1/* aur /api/* raasto par.
     // Asal api_server.py ki tarah: header me `Authorization: Bearer <key>`.
+    // (Sessions routes asal me @_require_auth hain — interceptor
+    // pehle sirf /v1/ dekhta tha, /api/sessions bina key khula tha.)
     intercept(ApplicationCallPipeline.Call) {
-        if (call.request.path().startsWith("/v1/")) {
+        val path = call.request.path()
+        if (path.startsWith("/v1/") || path.startsWith("/api/")) {
             val provided = call.request.header(HttpHeaders.Authorization)
                 ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
                 ?.substring(7)
@@ -978,39 +996,36 @@ fun Application.hermesModule(
 
         /**
          * `/api/sessions` ka poora HTTP CRUD — session banana, padhna,
-         * nikalna aur update karna (section 9 ke liye). Kadam 2 tak
-         * basic CRUD implement hai.
+         * update karna, nikalna, messages aur fork (PARITY_LIST §8).
+         * Asal `api_server.py` ke `_handle_list/create/get/patch/
+         * delete_session`, `_handle_session_messages` aur
+         * `_handle_fork_session` ka Android roop — handler
+         * `gateway/SessionsRoutes.kt` me hai. Loop ke do duplicate
+         * `not_implemented` stub the — ek ko asal wiring se badla,
+         * doosra hataya (dono ek hi route the).
          */
+        val sessionsHandlerRef = sessionsHandler ?: SessionsHandler(sessionDao)
         route("/api/sessions") {
             get {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/sessions GET abhi implement nahi kiya gaya.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
+                sessionsHandlerRef.handleList(call)
             }
             post {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/sessions POST abhi implement nahi kiya gaya.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
+                sessionsHandlerRef.handleCreate(call)
             }
-            delete {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/sessions DELETE abhi implement nahi kiya gaya.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
+            get("/{session_id}") {
+                sessionsHandlerRef.handleGet(call)
+            }
+            patch("/{session_id}") {
+                sessionsHandlerRef.handlePatch(call)
+            }
+            delete("/{session_id}") {
+                sessionsHandlerRef.handleDelete(call)
+            }
+            get("/{session_id}/messages") {
+                sessionsHandlerRef.handleMessages(call)
+            }
+            post("/{session_id}/fork") {
+                sessionsHandlerRef.handleFork(call)
             }
         }
 
@@ -1115,45 +1130,6 @@ fun Application.hermesModule(
                                 fallbackModels = d.fallbackModels
                             )
                         }
-                    )
-                )
-            }
-        }
-
-        /**
-         * `/api/sessions` ka poora HTTP CRUD — session banana, padhna,
-         * nikalna aur update karna (section 9 ke liye). Kadam 2 tak
-         * basic CRUD implement hai.
-         */
-        route("/api/sessions") {
-            get {
-                // Sessions list implement karna — SessionDB se list bana
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/sessions GET abhi implement nahi kiya gaya — session registry dikhata hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-            post {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/sessions POST abhi implement nahi kiya gaya.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-            }
-            delete {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/sessions DELETE abhi implement nahi kiya gaya.",
-                            type = "not_implemented"
-                        )
                     )
                 )
             }

@@ -136,6 +136,16 @@ data class MessageEntity(
 // lage hain. Search SessionManager me raw query se hoti hai.
 // ---------------------------------------------------------------------------
 
+/** `getUsageTotalsBySession` ki ek row — list wale jawab ke liye. */
+data class SessionUsageTotalsRow(
+    val sessionId: String,
+    val apiCallCount: Long,
+    val inputTokens: Long,
+    val outputTokens: Long,
+    val estimatedCostUsd: Double,
+    val actualCostUsd: Double
+)
+
 // ---------------------------------------------------------------------------
 // DAO — session_db.py ke saaf API ka Kotlin roop (signatures)
 // ---------------------------------------------------------------------------
@@ -157,6 +167,47 @@ interface SessionDao {
 
     @Query("SELECT * FROM sessions WHERE source = :source ORDER BY startedAt DESC LIMIT :limit")
     suspend fun listSessionsBySource(source: String, limit: Int = 50): List<SessionEntity>
+
+    /**
+     * `/api/sessions` list — asal `list_sessions_rich` ka Android roop
+     * (SessionsRoutes dekho): source filter, title substring khoj
+     * (LIKE, `%`/`_`/`\` escape), children (parentSessionId wali
+     * rows) chhupana, startedAt kram, LIMIT/OFFSET. Ek hi query —
+     * Room nullable params ko `IS NULL` se sambhalta hai. Exact-title
+     * milaan aur hidden-filter Kotlin me hota hai (asal bhi exact
+     * milaan Python me karta hai); pinned-backfill yaha nahi —
+     * pinned metadata flag hai, SQL window nahi.
+     */
+    @Query(
+        "SELECT * FROM sessions " +
+            "WHERE (:source IS NULL OR source = :source) " +
+            "AND (:titlePattern IS NULL OR title LIKE :titlePattern ESCAPE '\\') " +
+            "AND (:includeChildren = 1 OR parentSessionId IS NULL) " +
+            "ORDER BY startedAt DESC LIMIT :limit OFFSET :offset"
+    )
+    suspend fun listSessionsRich(
+        source: String?,
+        titlePattern: String?,
+        includeChildren: Int,
+        limit: Int,
+        offset: Int
+    ): List<SessionEntity>
+
+    /**
+     * Har session ka kul model kharcha — list wale jawab me
+     * `api_call_count` / cost bharne ke liye ek hi query (N+1 se
+     * bachao). Sirf woh sessions jinke usage rows hain.
+     */
+    @Query(
+        "SELECT sessionId, " +
+            "COALESCE(SUM(apiCallCount), 0) AS apiCallCount, " +
+            "COALESCE(SUM(inputTokens), 0) AS inputTokens, " +
+            "COALESCE(SUM(outputTokens), 0) AS outputTokens, " +
+            "COALESCE(SUM(estimatedCostUsd), 0.0) AS estimatedCostUsd, " +
+            "COALESCE(SUM(actualCostUsd), 0.0) AS actualCostUsd " +
+            "FROM session_model_usage GROUP BY sessionId"
+    )
+    suspend fun getUsageTotalsBySession(): List<SessionUsageTotalsRow>
 
     @Insert
     suspend fun insertMessage(message: MessageEntity): Long
