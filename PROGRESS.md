@@ -77,12 +77,12 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
     theek kiya. Seekh: loop ke saath ek hi file par kaam karte hue
     har run me ginati line-count se dobara milani hai, aur naya code
     likhte hi commit karna hai.
-  - ⚠️ **HEAD ABHI BHI ADHURA HAI (loop ka hissa baaki):** `f202319`
-    wali HermesAgent.kt `GoalService`/`GoalDecision` maangti hai, jo
-    sirf loop ki untracked `Goals.kt` me hai — uski round abhi chal
-    rahi hai, isliye HEAD compile nahi hoga jab tak woh Goals.kt
-    commit na kare. Yeh loop ke round ke aakhir me theek hoga; is
-    run ne `Goals.kt` ko chhua NAHI.
+  - ⚠️ **HEAD KA ADHURA HISSA THEEK HO GAYA (update):** upar wali
+    baat likhte hi loop ne `74a4ae9` commit kiya (Goals.kt +
+    AuxiliaryModels GOAL_JUDGE + HermesApp wiring) — uske baad mera
+    commit `d8b5750` push hua. Ab HEAD me FastMode + Goals + PlanMode
+    teeno committed hain; Kanban tools abhi bhi untracked hain (loop
+    ki round chal rahi hai).
   - ⚠️ **LOOP WATCHDOG — VM GYARAHVI baar restart hua:** `uptime`
     sirf 28 min (07:05 UTC ke aas-paas) — dono loop mare hue mile;
     isse pehle wale cron run (12:46 IST) ne dono ko 07:16 UTC par
