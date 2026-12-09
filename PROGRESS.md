@@ -2207,3 +2207,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Hosted rooms CI 48378999337 SUCCESS par flip: **146 ✅ / 44 🔨 / 15 🚫**. §8 Gateway/API server **14/14 poora** — pehla ilaaka jo bilkul khatm hua.
 - Seekh: parity line ka /v1/rooms premise galat tha — asal me woh endpoint hai hi nahi; asal surface RoomLink (room-members) hai. Capabilities.kt ki rooms_list/rooms_create entries abhi bhi galat /v1/rooms ki taraf ishara karti hain — sudhaar baaki.
 - Chain: §9 Telegram adapter worker chal raha hai.
+
+## 2026-12-10 ~00:52 IST — §9 Telegram CI: saathi files + infra fail
+- Telegram CI 48381703124 pehle 22 errors par fail hua: adapter ne MessageChunking/TelegramMarkdown/SendMessageSenders ke helpers import kiye the, par woh 4 files loop ne likhi aur commit hi nahi ki thi — saathi files commit ki (acc08d9). Seekh: committed file ke untracked saathi hamesha pehle jaancho.
+- Uske baad CI 48382998763 teen baar 2 second me bina koi step chalaye fail hua (job setup par hi) — code ki galti nahi, GitHub runner taraf ki dikkat lagti hai. Naye run ke liye yeh note commit karke dobara trigger kiya.
+- Telegram flip abhi baaki hai — sirf CI green hone par.
