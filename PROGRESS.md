@@ -68,6 +68,15 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
     dobara chalaya (ToolCallTool badlav ke baad) — **396/396 MATCH**,
     no regression. ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi
     nahi bana (persist + JSON return hi core hai).
+  - **CI note (is run ke commits):** a5ba559 (tool search) ki CI run
+    48311717161 FAIL — wajah **meri code nahi**: ek hi compile error
+    hai — `skills/SkillCurator.kt:2175 Unresolved reference:
+    ProcessHandle` (loop ki Curator file ki purani galti; loop ne use
+    a73635b me pehle hi theek kar diya — `android.os.Process.myPid()`,
+    uski CI 48309139196 SUCCESS). Isliye tool-search flip (oracle
+    396/396) par koi asar nahi. b178ff1 (react) + 3356576 (Curator
+    flip) ki CI is waqt in_progress hai — natija agle run me dekha
+    jayega.
   - Agla: `send_message` (§6a) / `manage_connections` / Yuanbao tools —
     §6a me ab 9 🔨 bache hain (browser 18 ek line me, MCP §13 alag).
   - User ko koi update nahi bheji (205 pure hone par hi).
