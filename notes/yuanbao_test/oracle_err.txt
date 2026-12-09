@@ -1,0 +1,3 @@
+Skipping MEDIA directive path (not found on this host): /tmp/yuanbao_test_media/nope.png
+Skipping MEDIA directive path (not found on this host): /tmp/yuanbao_test_media/nope.png
+Skipping MEDIA directive path (denied by the delivery policy): /etc/passwd

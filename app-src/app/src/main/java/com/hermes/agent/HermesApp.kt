@@ -103,6 +103,10 @@ import com.hermes.agent.tools.XaiVideoExtendTool
 import com.hermes.agent.tools.XSearchTool
 import com.hermes.agent.tools.FeishuClient
 import com.hermes.agent.tools.FeishuTools
+import com.hermes.agent.tools.YuanbaoAdapterHolder
+import com.hermes.agent.tools.YuanbaoSessionEnvStore
+import com.hermes.agent.tools.YuanbaoTools
+import com.hermes.agent.tools.validateMediaDeliveryPath
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
@@ -248,6 +252,16 @@ class HermesApp : Application() {
      * screen ka dialog (WAITING_UI) bhi aage yahi padhega.
      */
     val clarifyStore: ClarifyStore by lazy { ClarifyStore() }
+
+    /**
+     * Yuanbao adapter + session env — PARITY_LIST §6a (Yuanbao tools).
+     * Adapter abhi nahi hai (§9 messaging adapter aane par set hoga);
+     * tab tak tools `isAvailable()` se chhupe rehte hain. Session env
+     * store bhi §9 adapter bharega (HERMES_SESSION_CHAT_ID /
+     * HERMES_SESSION_PLATFORM).
+     */
+    val yuanbaoAdapterHolder: YuanbaoAdapterHolder by lazy { YuanbaoAdapterHolder() }
+    val yuanbaoSessionEnv: YuanbaoSessionEnvStore by lazy { YuanbaoSessionEnvStore() }
 
     /** Background terminal processes ka hisaab — PARITY_LIST §6a. */
     val processRegistry: ProcessRegistry by lazy { ProcessRegistry(this, appScope) }
@@ -491,6 +505,19 @@ class HermesApp : Application() {
             registry.register(XaiVideoExtendTool(providerKeyStore, providerConfigStore))
             registry.register(XSearchTool(providerKeyStore, providerConfigStore))
             registry.registerAll(FeishuTools.all(FeishuClient(providerKeyStore)))
+            registry.registerAll(
+                YuanbaoTools.all(
+                    yuanbaoAdapterHolder,
+                    yuanbaoSessionEnv,
+                    mediaValidate = { path ->
+                        validateMediaDeliveryPath(
+                            path,
+                            allowedRoots = listOf(cacheDir.path, filesDir.path),
+                            credentialRoots = listOf(profileHome.path)
+                        )
+                    }
+                )
+            )
             registry.register(
                 ReactToMessageTool(
                     SessionDaoReactionStore(sessionDb.sessionDao()),

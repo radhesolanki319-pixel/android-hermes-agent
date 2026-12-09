@@ -87,6 +87,9 @@ object Toolsets {
     /** Feishu drive comments wale auzaar (`feishu_drive_*` — PARITY_LIST §6a; asal toolset naam bhi `feishu_drive` hai). */
     const val FEISHU_DRIVE = "feishu_drive"
 
+    /** Yuanbao wale auzaar (`yb_*` — PARITY_LIST §6a; asal toolset naam bhi `hermes-yuanbao` hai). */
+    const val YUANBAO = "hermes-yuanbao"
+
     /** Delegation wale auzaar (`delegate_task` — PARITY_LIST §1; asal toolset naam bhi `delegation` hai). */
     const val DELEGATION = "delegation"
 
@@ -154,9 +157,13 @@ object Toolsets {
      * PARITY_LIST §6a (`react_to_message`): `desktop_ui` bhi yaha
      * hai — model user ke message par emoji reaction laga sake
      * (opt-in, `appearance.message_reactions` — default off).
+     * PARITY_LIST §6a (yuanbao): `hermes-yuanbao` bhi yaha hai —
+     * model Yuanbao group ki jaankari/members dekhe, DM bheje aur
+     * sticker bheje (adapter judaa ho ya Yuanbao session ho, tabhi
+     * dikhta hai — `isAvailable()`).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI, YUANBAO)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI, YUANBAO)
 }
