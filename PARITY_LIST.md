@@ -96,11 +96,11 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🚫 Gateway routing / heartbeats / session leases wali tables — wajah: yeh kai-process wale gateway ke liye hain; app ek hi process hai, inka kaam hi nahi banta
 - ✅ Session rewind / checkpoint (baat ko peeche ke mod par le jana — `hermes_state_rewind.py`) — `core/SessionRewind.kt` (rewindToUserTurn: negative ordinal = /undo jaisa + requireRetryable; rewindToMessage: soft-delete active=0, counters + rewindCount, transaction me) + `core/SessionDB.kt` (messages.active + sessions.rewindCount; getMessages ab live-only, FTS me active filter); CI run 48260183492 SUCCESS
 - ✅ Session export/import (baat ko bahar nikaalna, dusri jagah daalna — `hermes_state_portability.py`) — `core/SessionPortability.kt` (exportSession/exportAll JSON + timings; importSessions: validation fail par kuch nahi, pehle se maujood id skip, parent sirf maujood/cycle-free hone par; counts dobara gine); CI run 48260183492 SUCCESS
-- 🔨 Session timeline (`hermes_state_timeline.py`)
+- ✅ Session timeline (`hermes_state_timeline.py`) — `core/SessionTimeline.kt` (display-row grouping/dedupe, preview safai — summary/synthetic/compaction pehchan, cursor paging + around-jump; 25/25 harness + asal tree compile) + `core/SessionManager.kt` wiring; CI run 48267148659 SUCCESS
 - 🔨 Telegram session store wala hissa (`hermes_state_telegram.py`) — messaging ke saath banega
 - 🔨 Purane (Python wale) sessions ka migration naye app me — purani baatein naye DB me laana
 
-**Ilaaka ginati: 13 hisse — ✅ 9, 🔨 3, 🚫 1**
+**Ilaaka ginati: 13 hisse — ✅ 10, 🔨 2, 🚫 1**
 
 ---
 
@@ -395,7 +395,7 @@ jisse app khud baat karti hai.
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 27 | 1 | 1 |
-| 2. Session/State | 13 | 9 | 3 | 1 |
+| 2. Session/State | 13 | 10 | 2 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **105** | **85** | **15** |
+| **KUL** | **205** | **106** | **84** | **15** |
 
 ---
 
