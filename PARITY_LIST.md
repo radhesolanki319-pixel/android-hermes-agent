@@ -113,7 +113,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Purani yaado ka migration — `memory/MemoryMigration.kt`
 - ✅ MemoryProvider plugin contract (bahari memory providers jodne ka darwaza — `agent/memory_provider.py`) — `memory/MemoryProvider.kt` (asal contract) + `memory/BuiltinMemoryProvider.kt` + `memory/MemoryProviderRegistry.kt` + MemoryManager/MemoryTool/PluginRegistry wiring; prompt byte-identical, 31/31 checks; CI run 48269470461 SUCCESS
 - ✅ Holographic memory provider (apna bada store + khoj — `plugins/memory/holographic/`) — `memory/holographic/` 7 files (HRR algebra numpy-parity, apna SQLite store + FTS5, retriever, fact_store/fact_feedback tools, MemoryProvider plugin; 18/18 + 15/15 harness) + HermesApp wiring; CI run 48271628108 SUCCESS
-- 🔨 ByteRover memory provider (cloud) — API se ban sakta hai
+- ✅ ByteRover memory provider (cloud) — API se ban sakta hai; BrvCliClient + provider + schemas + plugin + tools built; 34/34 + 6/6 harness; HermesApp + ProviderKeyStore wired
 - 🔨 RetainDB memory provider (cloud) — API se ban sakta hai
 - 🔨 Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa)
 - 🔨 Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`)
@@ -150,7 +150,7 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 - 🔨 Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai
 - ✅ Provider discovery (Android roop — pehle 🚫 tha) — asal roop folder scan karke Python plugin import karta tha; Android roop = Kotlin registry-based discovery: `ProviderRegistry.discover()` bundled profile modules ki band soochi ko "scan" karke registry bharta hai, `register()` runtime par naya Kotlin profile darj karta hai (last-writer-wins, srot ke saath — asal `register_provider`/`provider_source` ki tarah), `find()` me `custom:<route>` ka generic-custom fallback, `findByBaseUrl()` host se khoj; natija `/v1/providers` route par milta hai — `providers/ModelProvider.kt`, `gateway/HermesApiServer.kt`
 
-**Ilaaka ginati: 9 hisse — ✅ 6, 🔨 3, 🚫 0**
+**Ilaaka ginati: 9 hisse — ✅ 7, 🔨 2, 🚫 0**
 
 ---
 
