@@ -863,6 +863,7 @@ object ConfigDefaults {
             "loop_watchdog_probe_timeout_s" to 10.0,
             "loop_watchdog_max_strikes" to 3,
             "allow_all_users" to false,
+            "unauthorized_dm_behavior" to "pair",
             "bot_loop_guard" to obj(
                 "enabled" to true,
                 "max_events" to 20,
