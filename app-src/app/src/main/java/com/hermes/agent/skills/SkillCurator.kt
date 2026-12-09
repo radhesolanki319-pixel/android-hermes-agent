@@ -2172,7 +2172,7 @@ class SkillCurator(
         return try {
             if (claim.createNewFile()) {
                 try {
-                    claim.writeText(ProcessHandle.current().pid().toString())
+                    claim.writeText(android.os.Process.myPid().toString())
                 } catch (e: Exception) {
                     // asal bhi suppress karta hai
                 }
