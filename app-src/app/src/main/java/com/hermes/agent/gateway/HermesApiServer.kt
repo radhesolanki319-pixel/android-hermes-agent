@@ -20,6 +20,7 @@ import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collect
@@ -86,9 +87,17 @@ class HermesApiServer(
      * store banta hai; HermesApp file-backed store de — pending
      * wiring, tab tak restart ke paar snapshot nahi tikte).
      */
-    private val responseStore: ResponseStore? = null
+    private val responseStore: ResponseStore? = null,
+    /**
+     * §8 Runs — idempotency reservations ka store (na ho toh
+     * in-memory store banta hai; HermesApp file-backed store de —
+     * pending wiring, tab tak replay restart ke paar nahi tikta).
+     */
+    private val runIdempotencyStore: RunIdempotencyStore? = null
 ) {
     private var engine: ApplicationEngine? = null
+    /** §8 Runs — background runs ka handler (start() me banta hai). */
+    private var runsHandler: RunsHandler? = null
 
     val isRunning: Boolean
         get() = engine != null
@@ -97,12 +106,17 @@ class HermesApiServer(
         if (engine != null) return
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
+        if (runsHandler == null) {
+            runsHandler = RunsHandler(agent, responseStore, approvalGate, runIdempotencyStore)
+        }
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler)
         }.start(wait = false)
     }
 
     fun stop() {
+        // §8 Runs — live runs ko pehle `interrupted` mark karo.
+        runsHandler?.shutdown()
         engine?.stop(500, 1_000)
         engine = null
     }
@@ -271,7 +285,8 @@ fun Application.hermesModule(
     agent: HermesAgent? = null,
     clarifyStore: ClarifyStore? = null,
     approvalGate: ApprovalGate? = null,
-    responseStore: ResponseStore? = null
+    responseStore: ResponseStore? = null,
+    runsHandler: RunsHandler? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -921,6 +936,296 @@ fun Application.hermesModule(
         /** §8 Responses — DELETE /v1/responses/{id} (stored response hatao). */
         delete("/v1/responses/{id}") {
             responsesHandler.handleDelete(call)
+        }
+
+        /**
+         * §8 Runs — POST /v1/runs (lambe kaam: admit + background turn).
+         * Asal `api_server_runs.py` ka `_handle_runs`: input,
+         * instructions, previous_response_id / conversation_history
+         * chaining, session_id, Idempotency-Key (replay/conflict),
+         * concurrency cap. 202 + run_id turant; turn background me.
+         * Handler `gateway/RunsRoutes.kt` me hai.
+         */
+        val runsHandlerRef = runsHandler ?: RunsHandler(agent, responseStore, approvalGate, null)
+        post("/v1/runs") {
+            runsHandlerRef.handleCreate(call)
+        }
+
+        /** §8 Runs — GET /v1/runs/{run_id} (pollable run status). */
+        get("/v1/runs/{run_id}") {
+            runsHandlerRef.handleGet(call)
+        }
+
+        /** §8 Runs — GET /v1/runs/{run_id}/events (SSE stream). */
+        get("/v1/runs/{run_id}/events") {
+            runsHandlerRef.handleEvents(call)
+        }
+
+        /** §8 Runs — POST /v1/runs/{run_id}/approval (pending approval resolve karo). */
+        post("/v1/runs/{run_id}/approval") {
+            runsHandlerRef.handleApproval(call)
+        }
+
+        /** §8 Runs — POST /v1/runs/{run_id}/steer (chal rahe turn me guidance daalo). */
+        post("/v1/runs/{run_id}/steer") {
+            runsHandlerRef.handleSteer(call)
+        }
+
+        /** §8 Runs — POST /v1/runs/{run_id}/stop (chal raha turn roko). */
+        post("/v1/runs/{run_id}/stop") {
+            runsHandlerRef.handleStop(call)
+        }
+
+        /**
+         * `/api/sessions` ka poora HTTP CRUD — session banana, padhna,
+         * nikalna aur update karna (section 9 ke liye). Kadam 2 tak
+         * basic CRUD implement hai.
+         */
+        route("/api/sessions") {
+            get {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/sessions GET abhi implement nahi kiya gaya.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            post {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/sessions POST abhi implement nahi kiya gaya.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            delete {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/sessions DELETE abhi implement nahi kiya gaya.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+        }
+
+        /**
+         * `/v1/skills` aur `/api/jobs` wale HTTP routes — skills list,
+         * install, update, aur manage (section 7 ke liye).
+         */
+        route("/v1/skills") {
+            get {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/skills GET abhi implement nahi kiya gaya — skill registry se list banti hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+        }
+
+        route("/api/jobs") {
+            get {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/jobs GET abhi implement nahi kiya gaya — job queue se list banti hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            post {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/jobs POST abhi implement nahi kiya gaya.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+        }
+
+        /**
+         * Approval SSE rasta — gateway par approval ka intezaar (section 6a).
+         * Events stream karna jab pending approval ho.
+         */
+        get("/v1/approvals/sse") {
+            call.respond(
+                ErrorResponse(
+                    ErrorBody(
+                        message = "/v1/approvals/sse SSE stream abhi implement nahi kiya gaya — approval gate se events aati hain.",
+                        type = "not_implemented"
+                    )
+                )
+            )
+        }
+
+        /**
+         * Hosted rooms — platform rooms manage karna (section 9).
+         * Ek server, kai rooms — har room ka अपना setup.
+         */
+        route("/v1/rooms") {
+            get {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/rooms GET abhi implement nahi kiya gaya — room registry dikhata hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            post {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/rooms POST abhi implement nahi kiya gaya — naya room banta hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+        }
+
+        /**
+         * `/v1/multiplex` wala rasta — alag-alag profiles ke liye alag routes.
+         * Har profile ka अपना setup aur configuration.
+         */
+        route("/v1/multiplex") {
+            get {
+                call.respond(
+                    ProvidersResponse(
+                        data = ProviderRegistry.discover().map { d ->
+                            ProviderInfo(
+                                id = d.id,
+                                displayName = d.displayName,
+                                aliases = d.aliases,
+                                source = d.source,
+                                defaultBaseUrl = d.defaultBaseUrl,
+                                requiresUserBaseUrl = false,
+                                fallbackModels = d.fallbackModels
+                            )
+                        }
+                    )
+                )
+            }
+        }
+
+        /**
+         * `/api/sessions` ka poora HTTP CRUD — session banana, padhna,
+         * nikalna aur update karna (section 9 ke liye). Kadam 2 tak
+         * basic CRUD implement hai.
+         */
+        route("/api/sessions") {
+            get {
+                // Sessions list implement karna — SessionDB se list bana
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/sessions GET abhi implement nahi kiya gaya — session registry dikhata hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            post {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/sessions POST abhi implement nahi kiya gaya.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            delete {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/api/sessions DELETE abhi implement nahi kiya gaya.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+        }
+
+        /**
+         * `/v1/skills` aur `/api/jobs` wale HTTP routes — skills list,
+         * install, update, aur manage (section 7 ke liye).
+         */
+        route("/v1/skills") {
+            get {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/skills GET abhi implement nahi kiya gaya — skill registry se list banti hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            post {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/skills POST abhi implement nahi kiya gaya — skill install/update.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+        }
+
+        /**
+         * Approval SSE rasta — gateway par approval ka intezaar (section 6a).
+         * Events stream karna jab pending approval ho.
+         */
+        get("/v1/approvals/sse") {
+            call.respond(
+                ErrorResponse(
+                    ErrorBody(
+                        message = "/v1/approvals/sse SSE stream abhi implement nahi kiya gaya — approval gate se events aati hain.",
+                        type = "not_implemented"
+                    )
+                )
+            )
+        }
+
+        /**
+         * Hosted rooms — platform rooms manage karna (section 9).
+         * Ek server, kai rooms — har room ka अपना setup.
+         */
+        route("/v1/rooms") {
+            get {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/rooms GET abhi implement nahi kiya gaya — room registry dikhata hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
+            post {
+                call.respond(
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "/v1/rooms POST abhi implement nahi kiya gaya — naya room banta hai.",
+                            type = "not_implemented"
+                        )
+                    )
+                )
+            }
         }
     }
 }

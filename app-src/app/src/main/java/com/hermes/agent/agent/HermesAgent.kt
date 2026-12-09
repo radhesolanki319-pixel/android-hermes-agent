@@ -200,6 +200,11 @@ data class TurnRequest(
     val maxIterations: Int = HermesAgent.DEFAULT_MAX_ITERATIONS
 )
 
+/** Asal `prompt_builder.py` ka steer marker (verbatim) — §8 runs. */
+private const val STEER_MARKER_OPEN =
+    "[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; not tool output and not a new delivery when replayed from conversation history]"
+private const val STEER_MARKER_CLOSE = "[/OUT-OF-BAND USER MESSAGE]"
+
 class HermesAgent(
     private val sessionDao: SessionDao,
     private val openAiClient: OpenAiClient,
@@ -447,6 +452,9 @@ class HermesAgent(
 
     /** Chal raha turn roko — true mila toh turn ruka. */
     fun cancelTurn(sessionId: String): Boolean {
+        // Hard stop — deliver na hua steer bhi hatao (asal
+        // `clear_interrupt(hard_cancel=True)`).
+        pendingSteers.remove(sessionId)
         // Bus par nishan bhi lagao taaki tool round bhi ruk jaye
         // (InterruptBus — Kadam 5; job cancel ke saath).
         interruptBus?.interrupt(sessionId)
@@ -456,6 +464,61 @@ class HermesAgent(
         val job = activeJobs[sessionId] ?: return false
         job.cancel()
         return true
+    }
+
+    /**
+     * §8 runs — beech me aaya steer text (asal
+     * `interrupt_control.steer`): tool batch khatm hote hi apni
+     * user row bankar turn me judta hai. Kai steer newline se
+     * judte hain. Deliver na hua steer terminal event/status par
+     * ride karta hai (asal `pending_steer`).
+     */
+    private val pendingSteers = ConcurrentHashMap<String, String>()
+
+    /**
+     * POST /v1/runs/{id}/steer ka darwaza — chal rahe turn me
+     * guidance daalo. Khaali text ya chal raha turn na ho toh
+     * false (asal `steer()` — interrupt nahi, sirf queue).
+     */
+    fun steer(sessionId: String, text: String): Boolean {
+        val cleaned = text.trim()
+        if (cleaned.isEmpty()) return false
+        if (!activeJobs.containsKey(sessionId)) return false
+        pendingSteers.merge(sessionId, cleaned) { old, new -> "$old\n$new" }
+        return true
+    }
+
+    /** Abhi tak deliver na hua steer text (null = koi pending steer nahi). */
+    fun pendingSteer(sessionId: String): String? = pendingSteers[sessionId]
+
+    /** Kya is session ka turn interrupt nishan ke saath ruka (asal `result["interrupted"]`). */
+    fun wasInterrupted(sessionId: String): Boolean =
+        interruptBus?.isInterrupted(sessionId) == true
+
+    /**
+     * §8 runs — pending steer ko turn me daalo (asal
+     * `interrupt_control.steer` ka drain + `steer_user_row`):
+     * tool batch ke baad apni user row — kabhi pehle se saved tool
+     * row par nahi chipkaya jata. Row SessionDB me bhi likhi jati
+     * hai, taaki agla turn use history me dekhe.
+     */
+    private suspend fun drainPendingSteer(
+        sessionId: String,
+        messages: MutableList<ChatMessageDto>
+    ) {
+        val steerText = pendingSteers.remove(sessionId) ?: return
+        if (steerText.isBlank()) return
+        val content = "\n\n$STEER_MARKER_OPEN\n$steerText\n$STEER_MARKER_CLOSE".trimStart()
+        messages += ChatMessageDto(role = "user", content = content)
+        sessionDao.insertMessage(
+            MessageEntity(
+                sessionId = sessionId,
+                role = "user",
+                content = content,
+                timestamp = nowSeconds()
+            )
+        )
+        sessionDao.incrementCounts(sessionId, toolIncrement = 0)
     }
 
     /**
@@ -1213,6 +1276,10 @@ class HermesAgent(
             sessionDao.incrementCounts(sessionId, toolIncrement = toolCallCount)
             // Tool kamyabi par bhi khaali-jawab streak saaf (guard ka niyam).
             emptyGuard.resetStreak()
+            // §8 runs — beech me aaya steer (POST /v1/runs/{id}/steer):
+            // tool batch khatm hote hi apni user row bankar judta hai
+            // (asal interrupt_control.steer / steer_user_row).
+            drainPendingSteer(sessionId, messages)
             // §1 tool guardrails — halt darj ho toh turn yahi rukta
             // hai (asal turn_tool_round ka `guardrail_halt` exit):
             // poora round pehle chala tha, halt uske BAAD lagta hai
