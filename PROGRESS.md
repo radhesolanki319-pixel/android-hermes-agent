@@ -2220,3 +2220,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~01:00 IST — §9 WhatsApp committed; CI abhi bhi band
 - WhatsApp adapter commit ho gaya (8 files, 3125 lines; asal Baileys bridge hai — live roop Cloud API). Uska CI run 48385765019 bhi wahi infra fail (3s, runner nahi mila, 0 steps) — kul 6 lagatar dead runs. Telegram + WhatsApp flips dono CI recovery par atke hain.
 - Chain: §9 Discord adapter worker chal raha hai. Code banta rahega; flip sirf CI green par.
+
+## 2026-12-10 ~01:35 IST — §9 Discord committed; CI abhi bhi band (7 dead runs)
+- Discord adapter commit ho gaya (13 files, 5925 lines; Gateway websocket + REST). Uska CI run 48392724995 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 7 lagatar dead runs. Telegram + WhatsApp + Discord flips teeno CI recovery par atke hain.
+- Chain: §9 Slack adapter worker chal raha hai. Code banta rahega; flip sirf CI green par.
