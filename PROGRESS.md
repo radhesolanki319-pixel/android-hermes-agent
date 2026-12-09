@@ -48,8 +48,12 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
     PASS** (asal Python plugin ke khilaf; har rule ke positive/negative
     cases, path-filter, error-JSON, block/disabled, 300 KB cap).
     CI run 48320298233 (flip commit 3b26b89 par) in_progress — **green
-    hote hi line flip karni hai (→ 133/57/15)**; fail hui toh sudhaar
+    hote hi line flip karni hai (→ 134/56/15)**; fail hui toh sudhaar
     commit se theek karo, flip nahi.
+    - **Is run ke dauraan loop ne bhi flip kiya (19:41 IST):** §7 Skill
+      bundles/commands ✅ (b9701e0, CI 48319496701 SUCCESS) — ginati ab
+      **✅ 133, 🔨 57, 🚫 15** (line-ginati se jaancha: grep 134/58/16
+      minus 3). own-app-lab/PARITY_LIST.md usi se sync ki gayi.
     - Oracle me mili 2 Kotlin seekh: raw string me double-backslash nahi —
       single backslash likhna hai (double literal backslash dhoondhta hai);
       raw string ke aakhir me chaar quotes trailing quote ko pattern
@@ -2008,3 +2012,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-09 ~19:10 IST — §7 Hub flip (131/205)
 - Skills Hub CI 48313206826 SUCCESS par flip (isi run me HermesApp ke ReactToMessageTool import sudhaar bhi green hua — react_to_message flip ab CI se pakka): **131 ✅ / 59 🔨 / 15 🚫**.
 - Chain: §7 bundles/commands worker chal raha hai. §7 me sirf 4 🔨 bache: bundled 58 seeding (loop ka ilaaka), optional 154, Rin 3,786, bundles/commands.
+
+## 2026-12-09 ~19:45 IST — §7 bundles flip (133/205)
+- Bundles/commands CI 48319496701 SUCCESS par flip: **133 ✅ / 57 🔨 / 15 🚫**. Loop ne is beech §6a Yuanbao tools flip kiya (CI 48315998902) + §12 security-guidance plugin commit kiya (flip uski CI par).
+- Chain: §8 /v1/responses worker chal raha hai. §7 me sirf seeding ke 3 🔨 bache — woh loop ke assets-bundle kaam se jude hain, chain unhe nahi chhooega.
