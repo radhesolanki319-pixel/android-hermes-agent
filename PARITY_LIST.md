@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **134** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **56** |
+| ✅ HAI (native me ban chuke) | **136** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **54** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 56
+session, tools, skills padhna, persona, cron, chat screen. Baaki 54
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -259,18 +259,18 @@ register hain.** Neeche poori list hai.
 - ✅ Server ki key Keystore me surakshit — `gateway/ServerKeyStore.kt`, `gateway/KeystoreCrypto.kt`
 - ✅ Foreground service (app peeche ho toh bhi server/agent zinda) — `service/HermesService.kt`
 - ✅ Streaming SSE jawab server se — `gateway/HermesApiServer.kt` (`stream:true` par `text/event-stream`: OpenAI-andaaz chunk + aakhri chunk `finish_reason`/usage + `data: [DONE]`; fail turn par SSE error event; beech me fail par error event + `[DONE]`)
-- 🔨 `/v1/responses` wala rasta (ResponseStore ke saath)
+- ✅ `/v1/responses` wala rasta (ResponseStore ke saath) — `gateway/ResponseStore.kt` (SQLite LRU cap 100, responses+conversations tables, file-backed + in-memory) + `gateway/ResponsesRoutes.kt` (POST create stream/JSON, GET, DELETE; previous_response_id chaining, conversation mapping, SSE response.created→output_item.added→delta→done→completed/failed; ek hi engine dono modes ke liye) + HermesAgent seedPriorMessages/ensureSession/effectiveSystemPrompt hook; HermesApp file-backed wiring baaki; CI 48329998696 SUCCESS, 59/59 fixture checks
 - 🔨 `/v1/runs` wala rasta (lambe kaam: events, beech me steer karna, rokna, approval)
 - 🔨 `/api/sessions` ka poora HTTP CRUD
 - 🔨 `/v1/skills` aur `/api/jobs` wale HTTP routes
-- 🔨 `/v1/capabilities` (client ko server ki suvidhaon ki list)
+- ✅ `/v1/capabilities` (client ko server ki suvidhaon ki list) — `gateway/Capabilities.kt` (buildCapabilitiesPayload — object/platform/model/auth/runtime/features/endpoints; har flag Android server ke sach ke hisaab se, jo route/feature nahi bana woh false; route HermesApiServer me wired); CI 48329998696 SUCCESS
 - 🔨 Multiplex profiles (ek server, kai profiles — `/p/<profile>/...`)
 - 🔨 Approval ka SSE rasta (gateway par approval ka intezaar)
 - 🔨 Hosted rooms (`gateway/platforms/api_server_room_*.py`)
 - 🔨 Outbound webhooks (ghatna hone par bahar sandesh bhejna — `agent/outbound_webhooks.py`)
 - 🔨 Hooks system (ghatnaon par apne script chalana — `hermes_cli/hooks.py`)
 
-**Ilaaka ginati: 14 hisse — ✅ 4, 🔨 10, 🚫 0**
+**Ilaaka ginati: 14 hisse — ✅ 6, 🔨 8, 🚫 0**
 
 ---
 
@@ -401,7 +401,7 @@ jisse app khud baat karti hai.
 | 5. Providers | 9 | 9 | 0 | 0 |
 | 6. Tools | 57 | 44 | 8 | 5 |
 | 7. Skills | 12 | 9 | 3 | 0 |
-| 8. Gateway/API server | 14 | 4 | 10 | 0 |
+| 8. Gateway/API server | 14 | 6 | 8 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 5 | 3 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **134** | **56** | **15** |
+| **KUL** | **205** | **136** | **54** | **15** |
 
 ---
 
