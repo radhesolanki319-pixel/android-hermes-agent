@@ -10,6 +10,9 @@ import com.hermes.agent.providers.AnthropicClient
 import com.hermes.agent.providers.ApiModes
 import com.hermes.agent.providers.ChatCompletionRequest
 import com.hermes.agent.providers.ChatMessageDto
+import com.hermes.agent.providers.CodexResponsesClient
+import com.hermes.agent.providers.CodexRouteContext
+import com.hermes.agent.providers.CodexRoutes
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.OpenAiClient
@@ -41,6 +44,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -52,10 +58,11 @@ import java.util.concurrent.ConcurrentHashMap
  *   → tool round → compression Tier 1 → finalize (jawab + session save)
  *
  * Pehle sirf OpenAI-compatible (chat_completions) rasta tha; ab
- * Anthropic-native (anthropic_messages) rasta bhi hai (§1) —
+ * Anthropic-native (anthropic_messages) aur Codex Responses
+ * (codex_responses) raaste bhi hain (§1) —
  * `ResolvedCall.apiMode` dekh kar har call ka client bant-ta hai,
  * baaki loop (retry/compression/tool-round) dono par saajha hai.
- * Codex rasta abhi BAAD ME (FINAL_PLAN §2).
+ * Codex app-server wala rasta abhi BAAD ME (FINAL_PLAN §2).
  *
  * §1 streaming: `runConversationStreaming` — model call SSE chunks
  * se hoti hai (tukde `TextDelta` se, aakhir me `TurnFinished`); baaki
@@ -217,7 +224,14 @@ class HermesAgent(
     /** §1 Anthropic-native client — sirf tab chalta hai jab
      * `ResolvedCall.apiMode` anthropic_messages ho; warna har call
      * pehle ki tarah [openAiClient] se hi jati hai. */
-    private val anthropicClient: AnthropicClient = AnthropicClient()
+    private val anthropicClient: AnthropicClient = AnthropicClient(),
+    /** §1 Codex Responses client — sirf tab chalta hai jab
+     * `ResolvedCall.apiMode` codex_responses ho; baaki dono
+     * raaste pehle jaise hi chalte hain. Native compaction ka
+     * per-request gate bhi isi raaste se judta hai
+     * ([nativeCompactionSession] — chat-completions par
+     * `context_management` kabhi nahi bheja jata). */
+    private val codexResponsesClient: CodexResponsesClient = CodexResponsesClient()
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -1041,6 +1055,87 @@ class HermesAgent(
         return current.copy(apiKey = next)
     }
 
+    /** §1 Codex route ki pehchan (asal `classify_responses_route`). */
+    private fun codexRoute(current: ResolvedCall): CodexRouteContext =
+        CodexRoutes.classify(current.profile.id, current.baseUrl)
+
+    /**
+     * §1 native compaction — is Codex call ka `context_management`
+     * payload. Capability pehle resolve hoti hai (asal session
+     * niyam: route chune jane par), phir per-request gate chalta
+     * hai. Gate band ho toh null — field wire par jata hi nahi.
+     * Payload `Map` roop me aata hai; client ke liye JsonObject
+     * me badal diya jata hai.
+     */
+    private fun codexContextManagement(
+        current: ResolvedCall,
+        route: CodexRouteContext
+    ): List<JsonObject>? {
+        nativeCompactionSession.resolveCapabilities(
+            model = current.model,
+            baseUrl = current.baseUrl,
+            provider = current.profile.id,
+            isCodexBackend = route.isCodexBackend
+        )
+        val payload = nativeCompactionSession.contextManagement(
+            model = current.model,
+            provider = current.profile.id,
+            baseUrl = current.baseUrl,
+            isCodexBackend = route.isCodexBackend,
+            isXaiResponses = route.isXaiResponses,
+            isGithubResponses = route.isGithubResponses
+        ) ?: return null
+        return payload.map { entry ->
+            buildJsonObject {
+                for ((key, value) in entry) {
+                    when (value) {
+                        is String -> put(key, value)
+                        is Number -> put(key, value.toLong())
+                        is Boolean -> put(key, value)
+                        else -> put(key, value.toString())
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * §1 Codex Responses call + native-compaction one-shot
+     * recovery: `context_management` ki structured rejection aaye
+     * toh session ke liye native band karke ek baar bina uske
+     * dobara (asal one-shot recovery). Baaki galtiyan waisi ki
+     * waisi upar jati hain — rotation/retry neeti purani hi.
+     */
+    private suspend fun callCodexWithCompactionRetry(
+        current: ResolvedCall,
+        request: ChatCompletionRequest
+    ): com.hermes.agent.providers.ChatCompletionResponse {
+        val route = codexRoute(current)
+        val contextManagement = codexContextManagement(current, route)
+        try {
+            return codexResponsesClient.chatCompletion(
+                baseUrl = current.baseUrl,
+                apiKey = current.apiKey,
+                request = request,
+                route = route,
+                contextManagement = contextManagement
+            )
+        } catch (e: OpenAiClientException) {
+            if (contextManagement != null &&
+                nativeCompactionSession.onProviderError(e.message, e.statusCode)
+            ) {
+                return codexResponsesClient.chatCompletion(
+                    baseUrl = current.baseUrl,
+                    apiKey = current.apiKey,
+                    request = request,
+                    route = route,
+                    contextManagement = null
+                )
+            }
+            throw e
+        }
+    }
+
     /**
      * Ek model call + retry loop. 429/5xx/network par RetryPolicy ke
      * hisaab se ruk kar dobara; khaali jawab par ek baar dobara.
@@ -1060,17 +1155,18 @@ class HermesAgent(
             currentCoroutineContext().ensureActive()
             try {
                 // §1 api_mode — anthropic_messages ho toh native
-                // client, warna pehle wala OpenAI-compatible client.
-                // Dono ka jawab ek hi roop (ChatCompletionResponse)
-                // me aata hai, isliye aage ka saara loop saajha hai.
-                val response = if (current.apiMode == ApiModes.ANTHROPIC_MESSAGES) {
-                    anthropicClient.chatCompletion(
+                // client, codex_responses ho toh Responses client,
+                // warna pehle wala OpenAI-compatible client. Teeno
+                // ka jawab ek hi roop (ChatCompletionResponse) me
+                // aata hai, isliye aage ka saara loop saajha hai.
+                val response = when (current.apiMode) {
+                    ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletion(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
                         request = request
                     )
-                } else {
-                    openAiClient.chatCompletion(
+                    ApiModes.CODEX_RESPONSES -> callCodexWithCompactionRetry(current, request)
+                    else -> openAiClient.chatCompletion(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
                         request = request
@@ -1189,6 +1285,11 @@ class HermesAgent(
         var current = resolved
         var request = apiRequest
         var attempt = 0
+        // §1 native compaction one-shot recovery sirf ek baar —
+        // session disable hone ke baad agla prayas bina
+        // context_management ke hi jata hai (gate wahi se null
+        // lautata hai), par jhanda loop ko pakka rakhta hai.
+        var compactionRecoveryUsed = false
         while (true) {
             attempt++
             currentCoroutineContext().ensureActive()
@@ -1204,15 +1305,26 @@ class HermesAgent(
             try {
                 // §1 api_mode — anthropic_messages ho toh native
                 // client ki SSE (OpenAI-chunk roop me badli hui),
-                // warna pehle wala chunk stream. Accumulator ek hi.
-                val chunkStream = if (current.apiMode == ApiModes.ANTHROPIC_MESSAGES) {
-                    anthropicClient.chatCompletionChunkStream(
+                // codex_responses ho toh Responses client ki SSE
+                // (assembler se bane chunk), warna pehle wala chunk
+                // stream. Accumulator ek hi.
+                val chunkStream = when (current.apiMode) {
+                    ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
                         request = request
                     )
-                } else {
-                    openAiClient.chatCompletionChunkStream(
+                    ApiModes.CODEX_RESPONSES -> {
+                        val route = codexRoute(current)
+                        codexResponsesClient.chatCompletionChunkStream(
+                            baseUrl = current.baseUrl,
+                            apiKey = current.apiKey,
+                            request = request,
+                            route = route,
+                            contextManagement = codexContextManagement(current, route)
+                        )
+                    }
+                    else -> openAiClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
                         request = request
@@ -1257,6 +1369,19 @@ class HermesAgent(
                 throw e
             } catch (e: Exception) {
                 if (!sawAnyChunk) {
+                    // §1 native compaction — context_management ki
+                    // structured rejection (stream khulne se pehle
+                    // ki HTTP galti): session ke liye native band
+                    // karo aur ek baar dobara — agla prayas gate se
+                    // bina context_management ke jayega.
+                    if (!compactionRecoveryUsed &&
+                        current.apiMode == ApiModes.CODEX_RESPONSES &&
+                        e is OpenAiClientException &&
+                        nativeCompactionSession.onProviderError(e.message, e.statusCode)
+                    ) {
+                        compactionRecoveryUsed = true
+                        continue
+                    }
                     // §1 fast mode — 429 + fast-limit header 0: is
                     // model par fast capacity hi nahi (stream khuli hi
                     // nahi, isliye dobara bhejna safe hai — koi tukda

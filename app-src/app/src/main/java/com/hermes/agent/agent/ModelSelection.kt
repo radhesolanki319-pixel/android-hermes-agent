@@ -54,11 +54,12 @@ data class ResolvedCall(
      */
     val modelUpgradedFrom: String? = null,
     /**
-     * Wire ka andaaz (§1 api_mode ladder) — [ApiModes.CHAT_COMPLETIONS]
-     * ya [ApiModes.ANTHROPIC_MESSAGES]. Loop isi se client chun-ta
-     * hai; chunav `ApiModeResolver` karta hai (explicit config >
-     * anthropic provider > api.anthropic.com host > /anthropic
-     * suffix). Isse koi provider/model/key default nahi banta.
+     * Wire ka andaaz (§1 api_mode ladder) — [ApiModes.CHAT_COMPLETIONS],
+     * [ApiModes.ANTHROPIC_MESSAGES] ya [ApiModes.CODEX_RESPONSES].
+     * Loop isi se client chun-ta hai; chunav `ApiModeResolver`
+     * karta hai (explicit config > codex/xai provider-host >
+     * anthropic provider-host-suffix > host-mandated OpenAI/meta
+     * hosts). Isse koi provider/model/key default nahi banta.
      */
     val apiMode: String = ApiModes.CHAT_COMPLETIONS
 )

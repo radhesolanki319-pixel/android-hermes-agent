@@ -238,7 +238,8 @@ class ProviderConfigStore(private val context: Context) {
 
     /**
      * Provider ka api_mode override (§1) — user ne rakha ho toh
-     * wahi ("anthropic_messages" / "chat_completions"); na rakha
+     * wahi ("anthropic_messages" / "codex_responses" /
+     * "chat_completions"); na rakha
      * ho toh null, phir `ApiModeResolver` ki ladder (provider /
      * host / URL suffix) chalti hai. **Koi default nahi** — pehli
      * baar har provider ke liye null hota hai.
