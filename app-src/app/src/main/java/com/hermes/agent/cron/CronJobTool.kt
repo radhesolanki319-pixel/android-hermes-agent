@@ -36,14 +36,16 @@ import java.time.Instant
  *   Settings me chuna hua provider/model job par lock hota hai.
  *
  * Android wali seema (saaf galti milegi, chupke se nahi):
- * - script / monitor / no_agent / context_from / workdir — app ke
- *   andar shell nahi hai (terminal tool BAAD ME, seemit in-app shell).
+ * - monitor / context_from — app ke andar shell nahi hai (terminal
+ *   tool BAAD ME, seemit in-app shell).
  * - deliver — abhi sirf `local` (session + notification); Telegram/
  *   Discord jaise darwaze FINAL_PLAN §7 me BAAD ME hain. Koi aur
  *   value do toh `local` par gir jayega, note ke saath.
  * - attach_to_session=true — is tool ko turn ki session id nahi
  *   milti; UI (CronJobsActivity) se lagao.
- */
+ *
+ * §10 se hai: `script` / `no_agent` / `interpreter` / `workdir` —
+ * pre-run / no-agent `.sh` script (CronScriptRunner dekho).
 class CronJobTool(
     private val store: CronStore,
     /**
@@ -118,7 +120,7 @@ class CronJobTool(
             },
             "script": {
               "type": "string",
-              "description": "Android app me script wale job nahi chalte — diya gaya toh saaf galti milegi."
+              "description": "Pre-run / no-agent script — cron/scripts/ folder ke andar ki .sh file (relative / absolute / ~). Run se pehle chalti hai; uska stdout prompt me context block banta hai. no_agent=true ho toh script hi poora job hai (koi LLM nahi)."
             },
             "monitor": {
               "type": "string",
@@ -126,7 +128,11 @@ class CronJobTool(
             },
             "no_agent": {
               "type": "boolean",
-              "description": "True = no LLM, sirf script. Script Android par nahi chalta, isliye true par saaf galti milegi."
+              "description": "True = no LLM, sirf script (script chahiye). Script ka output hi natija hai — wake-gate false ya khaali output par silent success."
+            },
+            "interpreter": {
+              "type": "string",
+              "description": "Script chalane wala interpreter — sirf sh/bash absolute path (jaise /system/bin/sh). Na do toh .sh/.bash khud shell se chalti hai."
             },
             "context_from": {
               "type": "array",
@@ -140,7 +146,7 @@ class CronJobTool(
             },
             "workdir": {
               "type": "string",
-              "description": "Android app ka koi cwd nahi hota — diya gaya toh saaf galti milegi."
+              "description": "Script ka working directory (subprocess ka cwd, app ke files ke andar hona chahiye). Na do toh scripts folder ka parent chalta hai."
             },
             "attach_to_session": {
               "type": "boolean",
@@ -233,7 +239,13 @@ class CronJobTool(
             baseUrl = baseUrl,
             enabledToolsets = stringList(args, "enabled_toolsets"),
             paused = paused,
-            pausedReason = with(ToolJson) { args.string("paused_reason") }
+            pausedReason = with(ToolJson) { args.string("paused_reason") },
+            // §10 — pre-run / no-agent script (no_agent=true ho toh
+            // script chahiye — store reject karta hai).
+            script = with(ToolJson) { args.string("script") },
+            noAgent = with(ToolJson) { args.bool("no_agent") },
+            interpreter = with(ToolJson) { args.string("interpreter") },
+            workdir = with(ToolJson) { args.string("workdir") }
         )
         return ToolJson.ok {
             put("job", jobJson(job))
@@ -304,6 +316,20 @@ class CronJobTool(
                 }
                 args.string("reasoning_effort")?.let {
                     next = next.copy(reasoningEffort = it.trim().takeIf { s -> s.isNotEmpty() })
+                }
+                // §10 — script fields (diye gaye toh badlo; khaali string
+                // script/interpreter/workdir ko saaf karta hai).
+                if (args.containsKey("script")) {
+                    next = next.copy(script = args.string("script")?.trim()?.takeIf { it.isNotEmpty() })
+                }
+                if (args.containsKey("no_agent")) {
+                    next = next.copy(noAgent = args.bool("no_agent"))
+                }
+                if (args.containsKey("interpreter")) {
+                    next = next.copy(interpreter = args.string("interpreter")?.trim()?.takeIf { it.isNotEmpty() })
+                }
+                if (args.containsKey("workdir")) {
+                    next = next.copy(workdir = args.string("workdir")?.trim()?.takeIf { it.isNotEmpty() })
                 }
             }
             next = next.copy(model = model, provider = provider, baseUrl = baseUrl)
@@ -402,24 +428,13 @@ class CronJobTool(
      */
     private fun rejectUnsupported(args: JsonObject) {
         with(ToolJson) {
-            val script = args.string("script")?.trim().orEmpty()
-            require(script.isEmpty()) {
-                "Script wale job Android app me nahi chalte — app ke andar shell nahi hai."
-            }
             val monitor = args.string("monitor")?.trim().orEmpty()
             require(monitor.isEmpty()) {
                 "Monitor (URL/script change-detector) abhi nahi — BAAD ME."
             }
-            require(!args.bool("no_agent")) {
-                "no_agent wale job ke liye script chahiye, jo Android app me nahi chalta."
-            }
             val contextFrom = stringList(args, "context_from")
             require(contextFrom.isNullOrEmpty()) {
                 "context_from (dusre job ka output) abhi nahi — BAAD ME."
-            }
-            val workdir = args.string("workdir")?.trim().orEmpty()
-            require(workdir.isEmpty()) {
-                "workdir Android app me matlab nahi rakhta — app ka koi cwd nahi hota."
             }
             require(!args.bool("attach_to_session")) {
                 "attach_to_session is tool se nahi lag sakta — is tool ko turn ki session id nahi milti; UI (CronJobsActivity) se lagao."
@@ -472,6 +487,11 @@ class CronJobTool(
         put("skills", JsonArray(job.skills.map { kotlinx.serialization.json.JsonPrimitive(it) }))
         put("model", job.model)
         put("provider", job.provider)
+        // §10 — script job ke fields (na ho toh null).
+        put("script", job.script)
+        put("no_agent", job.noAgent)
+        put("interpreter", job.interpreter)
+        put("workdir", job.workdir)
     }
 
     companion object {

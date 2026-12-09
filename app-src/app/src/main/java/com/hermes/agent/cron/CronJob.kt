@@ -11,11 +11,9 @@ import kotlinx.serialization.Serializable
  * schedule...) ek hi record me hain — asal jaisa.
  *
  * Android par NAHI (create ke waqt saaf mana — CronStore dekho):
- * - `script` / `no_agent` / `monitor_script` / `monitor_url` — app ke
- *   andar shell nahi hai (terminal tool bhi seemit in-app shell hai,
- *   BAAD ME); script ka stdout prompt-context bhi nahi.
+ * - `monitor_script` / `monitor_url` — app ke andar shell nahi hai
+ *   (terminal tool bhi seemit in-app shell hai, BAAD ME).
  * - `context_from` — dusre job ka output inject karna BAAD ME.
- * - `workdir` — Android app ka koi cwd nahi hota.
  * - `deliver` — abhi sirf `local` (session + notification). Telegram/
  *   Discord jaise platform adapters FINAL_PLAN §7 me BAAD ME hain;
  *   koi aur value ho toh local par girta hai, chupke se kho nahi jata.
@@ -24,6 +22,9 @@ import kotlinx.serialization.Serializable
  *   chhaant BAAD ME.
  * - `reasoning_effort` — record me rehta hai; per-job effort abhi
  *   TurnRequest se nahi jata (profile default chalta hai), BAAD ME.
+ *
+ * §10 se hai: `script` / `no_agent` / `interpreter` / `workdir` —
+ * pre-run / no-agent `.sh` script (CronScriptRunner.kt dekho).
  *
  * `state`: "scheduled" / "paused" / "completed" / "error" (error sirf
  * tab jab compute_next_run fail ho — recurring job phir bhi recover
@@ -81,7 +82,22 @@ data class CronJob(
     val attachToSession: String? = null,
     val reasoningEffort: String? = null,
     /** Fail hone par natija kaha jaye — na ho toh `deliver` hi. */
-    val failureDeliver: String? = null
+    val failureDeliver: String? = null,
+    /**
+     * §10 pre-run / no-agent script — `cron/scripts/` folder ke
+     * andar ki `.sh` file (relative / absolute / `~`); na ho toh
+     * job purana (agent-only) rehta hai.
+     */
+    val script: String? = null,
+    /**
+     * §10 no-agent job — true ho toh script hi poora job hai (koi
+     * LLM call nahi); script na ho toh `createJob` reject karta hai.
+     */
+    val noAgent: Boolean = false,
+    /** §10 script chalane wala interpreter (sirf sh/bash absolute path). */
+    val interpreter: String? = null,
+    /** §10 script ka working directory (subprocess ka cwd). */
+    val workdir: String? = null
 ) {
     companion object {
         const val STATE_SCHEDULED = "scheduled"
