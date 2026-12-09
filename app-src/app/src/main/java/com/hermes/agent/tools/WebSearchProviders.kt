@@ -183,6 +183,18 @@ class WebSearchProviders(
         return null
     }
 
+    /** Khoj — chuna backend (uplabdh ho toh), warna keyless DDGS (asal dispatcher jaisa). */
+    fun search(query: String, limit: Int): WebSearchOutcome =
+        searchBackend().search(query, limit)
+
+    /**
+     * Extract — chuna backend (extract + uplabdh ho toh) se, warna
+     * khaali list (caller tab seedha page fetch karta hai — isiliye
+     * `WebExtractTool` aam taur par `extractBackend()` seedha bulata hai).
+     */
+    fun extract(urls: List<String>): List<WebExtractDoc> =
+        extractBackend()?.extract(urls) ?: emptyList()
+
     companion object {
         const val PREFS_NAME: String = "web_search_providers"
         const val KEY_SELECTED_PROVIDER: String = "selected_provider"

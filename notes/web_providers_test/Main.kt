@@ -400,6 +400,23 @@ fun main() {
     println("kt_firecrawl_skip_nondict_ok")
     check(perplexityQueryForUrls(emptyList()) == "")
     println("kt_perplexity_query_empty_ok")
+    // Compile-time proof: `search`/`extract` dispatch maujud hain —
+    // `WebSearchTool`/`WebExtractTool` inhe bulate hain, aur ek baar
+    // yahi chhoot gaya tha (CI me `Unresolved reference: search`).
+    // Yaha sirf reference liya jata hai — network nahi chalta.
+    val testProviders = WebSearchProviders(
+        android.content.Context(),
+        com.hermes.agent.providers.ProviderKeyStore(),
+        com.hermes.agent.providers.ProviderConfigStore()
+    )
+    check(testProviders.searchBackend().name == "ddgs") {
+        "default backend ${testProviders.searchBackend().name}"
+    }
+    check(testProviders.extractBackend() == null) { "default extract backend maujud hai" }
+    val searchRef = testProviders::search
+    val extractRef = testProviders::extract
+    check(searchRef.name == "search" && extractRef.name == "extract")
+    println("kt_providers_dispatch_ok")
 }
 
 private fun arrOfObjects(list: List<JsonObject>): JsonElement = buildJsonArray {

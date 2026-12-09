@@ -4,9 +4,10 @@
 #   bash run_test.sh
 #
 # Kotlin: WebSearchProviders.kt + XSearchTool.kt (XAI_BASE_URL ke liye)
-# + ToolJson.kt + Toolsets.kt (project-repo, ASAL files) + stubs +
-# Main.kt ko ~/android-tools ke kotlinc 2.0.20 se compile karke chalata
-# hai (serialization + coroutines + okhttp jars).
+# + WebTools.kt (wiring — `providers.search` jaisi call yahi pakdi
+# jati hai) + ToolJson.kt + Toolsets.kt (project-repo, ASAL files) +
+# stubs + Main.kt ko ~/android-tools ke kotlinc 2.0.20 se compile karke
+# chalata hai (serialization + coroutines + okhttp jars).
 # Python: asal provider functions ko system python3 se chalata hai
 # (httpx/hermes_yaml stub hain; koi network nahi chalta — clients aur
 # HTTP helpers monkeypatch hain). Dono ke `CASE|...` outputs ka
@@ -35,7 +36,7 @@ mkdir -p out
   -Xplugin="$SERPLUGIN" \
   -no-stdlib -cp "$A/kotlin-stdlib.jar:$A/coroutines.jar:$SER:$HTTP" \
   -d out "$SRC/tools/WebSearchProviders.kt" "$SRC/tools/XSearchTool.kt" \
-  "$SRC/tools/ToolJson.kt" "$SRC/tools/Toolsets.kt" \
+  "$SRC/tools/WebTools.kt" "$SRC/tools/ToolJson.kt" "$SRC/tools/Toolsets.kt" \
   stubs_android.kt stubs_providers.kt stubs_tools.kt Main.kt
 "$J" -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 \
   -cp "out:$A/kotlin-stdlib.jar:$A/coroutines.jar:$SER:$HTTP" \
