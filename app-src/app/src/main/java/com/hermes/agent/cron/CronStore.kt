@@ -22,9 +22,12 @@ import java.util.UUID
  * ka ek-process roop; multi-process gateway wale file-lock ki
  * zaroorat nahi — app ek hi process hai, FINAL_PLAN §3c).
  */
-class CronStore(context: Context) {
+class CronStore(
+    context: Context,
+    cronDir: File = File(context.filesDir, DIR_NAME)
+) {
 
-    private val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+    private val dir = cronDir.apply { mkdirs() }
     private val jobsFile = File(dir, JOBS_FILE)
     private val executionsFile = File(dir, EXECUTIONS_FILE)
     private val lock = Mutex()
@@ -72,7 +75,9 @@ class CronStore(context: Context) {
     /**
      * Naya job banao — asal `create_job` hu-ba-hu (naam/prompt/
      * schedule/repeat/deliver/pin), Android wali seema ke saath:
-     * script/monitor/context_from/workdir par saaf mana (CronJob dekho).
+     * monitor/context_from par saaf mana (CronJob dekho). §10 se
+     * `script` / `no_agent` / `interpreter` / `workdir` supported
+     * hain — no_agent=true ho toh script hona hi chahiye.
      * Beeta hua one-shot mana hai (asal `_next_run_or_reject_past_oneshot`).
      */
     suspend fun createJob(
@@ -91,28 +96,24 @@ class CronStore(context: Context) {
         enabledToolsets: List<String>? = null,
         paused: Boolean = false,
         pausedReason: String? = null,
-        // Android par unsupported — diye gaye toh saaf galti:
+        // §10 — pre-run / no-agent script (CronScriptRunner dekho):
         script: String? = null,
         noAgent: Boolean = false,
+        interpreter: String? = null,
+        // Android par unsupported — diye gaye toh saaf galti:
         monitorScript: String? = null,
         monitorUrl: String? = null,
         contextFrom: List<String>? = null,
         workdir: String? = null
     ): CronJob {
-        require(script.isNullOrBlank()) {
-            "Script wale job Android app me nahi chalte — app ke andar shell nahi hai."
-        }
-        require(!noAgent) {
-            "no_agent wale job ke liye script chahiye, jo Android app me nahi chalta."
+        require(!noAgent || !script.isNullOrBlank()) {
+            "no_agent wale job ke liye script chahiye (script .sh file, cron/scripts/ folder me)."
         }
         require(monitorScript.isNullOrBlank() && monitorUrl.isNullOrBlank()) {
             "Monitor wale job (monitor_script/monitor_url) abhi nahi — BAAD ME."
         }
         require(contextFrom.isNullOrEmpty()) {
             "context_from (dusre job ka output) abhi nahi — BAAD ME."
-        }
-        require(workdir.isNullOrBlank()) {
-            "workdir Android app me matlab nahi rakhta — app ka koi cwd nahi hota."
         }
         val promptText = prompt.trim()
         require(promptText.isNotEmpty() || skills.isNotEmpty()) {
@@ -176,7 +177,11 @@ class CronStore(context: Context) {
             enabledToolsets = enabledToolsets,
             attachToSession = attachToSession?.trim()?.takeIf { it.isNotEmpty() },
             reasoningEffort = reasoningEffort?.trim()?.takeIf { it.isNotEmpty() },
-            failureDeliver = failureDeliver?.trim()?.takeIf { it.isNotEmpty() }
+            failureDeliver = failureDeliver?.trim()?.takeIf { it.isNotEmpty() },
+            script = script?.trim()?.takeIf { it.isNotEmpty() },
+            noAgent = noAgent,
+            interpreter = interpreter?.trim()?.takeIf { it.isNotEmpty() },
+            workdir = workdir?.trim()?.takeIf { it.isNotEmpty() }
         )
         lock.withLock {
             val jobs = loadJobsLocked().toMutableList()

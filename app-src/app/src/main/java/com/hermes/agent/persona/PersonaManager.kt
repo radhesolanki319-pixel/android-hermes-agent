@@ -81,10 +81,13 @@ data class Persona(
  * badlegi, ya user ke "Defaults wapas lao" par (FINAL_PLAN §3b ka niyam
  * provider/key par bhi, persona par bhi).
  */
-class PersonaStore(private val context: Context) {
+class PersonaStore(
+    private val context: Context,
+    private val prefsName: String = PREFS_NAME
+) {
 
     private val prefs: SharedPreferences by lazy {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     }
 
     fun load(): Persona = Persona(
@@ -119,7 +122,8 @@ class PersonaStore(private val context: Context) {
     fun resetToDefaults() = save(Persona.DEFAULT)
 
     companion object {
-        private const val PREFS_NAME = "hermes_persona"
+        /** Default profile ki prefs file — profile-wise naam [ProfileRegistry] deta hai (§4). */
+        const val PREFS_NAME = "hermes_persona"
         private const val KEY_AGENT_NAME = "agent_name"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_TONE = "tone"
@@ -200,9 +204,12 @@ object PersonaYaml {
     }
 }
 
-class PersonaManager(private val context: Context) {
+class PersonaManager(
+    private val context: Context,
+    prefsName: String = PersonaStore.PREFS_NAME
+) {
 
-    private val store = PersonaStore(context)
+    private val store = PersonaStore(context, prefsName)
 
     /** Rakhi hui persona — na ho toh asal defaults. */
     fun load(): Persona = store.load()

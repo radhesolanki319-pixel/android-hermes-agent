@@ -55,11 +55,13 @@ import kotlin.random.Random
 class CredentialPool(
     private val keyStore: ProviderKeyStore,
     context: Context,
-    private val clockMs: () -> Long = { System.currentTimeMillis() }
+    private val clockMs: () -> Long = { System.currentTimeMillis() },
+    /** Haal wali prefs file — profile-wise naam (§4); default par purani hi file. */
+    private val prefsName: String = PREFS_NAME
 ) {
 
     private val prefs: SharedPreferences by lazy {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     }
 
     /** Chunav ki strategy — asal default `fill_first` hi hai. */
@@ -351,7 +353,8 @@ class CredentialPool(
     }
 
     companion object {
-        private const val PREFS_NAME = "hermes_credential_pool_state"
+        /** Default profile ki prefs file — profile-wise naam [com.hermes.agent.profiles.ProfileRegistry] deta hai (§4). */
+        const val PREFS_NAME = "hermes_credential_pool_state"
 
         // Asal TTL niyam (ms me): 401 → 5 min; 429 → 1 ghanta; baaki
         // → 1 ghanta; akeli key par transient bandh 60s par rukta hai.

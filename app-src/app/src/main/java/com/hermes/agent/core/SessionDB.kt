@@ -358,10 +358,11 @@ abstract class SessionDB : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
 
     companion object {
-        private const val DB_NAME = "hermes_sessions.db"
+        /** Default profile ki DB — naam wale profile ke liye [ProfileRegistry] suffix wala naam deta hai (§4). */
+        const val DB_NAME = "hermes_sessions.db"
 
-        fun create(context: Context): SessionDB =
-            Room.databaseBuilder(context.applicationContext, SessionDB::class.java, DB_NAME)
+        fun create(context: Context, dbName: String = DB_NAME): SessionDB =
+            Room.databaseBuilder(context.applicationContext, SessionDB::class.java, dbName)
                 // WAL mode — asal Python roop (hermes_core/persistence/wal.py)
                 // ki tarah; ek-process app me bhi reader/writer takraar
                 // kam hoti hai.

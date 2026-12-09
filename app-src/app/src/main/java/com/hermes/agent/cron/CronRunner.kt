@@ -16,6 +16,7 @@ import com.hermes.agent.core.SessionManager
 import com.hermes.agent.cron.CronJob.Companion.isRecurring
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import java.util.UUID
 
 /**
@@ -34,24 +35,35 @@ import java.util.UUID
  *    repeat ginti, agla run (chhoote skip — CronSchedule dekho).
  *
  * Jo nahi hai (saaf likha hai, chhupaya nahi):
- * - Script/monitor/context_from jobs bante hi nahi (CronStore).
+ * - Monitor/context_from jobs bante hi nahi (CronStore).
  * - `deliver` sirf local: Telegram/Discord jaise platform adapters
  *   FINAL_PLAN §7 me BAAD ME hain — koi aur value local par girti hai.
  * - Per-job `enabled_toolsets`/`reasoning_effort` abhi lagu nahi hote
  *   (agent loop hamesha API-server set + profile default istemal karta
  *   hai); record me rehte hain, BAAD ME lagenge.
+ * - §10 se hai: pre-run / no-agent `.sh` script (CronScriptRunner) —
+ *   script ka stdout prompt-context banta hai, ya no-agent job ka
+ *   poora natija.
  */
 class CronRunner(
     private val context: Context,
     private val store: CronStore,
     private val agent: HermesAgent,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    /** Cron ka home — default profile par filesDir hi hai; naam wale profile par uska home (§4 profiles). */
+    cronHomeDir: File = context.filesDir
 ) {
     /** Ek samay ek hi tick — asal tick file-lock ka ek-process roop. */
     private val tickLock = Mutex()
 
     /** Is process me chal rahe jobs — do tick ek hi job na chalaye. */
     private val runningJobs = mutableSetOf<String>()
+
+    /** §10 script runner — scripts `<cron home>/cron/scripts/` ke andar. */
+    private val scriptRunner = CronScriptRunner(
+        scriptsDir = File(cronHomeDir, "cron/scripts"),
+        appFilesDir = cronHomeDir
+    )
 
     /**
      * Due jobs chalao. Har job ka natija alag-alag record hota hai;
@@ -117,6 +129,44 @@ class CronRunner(
                 it.copy(status = CronExecution.STATUS_RUNNING, startedAt = System.currentTimeMillis())
             }
 
+            // §10 pre-run / no-agent script — claim ke baad, prompt se
+            // pehle (asal `_run_job_script` + claim heartbeat).
+            var scriptResult: CronScriptRunner.ScriptResult? = null
+            if (!job.script.isNullOrBlank()) {
+                scriptResult = scriptRunner.runScript(
+                    scriptPath = job.script,
+                    workdir = job.workdir,
+                    interpreter = job.interpreter,
+                    heartbeat = {
+                        // Claim 300s TTL se pehle expire na ho — lambi
+                        // script chalte hue har 60s claimedAt refresh
+                        // (asal `_RUN_CLAIM_HEARTBEAT_SECONDS`).
+                        try {
+                            store.updateExecution(executionId) {
+                                it.copy(claimedAt = System.currentTimeMillis())
+                            }
+                        } catch (ignored: Exception) {
+                        }
+                    }
+                )
+                if (job.noAgent) {
+                    // No-agent job — script hi poora job hai (koi LLM nahi).
+                    return handleScriptOnlyJob(job, executionId, scriptResult)
+                }
+                val wakeAgent = CronScriptRunner.parseWakeGate(scriptResult.output)
+                if (!wakeAgent ||
+                    (scriptResult.success && scriptResult.output.isBlank())
+                ) {
+                    // Wake-gate false, ya safal + khaali output — kuch
+                    // report karne ko nahi; silent success (koi
+                    // notification nahi, asal silent-run jaisa).
+                    return finishJobSilently(job, executionId, success = true)
+                }
+                // Script fail hone par bhi job fail nahi hota — output
+                // prompt-context banta hai aur agent user ko report
+                // karta hai (asal `_prepend_context_block`).
+            }
+
             // Session — attach ho aur maujood ho toh wahi, warna nayi.
             val sessionId = job.attachToSession
                 ?.takeIf { sessionManager.getSession(it) != null }
@@ -125,7 +175,7 @@ class CronRunner(
             // Prompt — job ki skills hint ke roop me (agent ke global
             // skills index ke upar; per-job skills filter BAAD ME).
             // `extraPrompt` sirf is run ka hai — stored prompt nahi badalta.
-            val userText = buildString {
+            var userText = buildString {
                 append(job.prompt)
                 if (job.skills.isNotEmpty()) {
                     append("\n\n[Is kaam ke liye skills: ")
@@ -137,6 +187,25 @@ class CronRunner(
                     append(extraPrompt.trim())
                     append("]")
                 }
+            }
+            // §10 script output — prompt ke upar context block
+            // (asal `_prepend_context_block`; fail hone par bhi judta
+            // hai — agent user ko report karta hai).
+            if (scriptResult != null) {
+                userText = CronScriptRunner.prependContextBlock(
+                    prompt = userText,
+                    heading = if (scriptResult.success) {
+                        CronScriptRunner.SCRIPT_OUTPUT_HEADING
+                    } else {
+                        CronScriptRunner.SCRIPT_ERROR_HEADING
+                    },
+                    intro = if (scriptResult.success) {
+                        CronScriptRunner.SCRIPT_OUTPUT_INTRO
+                    } else {
+                        CronScriptRunner.SCRIPT_ERROR_INTRO
+                    },
+                    body = scriptResult.output
+                )
             }
 
             var turn: com.hermes.agent.agent.TurnResult? = null
@@ -218,6 +287,73 @@ class CronRunner(
         } finally {
             runningJobs.remove(job.id)
         }
+    }
+
+    /**
+     * §10 no-agent job — script hi poora job hai (koi LLM call nahi).
+     * - Wake-gate false, ya safal + khaali output → silent success
+     *   (execution completed, deliveryOutcome "suppressed", koi
+     *   notification nahi — asal silent-run jaisa).
+     * - Safal + output → output notification se deliver.
+     * - Fail → execution failed, output hi error, failure notification.
+     */
+    private suspend fun handleScriptOnlyJob(
+        job: CronJob,
+        executionId: String,
+        result: CronScriptRunner.ScriptResult
+    ): Boolean {
+        val wakeAgent = CronScriptRunner.parseWakeGate(result.output)
+        if (!wakeAgent || (result.success && result.output.isBlank())) {
+            return finishJobSilently(job, executionId, success = true)
+        }
+        val finishNow = System.currentTimeMillis()
+        if (result.success) {
+            store.updateExecution(executionId) {
+                it.copy(
+                    status = CronExecution.STATUS_COMPLETED,
+                    finishedAt = finishNow,
+                    deliveryOutcome = "delivered"
+                )
+            }
+            deliver(job, result.output, success = true, failureStreak = job.failureStreak)
+            updateJobAfterRun(job, true, null, finishNow)
+            return true
+        }
+        store.updateExecution(executionId) {
+            it.copy(
+                status = CronExecution.STATUS_FAILED,
+                finishedAt = finishNow,
+                error = result.output,
+                deliveryOutcome = "failed"
+            )
+        }
+        deliver(job, result.output, success = false, failureStreak = job.failureStreak + 1)
+        updateJobAfterRun(job, false, result.output, finishNow)
+        return false
+    }
+
+    /**
+     * Silent run finish — asal `_run_job_script` ka "silent success":
+     * execution completed (ya failed), deliveryOutcome "suppressed",
+     * job ka hisaab normal, KOI notification nahi.
+     */
+    private suspend fun finishJobSilently(
+        job: CronJob,
+        executionId: String,
+        success: Boolean,
+        errorText: String? = null
+    ): Boolean {
+        val finishNow = System.currentTimeMillis()
+        store.updateExecution(executionId) {
+            it.copy(
+                status = if (success) CronExecution.STATUS_COMPLETED else CronExecution.STATUS_FAILED,
+                finishedAt = finishNow,
+                error = errorText,
+                deliveryOutcome = "suppressed"
+            )
+        }
+        updateJobAfterRun(job, success, errorText, finishNow)
+        return success
     }
 
     /**

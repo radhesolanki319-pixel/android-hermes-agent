@@ -94,9 +94,12 @@ private sealed interface MutateOutcome {
     ) : MutateOutcome
 }
 
-class MemoryStore(context: Context) {
+class MemoryStore(
+    context: Context,
+    memoryDir: File = File(context.filesDir, DIR_NAME)
+) {
 
-    private val dir: File = File(context.filesDir, "hermes_memory").apply { mkdirs() }
+    private val dir: File = memoryDir.apply { mkdirs() }
 
     /** Ek-process app me file-lock ka roop — saada Mutex. */
     private val lock = Mutex()
@@ -652,6 +655,8 @@ class MemoryStore(context: Context) {
     )
 
     companion object {
+        /** Default profile ka memory folder — profile-wise raasta [com.hermes.agent.profiles.ProfileRegistry] deta hai (§4). */
+        const val DIR_NAME = "hermes_memory"
         const val ENTRY_DELIMITER = "\n§\n"
         const val MAX_CONSOLIDATION_FAILURES_PER_TURN = 3
 

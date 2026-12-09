@@ -561,9 +561,12 @@ data class GoalState(
  * ke fail-soft niyam: DB na mile toh load null, save chup-chaap
  * chhod diya jata hai — goal kabhi turn ko crash nahi karta.
  */
-class GoalStore(context: Context) {
+class GoalStore(
+    context: Context,
+    goalsDir: File = File(context.filesDir, DIR_NAME)
+) {
 
-    private val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
+    private val dir = goalsDir.apply { mkdirs() }
     private val file = File(dir, GOALS_FILE)
     private val lock = Mutex()
 
