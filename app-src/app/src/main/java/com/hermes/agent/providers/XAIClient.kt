@@ -48,6 +48,6 @@ object XAIProfile : ProviderProfile {
         baseUrl: String
     ): List<String>? {
         val url = baseUrl.ifBlank { defaultBaseUrl }
-        return if (apiKey.isBlank()) null else client.fetchModels(url, apiKey)
+        return if (apiKey.isNullOrBlank()) null else client.fetchModels(url, apiKey)
     }
 }
