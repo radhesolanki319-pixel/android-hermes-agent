@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **97** (lagbhag 47%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **93** (lagbhag 45%) |
+| ✅ HAI (native me ban chuke) | **98** (lagbhag 48%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **92** (lagbhag 45%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **97** | **93** | **15** |
+| **KUL** | **205** | **98** | **92** | **15** |
 
 ---
 
