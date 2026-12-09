@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **103** (lagbhag 50%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **87** (lagbhag 43%) |
+| ✅ HAI (native me ban chuke) | **118** (102 + 16 browser tools — 57% se upar) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **72** (88 - 16 browser tools bane, baaki 72) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -77,10 +77,10 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Fast mode (`agent/fast_mode.py`) — `agent/FastMode.kt` (tier parse, auto/cold window, static tier, route gate, ultrafast, unprovisioned pehchan + mark unavailable; oracle 136 cases — plan/learn samet) + `agent/HermesAgent.kt` wiring (turn shuru me beginTurn, har request par service_tier/speed override, 429 + fast-limit-0 par ek baar normal speed se retry) + `providers/OpenAiClient.kt` (`service_tier` field + fast-limit headers error par). Koi default tier nahi — configure na ho toh fast mode kabhi nahi chalta
 - ✅ Chhote rakshak: repetition guard, empty-response guard, think scrubber, error classifier — `agent/TurnGuards.kt` (asal `repetition_guard.py` / `empty_response_guard.py` / `think_scrubber.py` / `error_classifier.py` ka port: repetition-dominated + runaway pehchan (line/window/periodic) + live stream watch, deterministic-empty pehchan (lagatar 2 khaali, usage se zero-output ya bina-usage no-generation), stateful think scrubber (stream per-delta + poora jawab), FailoverReason taxonomy + status/sandesh/type pipeline; wiring `agent/HermesAgent.kt` me — turn me empty guard, stop-path (16k+) / length-path repetition check, galti ki kisam `TurnResult.errorKind` me; cost-aware budget bekaar hai — app me pricing table nahi; fallback/rotate ke ilaaj abhi sirf natije me darj hote hain)
 - ✅ Session ka title khud banana — `agent/SessionTitleGenerator.kt` + `agent/HermesAgent.kt` wiring (asal `title_generator.py` ke do charan: (1) turant derived title — pehle message ki pehli line, 48 akshar cap, shabd-seema par kata; machine-prefix wale opener par nahi; model bulane se pehle lagta hai, provider na ho toh bhi yahi rehta hai; (2) pehle exchange ke baad background me model upgrade — session ke apne chune provider/model se hi, **koi default model nahi**; asal prompt + JSON parse, 80 akshar cap, 12 shabdo se lamba "jawab-aakaar" output reject, prompt ke example titles ka echo reject, kata hua JSON tukda title nahi banta. Provenance `derived < llm < user` sessions.metadataJson ke `title_source` me — user ka rename kabhi overwrite nahi hota; "Friendly greeting" placeholder derived darje par rehta hai)
-- 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
+- ✅ Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`) — `agent/ToolGuardrails.kt` (loop caps, exact-failure/no-progress blocks, identical-call notice, cycle detection, stub badlav) + `agent/VerifyHooks.kt` (pre-verify nudge gate) + HermesAgent tool-round wiring; ApprovalGate vaise ka vaisa; CI run 48263392043 SUCCESS
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 25, 🔨 3, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 26, 🔨 2, 🚫 1**
 
 ---
 
@@ -394,7 +394,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 25 | 3 | 1 |
+| 1. Agent loop | 29 | 26 | 2 | 1 |
 | 2. Session/State | 13 | 9 | 3 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **103** | **87** | **15** |
+| **KUL** | **205** | **104** | **86** | **15** |
 
 ---
 
