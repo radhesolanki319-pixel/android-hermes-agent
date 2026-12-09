@@ -396,9 +396,6 @@ internal fun validateCronPromptOr400(prompt: String) {
     }
 }
 
-internal fun JsonObject.stringOrNull(key: String): String? =
-    this[key]?.jsonPrimitive?.contentOrNull
-
 internal fun JsonObject.stringListOrNull(key: String): List<String>? {
     val element = this[key] ?: return null
     if (element is JsonNull) return null
