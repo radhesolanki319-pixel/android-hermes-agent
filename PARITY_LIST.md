@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **95** (lagbhag 46%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **95** (lagbhag 46%) |
+| ✅ HAI (native me ban chuke) | **96** (lagbhag 47%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **94** (lagbhag 46%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -69,7 +69,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`)
 - ✅ Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`) — `agent/PlanPrompts.kt` (asal strings akshar-ba-akshar; oracle 136 cases — plan + learn prompts sha-match) + `agent/PlanMode.kt` (mission loop ki wiring: `/plan`/`/learn` trigger — message ke shuru ka token; plan save hone ke baad `clarify` se Execute/Revise/Discard wala approval sawal; bina saaf "Execute the plan" jawab ke amal nahi). Slash commands ka dispatch §11 me aayega — trigger abhi agent ke darwaze par hai
 - ✅ Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`) — `providers/CredentialPool.kt` (4 chunav strategies, 401/429/402 par rotation + cooldown, DEAD keys alag; state fingerprint se, key value kabhi store nahi) + `providers/ProviderKeyStore.kt` multi-key slots + `agent/ModelSelection.kt`/`HermesAgent.kt` wiring; ek key par purana vyavhaar; CI run 48251646315 SUCCESS
-- 🔨 Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath)
+- ✅ Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath) — `providers/AnthropicClient.kt` (Messages API wire: content blocks, tool_use/tool_result badlav, thinking kwargs, cache markers, SSE streaming) + `providers/ApiMode.kt` (resolver ladder) + `agent/ModelSelection.kt` apiMode + HermesAgent route branch; key/model sirf Settings se; CI run 48255955590 SUCCESS
 - 🔨 Codex Responses API wala rasta (`agent/codex_responses_adapter.py`)
 - 🚫 Codex app-server wala rasta — wajah: yeh ek alag desktop binary ko subprocess me chalata hai; woh binary Android par hai hi nahi
 - 🔨 Gemini native adapter (`agent/gemini_native_adapter.py`)
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 21, 🔨 7, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 22, 🔨 6, 🚫 1**
 
 ---
 
@@ -394,7 +394,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 21 | 7 | 1 |
+| 1. Agent loop | 29 | 22 | 6 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **95** | **95** | **15** |
+| **KUL** | **205** | **96** | **94** | **15** |
 
 ---
 
