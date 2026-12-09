@@ -1027,7 +1027,7 @@ fun loadOrMintRoomGrantSecret(dir: File): ByteArray {
         )
     }
     val material = ByteArray(32).also { SecureRandom().nextBytes(it) }
-    val temp = File(dir, ".$ROOM_GRANT_SECRET_FILE.${ProcessHandle.current().pid()}.${UUID.randomUUID().toString().replace("-", "").take(16)}")
+    val temp = File(dir, ".$ROOM_GRANT_SECRET_FILE.${android.os.Process.myPid()}.${UUID.randomUUID().toString().replace("-", "").take(16)}")
     try {
         temp.writeBytes(material)
         if (!temp.renameTo(path)) {
@@ -1071,7 +1071,7 @@ fun loadOrMintInstallId(dir: File): String {
         // Kharab file — dobara mint karo (asal `_read_existing`).
     }
     val fresh = UUID.randomUUID().toString().replace("-", "")
-    val temp = File(dir, ".$INSTALL_ID_FILE.${ProcessHandle.current().pid()}.${UUID.randomUUID().toString().replace("-", "").take(8)}")
+    val temp = File(dir, ".$INSTALL_ID_FILE.${android.os.Process.myPid()}.${UUID.randomUUID().toString().replace("-", "").take(8)}")
     try {
         temp.writeText(fresh, Charsets.UTF_8)
         if (!temp.renameTo(path)) {
