@@ -125,6 +125,12 @@ data class ChatCompletionRequest(
      */
     @SerialName("prompt_cache_key") val promptCacheKey: String? = null,
     /**
+     * OpenAI Priority Processing / Ultrafast (`service_tier`) — §1 fast
+     * mode ka static/bounded override. Null ho toh nahi bheja jata.
+     * Anthropic Fast Mode `speed` nahi — woh `extra_body` me jata hai.
+     */
+    @SerialName("service_tier") val serviceTier: String? = null,
+    /**
      * Per-request extra headers (wire par nahi) — jaise slot-keyed
      * Grok routes par `x-grok-conv-id`. `encodeRequest` istemal nahi
      * karta; request builder lagata hai.
@@ -188,11 +194,23 @@ data class ModelDto(val id: String = "")
 @Serializable
 data class ModelListResponse(val data: List<ModelDto> = emptyList())
 
-/** HTTP ya network ki gadbad — status code ke saath (retry neeti Kadam 3 me). */
+/** HTTP ya network ki gadbad — status code ke saath (retry neeti Kadam 3 me).
+ * `headers`: error response ke headers (lowercase keys) — §1 fast mode
+ * ko 429 par fast-limit headers chahiye hote hain (capacity 0 ki
+ * pehchan); na ho toh khaali map. */
 class OpenAiClientException(
     val statusCode: Int,
-    message: String
+    message: String,
+    val headers: Map<String, String> = emptyMap()
 ) : Exception(message)
+
+/** Fast-mode rate-limit headers (asal `_FAST_LIMIT_HEADERS` — yahi ek
+ * source of truth hai; `agent/FastMode.kt` bhi yahi list istemal karta
+ * hai). 0 ka matlab org ke paas is model ke liye fast capacity nahi. */
+val FAST_MODE_LIMIT_HEADERS: List<String> = listOf(
+    "anthropic-fast-input-tokens-limit",
+    "anthropic-fast-output-tokens-limit"
+)
 
 class OpenAiClient(
     private val okHttp: OkHttpClient = defaultHttpClient(),
@@ -264,7 +282,8 @@ class OpenAiClient(
                 throw OpenAiClientException(
                     response.code,
                     "chat completions failed: HTTP ${response.code} — " +
-                        body.take(ERROR_BODY_PREVIEW_CHARS)
+                        body.take(ERROR_BODY_PREVIEW_CHARS),
+                    fastLimitHeaders(response)
                 )
             }
             json.decodeFromString<ChatCompletionResponse>(body)
@@ -471,11 +490,13 @@ class OpenAiClient(
         val response = okHttp.newCall(httpRequest).execute()
         if (!response.isSuccessful) {
             val body = response.body?.string() ?: ""
+            val headers = fastLimitHeaders(response)
             response.close()
             throw OpenAiClientException(
                 response.code,
                 "chat completions (stream) failed: HTTP ${response.code} — " +
-                    body.take(ERROR_BODY_PREVIEW_CHARS)
+                    body.take(ERROR_BODY_PREVIEW_CHARS),
+                headers
             )
         }
         response.use {
@@ -538,6 +559,7 @@ class OpenAiClient(
         request.temperature?.let { put("temperature", it) }
         request.maxTokens?.let { put("max_tokens", it) }
         request.reasoningEffort?.let { put("reasoning_effort", it) }
+        request.serviceTier?.let { put("service_tier", it) }
         request.extraBody?.let { put("extra_body", it) }
         request.tools?.let { tools ->
             putJsonArray("tools") { for (t in tools) add(toolToJson(t)) }
@@ -602,6 +624,16 @@ class OpenAiClient(
     private fun Request.Builder.applyExtraHeaders(headers: Map<String, String>?): Request.Builder {
         headers?.forEach { (name, value) -> header(name, value) }
         return this
+    }
+
+    /** Error response se fast-limit headers nikaalo (lowercase keys) —
+     * §1 fast mode ki unprovisioned pehchan ke liye (429 par capacity 0). */
+    private fun fastLimitHeaders(response: okhttp3.Response): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (name in FAST_MODE_LIMIT_HEADERS) {
+            response.header(name)?.let { out[name] = it }
+        }
+        return out
     }
 
     companion object {

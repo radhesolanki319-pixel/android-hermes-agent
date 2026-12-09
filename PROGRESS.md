@@ -5,6 +5,101 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~13:55 IST)
+
+- **Is run (2026-12-09 ~13:55 IST) — §1 plan mode + learn prompt AUR fast mode POORE (code):**
+  PARITY_LIST ginati ab **✅ 95, 🔨 95, 🚫 15 — KUL 205**. §1: ✅ 21,
+  🔨 7, 🚫 1 (29); top table + KUL row + §1/§6/§7 rows sab line-ginati
+  se mile (loop ki galat ginati bhi sudhari — neeche dekho).
+  - `agent/PlanPrompts.kt` (naya): asal `agent/plan_prompt.py` +
+    `agent/learn_prompt.py` ka port — `buildPlanPrompt` /
+    `buildLearnPrompt` (strings akshar-ba-akshar; slash dispatch §11
+    me aayega). `agent/PlanMode.kt` mission loop ki wiring hai
+    (is run ke beech usne `PlanPrompts.kt` ko apne commit `f202319`
+    me samet kar `/plan`/`/learn` trigger + clarify approval flow
+    joda — `PlanMode.expand` agent ke darwaze par).
+  - `agent/FastMode.kt` (naya): asal `agent/fast_mode.py` +
+    `hermes_cli/models.py` ke fast-mode hisso ka port — tier parse
+    ("fast"/"on"→priority, "ultrafast", "auto"/"cold"; normal/anjaan
+    shabd → null), auto/cold window (cold sirf pehle turn par),
+    static tier har request par, route gate (sirf first-party endpoint
+    — proxy ko fast params kabhi nahi), ultrafast (sirf gpt-6-astra),
+    unprovisioned pehchan (429 + fast-limit header 0 → model par
+    `speed` band, session bhar) + `FastModeState` (window +
+    unavailable models; test ke liye fake clock).
+  - Wiring: `HermesAgent` ctor param `fastModeConfig` (default null =
+    normal — koi default tier nahi; UI §4 config ke saath aayegi) +
+    turn shuru me `beginTurn` + har request par `service_tier` /
+    `speed` override + 429-unprovisioned par ek baar normal speed se
+    retry (non-streaming aur streaming dono raaste); `providers/
+    OpenAiClient.kt` me `service_tier` field (manual cache-JSON raaste
+    me bhi) + `OpenAiClientException.headers` (fast-limit headers
+    error response se).
+  - ✅ **ASAL CODE SE JAANCH (kotlinc 2.0.20 + Python oracle):**
+    `notes/plan_fast_test/` — `Main.kt` + `oracle.py` (asal
+    functions seedha import — plan/learn prompts, fast_mode,
+    models.py ke fast helpers, model_metadata) — **ORACLE MATCH:
+    136/136 cases Kotlin == asal Python** (plan/learn sha+len,
+    tier parse/exact/word, grok/anthropic/openai eligibility,
+    normalize, route gate 15, codex strip, ultrafast, resolve 10,
+    unprovisioned 8, stateful window/static/unavailable) + **5
+    Kotlin-only checks** (extra_body merge, hasFastSpeed, wire:
+    service_tier + speed encode hote hain). Pakdi hui baatein:
+    static tier asal me build time par `request_overrides` me pin
+    hota hai (oracle wahi karta hai); Kotlin har request par resolve
+    karta hai — model badalne par stale override nahi bhejta.
+  - Khud jaanch: dono nayi files dobara padhi — 5 fidelity sudhaar
+    (normalizeProvider khaali-string, route-gate truthiness,
+    resolve truthiness, bekaar `withoutSpeed` helper hataya,
+    docstring); saari 96 .kt files braces/parens balanced (4
+    purani/loop files ka fark scanner artifact + loop ki adhuri
+    Kanban files hain — meri files saaf); koi TODO baaki nahi; code
+    me koi baked key nahi. **Local full-app compile nahi ho sakta
+    (VM par Gradle daemon nahi chalta — pakki baat); compile ki
+    jaanch CI par hogi jab workflow lagega.**
+  - ⚠️ **MISSION LOOP KI GALAT GINATI PAKDI AUR SUDHAARI:** uske
+    commit `ce9c336` ne tables 92/98/15 likhe, par lines 93/97/15
+    thi (§6 Kanban line uske code commits me ✅ hui thi, table me
+    ginati chhoot gayi). Is run ne tables ko line-ginati se milaya
+    (95/95/15 — meri 2 ✅ samet; §6 row 37/15/5, §7 row 4/8/0 —
+    §7 row ka format bhi galat tha "5✅ | 7🔨"). **Kanban line ✅
+    loop ka daava hai** (uski round me 13 Kanban tool files likhi
+    gayi hain — abhi uncommitted, kuch me braces adhure hain);
+    Muse ne us line ko chhua NAHI — uske round ke aakhir me dobara
+    ginati milani hai.
+  - ⚠️ **TAKRAAV / SWEEP (is run me):** loop ka round (13:10:40
+    IST) mere kaam ke beech chala — usne meri `PlanPrompts.kt` +
+    meri HermesAgent wiring ko apne commit `f202319` me samet liya
+    (uski PlanMode.kt + Goals wiring ke saath). Us waqt HEAD toota
+    hua tha (HermesAgent `FastMode` maang raha tha, `FastMode.kt`
+    untracked thi) — is run ne `FastMode.kt` + `OpenAiClient.kt`
+    (service_tier/headers) ko turant apne commit me daal kar HEAD
+    theek kiya. Seekh: loop ke saath ek hi file par kaam karte hue
+    har run me ginati line-count se dobara milani hai, aur naya code
+    likhte hi commit karna hai.
+  - ⚠️ **HEAD ABHI BHI ADHURA HAI (loop ka hissa baaki):** `f202319`
+    wali HermesAgent.kt `GoalService`/`GoalDecision` maangti hai, jo
+    sirf loop ki untracked `Goals.kt` me hai — uski round abhi chal
+    rahi hai, isliye HEAD compile nahi hoga jab tak woh Goals.kt
+    commit na kare. Yeh loop ke round ke aakhir me theek hoga; is
+    run ne `Goals.kt` ko chhua NAHI.
+  - ⚠️ **LOOP WATCHDOG — VM GYARAHVI baar restart hua:** `uptime`
+    sirf 28 min (07:05 UTC ke aas-paas) — dono loop mare hue mile;
+    isse pehle wale cron run (12:46 IST) ne dono ko 07:16 UTC par
+    dobara chalaya tha (mission bash 2045, 17-loop bash 2047).
+    Is run me dono zinda mile (mission round 12:56:29 IST se,
+    17-loop round 13:01:36 IST se) — dobara chalane ki zaroorat
+    nahi padi. Mission round FreeLLM 502 par fail hua tha (8 routed
+    attempts — rate_limited ×7, auth ×1; Cohere trial key 1000
+    calls/month limit). 17-loop khaali ghum raha hai (uska kaam
+    poora hai — har round ~15s me sirf "sab poora hai"). LOOP-STATUS
+    file me gyarahvi-restart entry likhi.
+  - Agla 🔨: §1 ke order se aage — **Goals system mission loop
+    kar raha hai is waqt** (`Goals.kt` uske round me hai — us file
+    ko haath nahi lagana); uske baad Anthropic-native api_mode,
+    Codex Responses, Gemini native, Bedrock/Vertex, tool guardrails,
+    LLM middleware. Kanban/browser tools bhi loop ke round me hain.
+
 ## Haal (2026-12-09 ~12:25 IST)
 
 - **Is run (2026-12-09 ~12:25 IST) — §1 prompt caching POORA (code):**
@@ -1446,3 +1541,17 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
   call par temp files pakadna) §1 hooks wale hisse ke saath baaki.
   Kul 36 tools; PARITY_LIST ✅ 77 / 🔨 114 / 🚫 15 — line-ginati
   se milayi (78/115/16 minus 3 legend).
+
+- 2026-12-09 subah–dopahar — 77 se 86 (9 hisse, raat + subah ke runs):
+  §6a video_analyze (9775777), §1 streaming + §8 server SSE (d43ae21),
+  §1 Tier 2 compression (9f6fd10), §1 chhote rakshak — repetition/empty/
+  think-scrubber/error-classifier (dd1c779), §1 native compaction (5388a63),
+  §1 micro-compaction (44c13df, oracle 49/49; mission-loop collision repair),
+  §1 prompt caching (ae357a3, oracle 117/117), §6a video_generate family +
+  xai_video_edit/extend (7426d01, CI 48246463155 SUCCESS).
+  PARITY_LIST ✅ 86 / 🔨 104 / 🚫 15 — line-ginati se milayi
+  (87/105/16 raw minus 3 legend). Gati order (user, 12:08 IST — 'abhi tak
+  83-84 par hi atki ho'): cron ab har 1 ghante, har run me 2-3 hisse; 2 extra
+  workers se video_generate + prompt caching bane. Dono Claude Code loop
+  zinda — mission loop ka naya round 12:24 IST se Kanban par (uncommitted
+  KanbanShowTool.kt). User ko update nahi bheja (205 pure hone par hi).

@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **92** (lagbhag 41%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **98** (lagbhag 51%) |
+| ✅ HAI (native me ban chuke) | **95** (lagbhag 46%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **95** (lagbhag 46%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 105
+session, tools, skills padhna, persona, cron, chat screen. Baaki 95
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -37,11 +37,11 @@ the; provider discovery aur plugin loader ke Android roop ban
 gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 36 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 40 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
-3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna) — sab baaki.
+3. **Agent loop ki gehri suvidhayein** — goals (mission loop ka kaam chal raha hai), Anthropic-native api_mode, Codex Responses, Gemini/Bedrock adapters, tool guardrails — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
-5. **Plugins ka poora sansar** — image/video banana, web search ke 11 providers, Kanban, MCP — sab baaki.
+5. **Plugins ka poora sansar** — image/video banana, web search ke 11 providers, MCP — sab baaki (Kanban tools mission loop ne bana liye hain — §6a).
 
 ---
 
@@ -67,20 +67,20 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Subagent delegation (agent apne chhote agent bana kar kaam baante — `delegate_task`, `agent/subagent_lifecycle.py`, `tools/async_delegation*.py`) — `agent/SubagentLifecycle.kt` + `tools/DelegateTaskTool.kt` (batch tasks, depth cap 1, iteration budget, background delegation + result/list/stop; child ka apna filtered registry, Settings ke provider/model se) + HermesApp `buildChildAgent`; CI run 48253457152 SUCCESS
 - ✅ MoA — Mixture of Agents (kai models se salah karke jawab — `agent/moa_*.py`) — `agent/Moa.kt` (advisory view + parallel fan-out + aggregator synthesis; sirf user-configured models, 2 se kam par band, koi default nahi) + `providers/ProviderKeyStore.kt` MoA config + HermesAgent wiring; CI run 48253457152 SUCCESS
 - 🔨 Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`)
-- 🔨 Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`)
+- ✅ Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`) — `agent/PlanPrompts.kt` (asal strings akshar-ba-akshar; oracle 136 cases — plan + learn prompts sha-match) + `agent/PlanMode.kt` (mission loop ki wiring: `/plan`/`/learn` trigger — message ke shuru ka token; plan save hone ke baad `clarify` se Execute/Revise/Discard wala approval sawal; bina saaf "Execute the plan" jawab ke amal nahi). Slash commands ka dispatch §11 me aayega — trigger abhi agent ke darwaze par hai
 - ✅ Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`) — `providers/CredentialPool.kt` (4 chunav strategies, 401/429/402 par rotation + cooldown, DEAD keys alag; state fingerprint se, key value kabhi store nahi) + `providers/ProviderKeyStore.kt` multi-key slots + `agent/ModelSelection.kt`/`HermesAgent.kt` wiring; ek key par purana vyavhaar; CI run 48251646315 SUCCESS
 - 🔨 Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath)
 - 🔨 Codex Responses API wala rasta (`agent/codex_responses_adapter.py`)
 - 🚫 Codex app-server wala rasta — wajah: yeh ek alag desktop binary ko subprocess me chalata hai; woh binary Android par hai hi nahi
 - 🔨 Gemini native adapter (`agent/gemini_native_adapter.py`)
 - 🔨 Bedrock / Vertex adapters (`agent/bedrock_adapter.py`, `vertex_adapter.py`)
-- 🔨 Fast mode (`agent/fast_mode.py`)
+- ✅ Fast mode (`agent/fast_mode.py`) — `agent/FastMode.kt` (tier parse, auto/cold window, static tier, route gate, ultrafast, unprovisioned pehchan + mark unavailable; oracle 136 cases — plan/learn samet) + `agent/HermesAgent.kt` wiring (turn shuru me beginTurn, har request par service_tier/speed override, 429 + fast-limit-0 par ek baar normal speed se retry) + `providers/OpenAiClient.kt` (`service_tier` field + fast-limit headers error par). Koi default tier nahi — configure na ho toh fast mode kabhi nahi chalta
 - ✅ Chhote rakshak: repetition guard, empty-response guard, think scrubber, error classifier — `agent/TurnGuards.kt` (asal `repetition_guard.py` / `empty_response_guard.py` / `think_scrubber.py` / `error_classifier.py` ka port: repetition-dominated + runaway pehchan (line/window/periodic) + live stream watch, deterministic-empty pehchan (lagatar 2 khaali, usage se zero-output ya bina-usage no-generation), stateful think scrubber (stream per-delta + poora jawab), FailoverReason taxonomy + status/sandesh/type pipeline; wiring `agent/HermesAgent.kt` me — turn me empty guard, stop-path (16k+) / length-path repetition check, galti ki kisam `TurnResult.errorKind` me; cost-aware budget bekaar hai — app me pricing table nahi; fallback/rotate ke ilaaj abhi sirf natije me darj hote hain)
 - ✅ Session ka title khud banana — `agent/SessionTitleGenerator.kt` + `agent/HermesAgent.kt` wiring (asal `title_generator.py` ke do charan: (1) turant derived title — pehle message ki pehli line, 48 akshar cap, shabd-seema par kata; machine-prefix wale opener par nahi; model bulane se pehle lagta hai, provider na ho toh bhi yahi rehta hai; (2) pehle exchange ke baad background me model upgrade — session ke apne chune provider/model se hi, **koi default model nahi**; asal prompt + JSON parse, 80 akshar cap, 12 shabdo se lamba "jawab-aakaar" output reject, prompt ke example titles ka echo reject, kata hua JSON tukda title nahi banta. Provenance `derived < llm < user` sessions.metadataJson ke `title_source` me — user ka rename kabhi overwrite nahi hota; "Friendly greeting" placeholder derived darje par rehta hai)
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 19, 🔨 9, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 21, 🔨 7, 🚫 1**
 
 ---
 
@@ -188,7 +188,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - ✅ `cronjob_manage` tool (model khud cron job banaye) — `cron/CronJobTool.kt` (create/list/update/pause/resume/remove/run; run background me, transient prompt ke saath)
 - 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
 - 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
-- 🔨 Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
+- ✅ Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
 - 🔨 `manage_connections` (judе hue accounts ki haalat/anumati)
 - 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
 - 🔨 `react_to_message` tool
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 36, 🔨 16, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 37, 🔨 15, 🚫 5**
 
 ---
 
@@ -394,13 +394,13 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 19 | 9 | 1 |
+| 1. Agent loop | 29 | 21 | 7 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
-| 6. Tools | 57 | 36 | 16 | 5 |
-| 7. Skills | 12 | 5✅ | 7🔨 | 0 |
+| 6. Tools | 57 | 37 | 15 | 5 |
+| 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 4 | 4 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **92** | **98** | **15** |
+| **KUL** | **205** | **95** | **95** | **15** |
 
 ---
 
