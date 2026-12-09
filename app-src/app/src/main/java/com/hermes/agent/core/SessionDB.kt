@@ -169,6 +169,32 @@ interface SessionDao {
     @Query("SELECT * FROM messages WHERE id = :id")
     suspend fun getMessageById(id: Long): MessageEntity?
 
+    /**
+     * react_to_message: sabse taaza active role-message ki row id —
+     * `offset` peeche ke user turn par le jata hai (asal
+     * `latest_message_row_id`: khaali content wali rows nahi gini
+     * jaati, taaki "latest message" kabhi adrishya bubble na bane).
+     */
+    @Query(
+        "SELECT id FROM messages WHERE sessionId = :sessionId AND role = :role " +
+            "AND active = 1 AND content IS NOT NULL AND TRIM(content) != '' " +
+            "ORDER BY id DESC LIMIT 1 OFFSET :offset"
+    )
+    suspend fun latestMessageRowId(sessionId: String, role: String, offset: Int): Long?
+
+    /** react_to_message: active message ka role (row is session me ho toh). */
+    @Query("SELECT role FROM messages WHERE id = :rowId AND sessionId = :sessionId AND active = 1")
+    suspend fun getMessageRole(sessionId: String, rowId: Long): String?
+
+    /**
+     * react_to_message: ek message ka metadataJson badlo — reactions
+     * `display_metadata` ke andar `"reactions"` key me rehte hain
+     * (SessionTimeline wahi padhta hai). Entity change nahi, isliye
+     * Room version bump nahi chahiye.
+     */
+    @Query("UPDATE messages SET metadataJson = :metadataJson WHERE id = :rowId")
+    suspend fun updateMessageMetadata(rowId: Long, metadataJson: String)
+
     /** Saare rows — export (`include_inactive`) aur rewind ke hisaab ke liye. */
     @Query("SELECT * FROM messages WHERE sessionId = :sessionId ORDER BY timestamp ASC, id ASC")
     suspend fun getMessagesIncludingInactive(sessionId: String): List<MessageEntity>

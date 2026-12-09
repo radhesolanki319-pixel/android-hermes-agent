@@ -9,7 +9,10 @@ import com.hermes.agent.providers.FunctionDefinitionDto
 import com.hermes.agent.providers.ToolDefinitionDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import java.io.File
 
 /**
@@ -48,6 +51,19 @@ interface ToolHandler {
 
     /** Phone par yeh tool asal me uplabdh hai ya nahi (asal check_fn). */
     fun isAvailable(): Boolean
+
+    /**
+     * Is handler ko dispatch ka sessionId args me chahiye (default
+     * false). Session-scoped tools (jaise `react_to_message`, jise
+     * pata hona chahiye kis conversation par react karna hai) yeh
+     * true karte hain — dispatch tab args me `"session_id"` jod
+     * deta hai (na ho toh; model ne de diya ho toh wahi rehta hai).
+     * Asal me session key ambient env (`HERMES_SESSION_KEY`) se
+     * milti thi; Android me dispatch ke paas wahi sessionId hota
+     * hai (HermesAgent.runToolCall se).
+     */
+    val needsSessionId: Boolean
+        get() = false
 
     /** Asal kaam — local chalega. Args JSON string me aayenge. */
     suspend fun execute(argsJson: String): String
@@ -253,7 +269,23 @@ class ToolRegistry(
             }
         }
         return try {
-            handler.execute(argsJson)
+            // Session-scoped handler: dispatch ka sessionId args me
+            // jodo (na ho toh) — handler ko conversation ka pata
+            // chale (react_to_message jaisi tools ke liye).
+            var executeArgsJson = argsJson
+            if (handler.needsSessionId && sessionId.isNotBlank()) {
+                val parsed = ToolJson.parseArgs(argsJson)
+                if (parsed["session_id"] == null) {
+                    executeArgsJson = Json.Default.encodeToString(
+                        JsonObject.serializer(),
+                        buildJsonObject {
+                            for ((key, value) in parsed) put(key, value)
+                            put("session_id", sessionId)
+                        }
+                    )
+                }
+            }
+            handler.execute(executeArgsJson)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

@@ -1343,6 +1343,10 @@ class ToolCallTool(
     )
     override val toolsets: Set<String> = emptySet()
     override fun isAvailable(): Boolean = true
+    // Session-scoped inner tools (react_to_message) ko sessionId
+    // chahiye — dispatch ne tool_call ke args me joda ho toh aage
+    // badhao (asal me session key ambient env se milti thi).
+    override val needsSessionId: Boolean = true
     override suspend fun execute(argsJson: String): String {
         val args = ToolJson.parseArgs(argsJson)
         val (name, callArgsJson, err) =
@@ -1353,6 +1357,7 @@ class ToolCallTool(
         val callArgs = ToolJson.parseArgs(callArgsJson!!)
         val probeErr = ToolSearch.validateDeferredCallArgs(name!!, callArgs, registry)
         if (probeErr != null) return probeErr
-        return registry.dispatch(name, callArgsJson)
+        val sessionId = with(ToolJson) { args.string("session_id") } ?: ""
+        return registry.dispatch(name, callArgsJson, sessionId = sessionId)
     }
 }

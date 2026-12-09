@@ -91,6 +91,16 @@ object Toolsets {
     const val DELEGATION = "delegation"
 
     /**
+     * Desktop GUI wale auzaar (`react_to_message` — PARITY_LIST §6a;
+     * asal toolset naam bhi `desktop_ui` hai). Asal me yeh toolset
+     * sirf GUI sessions me judta hai (`_load_enabled_toolsets`) —
+     * Android roop me app ki chat screen hi GUI surface hai, isliye
+     * yeh API_SERVER me hai (tools/AGENTS.md: surface capability
+     * session ki property hai — yaha session hamesha app chat hai).
+     */
+    const val DESKTOP_UI = "desktop_ui"
+
+    /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
      * ka Kotlin roop. Abhi saare band toolsets; BAAD ME yaha se
@@ -141,9 +151,12 @@ object Toolsets {
      * PARITY_LIST §6a (feishu): `feishu_doc` aur `feishu_drive` bhi
      * yaha hain — model Feishu document padhe aur us par comments
      * dekhe/jawaab de (Feishu app credentials hone par).
+     * PARITY_LIST §6a (`react_to_message`): `desktop_ui` bhi yaha
+     * hai — model user ke message par emoji reaction laga sake
+     * (opt-in, `appearance.message_reactions` — default off).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI)
 }

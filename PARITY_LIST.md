@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **129** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **61** |
+| ✅ HAI (native me ban chuke) | **130** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **60** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 61
+session, tools, skills padhna, persona, cron, chat screen. Baaki 60
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -191,7 +191,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - ✅ Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
 - 🔨 `manage_connections` (judе hue accounts ki haalat/anumati)
 - 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
-- 🔨 `react_to_message` tool
+- ✅ `react_to_message` tool — `tools/ReactToMessageTool.kt` + `tools/SessionDaoReactionStore.kt` (asal `tools/react_to_message_tool.py` ka port: reactions message ke `display_metadata` me `"reactions"` key ke neeche — tapback: ek author = ek reaction, wahi emoji dobara = clear, khaali = clear; default = sabse taaza user message, `messages_back` peeche; `latestMessageRowId`/`getMessageRole`/metadata update DAO me — entity change nahi, Room bump nahi; `needsSessionId` — dispatch args me `session_id` jodta hai, `tool_call` bridge se bhi aage badhta hai; `DESKTOP_UI` toolset — API_SERVER me; opt-in `appearance.message_reactions` default off) + `core/SessionDB.kt` (3 DAO methods) + `tools/ToolRegistry.kt` (`needsSessionId` + injection) + `tools/Toolsets.kt` + `HermesApp` wiring + `notes/react_to_message_test/` (oracle 18/18 CASE + 6 kt checks — MATCH; tool_search oracle dobara 396/396 MATCH) — ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi nahi bana (persist + JSON return hi core hai; asal ka `message.reaction` emit bhi optional hai)
 - 🔨 Discord tools (`discord`, `discord_admin` toolsets)
 - ✅ Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); CI 48303832633 SUCCESS
 - 🔨 Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 42, 🔨 10, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 43, 🔨 9, 🚫 5**
 
 ---
 

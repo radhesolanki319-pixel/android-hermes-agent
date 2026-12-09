@@ -489,6 +489,12 @@ class HermesApp : Application() {
             registry.register(XaiVideoExtendTool(providerKeyStore, providerConfigStore))
             registry.register(XSearchTool(providerKeyStore, providerConfigStore))
             registry.registerAll(FeishuTools.all(FeishuClient(providerKeyStore)))
+            registry.register(
+                ReactToMessageTool(
+                    SessionDaoReactionStore(sessionDb.sessionDao()),
+                    isEnabled = { hermesConfig.getBoolean("appearance.message_reactions", false) }
+                )
+            )
             // Kanban tools — stub implementation (full TODO list + database backing coming)
             registry.register(KanbanShowTool())
             // Delegation — PARITY_LIST §1: child agent factory

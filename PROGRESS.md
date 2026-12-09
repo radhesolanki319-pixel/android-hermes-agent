@@ -7,9 +7,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 
 ## Haal (2026-12-09 ~18:35 IST)
 
-- **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + tool search ✅ flip (128/205):**
-  PARITY_LIST ginati ab **✅ 128, 🔨 62, 🚫 15 — KUL 205** (line-ginati se
-  jaancha: grep 129/63/16 minus 3 legend lines).
+- **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + tool search ✅ flip (128/205) + react_to_message ✅ flip (130/205):**
+  PARITY_LIST ginati ab **✅ 130, 🔨 60, 🚫 15 — KUL 205** (line-ginati se
+  jaancha: grep 131/61/16 minus 3 legend lines).
   - **Watchdog — VM restart NAHI hua** (uptime 4:07, boot ~08:33 UTC —
     13th restart hi); **mission loop PHIR MARA mila** (aakhri ROUND START
     12:38:46 UTC, ROUND END nahi, koi process nahi — usse pehle wala
@@ -55,20 +55,21 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
     (compile-broken — uski apni in-flight galti, meri nahi); §7 Curator
     worker chal raha hai; browser tools (18) + skills seeding uske
     hisse — uski lines usi ko flip karni hain.
-  - **Agla: `react_to_message` (§6a, line 194)** — design taiyaar: asal
-    `tools/react_to_message_tool.py` (119 lines) reactions ko message ke
-    `display_metadata` JSON me `"reactions"` key ke neeche rakhta hai
-    (ek author = ek reaction, wahi emoji dobara = clear, khaali = clear;
-    `latest_message_row_id` role=user + offset; `message.reaction` emit
-    optional — na mile toh galti nahi). Android roop: pure
-    `MessageReactions` logic + `tools/ReactToMessageTool.kt` + DAO
-    (`latestMessageRowId`/`getMessageRole`/metadata update — entity
-    change nahi, Room version bump nahi) + `ToolHandler` par
-    `needsSessionId` (dispatch ke paas sessionId hai, handlers ko args
-    me inject hoga) + `DESKTOP_UI` toolset (`Toolsets.kt`, API_SERVER me)
-    + `isAvailable()` = `appearance.message_reactions` (default off —
-    asal default False jaisa). ChatActivity me reaction dikhana abhi
-    nahi — follow-up, blocking nahi (persist + JSON return hi core hai).
+  - **Agla: `react_to_message` (§6a, line 194) — ✅ HO GAYA (is run me, 130/205):**
+    `tools/ReactToMessageTool.kt` + `tools/SessionDaoReactionStore.kt` +
+    DAO (`latestMessageRowId`/`getMessageRole`/`updateMessageMetadata` —
+    entity change nahi, Room bump nahi) + `ToolHandler.needsSessionId`
+    (dispatch args me `session_id` jodta hai; `ToolCallTool` bhi aage
+    badhata hai) + `DESKTOP_UI` toolset (API_SERVER + ALL me) +
+    `appearance.message_reactions` opt-in (default off) + HermesApp wiring.
+    Oracle `notes/react_to_message_test/` — asal Python tool + asal
+    SessionDB vs Kotlin: **18/18 CASE MATCH + 6 kt checks** (registry
+    injection, tool_call forwarding, toolsets, schema). Tool-search oracle
+    dobara chalaya (ToolCallTool badlav ke baad) — **396/396 MATCH**,
+    no regression. ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi
+    nahi bana (persist + JSON return hi core hai).
+  - Agla: `send_message` (§6a) / `manage_connections` / Yuanbao tools —
+    §6a me ab 9 🔨 bache hain (browser 18 ek line me, MCP §13 alag).
   - User ko koi update nahi bheji (205 pure hone par hi).
 
 ## Haal (2026-12-09 ~18:00 IST)
@@ -1934,3 +1935,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-09 ~18:30 IST — Feishu flip + table sync (127/205)
 - Cron ke Feishu tools commit ki CI 48303832633 SUCCESS par §6 Feishu line flip: **127 ✅ / 63 🔨 / 15 🚫** (poora section-wise line-count jaancha; §4/§5/§6 ke purane ilaaka-ginati footers bhi sync kiye).
 - Chain: §7 Curator worker chal raha hai.
+
+## 2026-12-09 ~18:55 IST — Curator flip + PARITY copy-sync sudhaar (129/205)
+- Curator CI 48310184821 SUCCESS par flip: **129 ✅ / 61 🔨 / 15 🚫 = 205** (line-count jaancha).
+- ⚠️ Copy-sync gadbad mili aur theek ki: own-app-lab wali PARITY copy me ek duplicate item line ("ProviderRegistry.list — 38 profiles register") ghus gayi thi, kul 206 dikh raha tha aur teeno ginatiyaan alag thi. Repo copy (128/62/15, tool-search flip samet) ko sach maan kar dono copies ek ki, saari tables/footers parse-truth se sync kiye.
+- §5 profiles sthiti (dobara jaanchi): HEAD ke bundledProfiles me **9** registered; loop ke working tree me **33** ki list likhi hai par commit nahi hui, aur **25 provider files untracked** hain. Loop ka "38 register" daawa abhi repo me sach nahi hai. "Baaki 38 profiles" ✅ line tabhi pakki hogi jab loop woh registration commit kare aur CI green ho — warna un-flip hoga.
