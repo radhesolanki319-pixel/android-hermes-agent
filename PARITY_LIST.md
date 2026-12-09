@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **112** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **78** |
+| ✅ HAI (native me ban chuke) | **129** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **61** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -115,10 +115,10 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Holographic memory provider (apna bada store + khoj — `plugins/memory/holographic/`) — `memory/holographic/` 7 files (HRR algebra numpy-parity, apna SQLite store + FTS5, retriever, fact_store/fact_feedback tools, MemoryProvider plugin; 18/18 + 15/15 harness) + HermesApp wiring; CI run 48271628108 SUCCESS
 - ✅ ByteRover memory provider (cloud) — API se ban sakta hai; BrvCliClient + provider + schemas + plugin + tools built; 34/34 + 6/6 harness; HermesApp + ProviderKeyStore wired
 - ✅ RetainDB memory provider (cloud) — `memory/retaindb/` 6 files (asal cloud HTTP API ka poora port: OkHttp client + saari routes/fallbacks, write-behind SQLite queue, 10 tools, plugin; key sirf Keystore se; 64/64 harness) + HermesApp wiring; CI run 48274955123 SUCCESS
-- 🔨 Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa)
+- ✅ Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa) — `memory/EgressRedaction.kt` (asal `redact.py` engine: 56 vendor patterns, vault scrub, fence stripping, streaming scrubber, fail-closed; 77/77 harness) + MemoryManager sync/write seema wiring + provider tool adapters; CI run 48277499376 SUCCESS
 - 🔨 Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`)
 
-**Ilaaka ginati: 11 hisse — ✅ 9, 🔨 2, 🚫 0**
+**Ilaaka ginati: 11 hisse — ✅ 10, 🔨 1, 🚫 0**
 
 ---
 
@@ -396,7 +396,7 @@ jisse app khud baat karti hai.
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 28 | 0 | 1 |
 | 2. Session/State | 13 | 11 | 1 | 1 |
-| 3. Memory | 11 | 9 | 2 | 0 |
+| 3. Memory | 11 | 10 | 1 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 7 | 2 | 0 |
 | 6. Tools | 57 | 37 | 15 | 5 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **112** | **78** | **15** |
+| **KUL** | **205** | **113** | **77** | **15** |
 
 ---
 
