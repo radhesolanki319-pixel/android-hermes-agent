@@ -61,6 +61,15 @@ class SkillManager(private val skillsRoot: File) {
     private var cached: SkillIndex? = null
     private var cachedFingerprint: String? = null
 
+    /**
+     * Skill usage ka hisaab (`.usage.json`) — isi skills root par।
+     * HermesApp ka apna instance bhi yahi file khata hai; store ke
+     * andar lock file-wise sajha hai (asal flock), isliye do
+     * instance surakshit hain। Tools (skill_view / skill_manage)
+     * telemetry yahi se lagate hain।
+     */
+    val usageStore: SkillUsageStore by lazy { SkillUsageStore(skillsRoot) }
+
     init {
         // Folder na ho toh banao — pehli baar khaali index milega.
         skillsRoot.mkdirs()
@@ -82,14 +91,20 @@ class SkillManager(private val skillsRoot: File) {
         index
     }
 
+    /**
+     * Naam se skill dhundo — pehle exact, phir case-insensitive
+     * (asal skill_view ka canonical naam yahi se milta hai;
+     * usage telemetry bhi isi naam par lagti hai)।
+     */
+    suspend fun findSkill(name: String): Skill? {
+        val index = loadIndex()
+        return index.skills.firstOrNull { it.name == name }
+            ?: index.skills.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    }
+
     /** Ek skill ki poori SKILL.md — naam na mile toh null. */
     suspend fun view(name: String): String? {
-        val index = loadIndex()
-        // Pehle exact naam, phir case-insensitive (asal skill_view
-        // exact naam mangta hai; yeh sirf halki madad hai).
-        val skill = index.skills.firstOrNull { it.name == name }
-            ?: index.skills.firstOrNull { it.name.equals(name, ignoreCase = true) }
-            ?: return null
+        val skill = findSkill(name) ?: return null
         return withContext(Dispatchers.IO) { readCapped(File(skill.path)) }
     }
 

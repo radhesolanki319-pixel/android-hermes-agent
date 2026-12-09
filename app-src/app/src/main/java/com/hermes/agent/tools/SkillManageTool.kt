@@ -3,6 +3,7 @@ package com.hermes.agent.tools
 import com.hermes.agent.config.HermesConfig
 import com.hermes.agent.skills.LintFinding
 import com.hermes.agent.skills.SkillManager
+import com.hermes.agent.skills.SkillProvenance
 import com.hermes.agent.skills.SkillSecurityScan
 import com.hermes.agent.tools.ToolHandler
 import com.hermes.agent.tools.ToolJson
@@ -119,6 +120,34 @@ class SkillManageTool(
     }
 
     /**
+     * Usage telemetry — asal `skill_manager_tool.py` ke aakhir ki
+     * best-effort likhai, hu-ba-hu wahi naksha:
+     * - `create` → pehchan darj (`record_created`): background-review
+     *   fork ne banayi ho toh `created_by = "agent"`, warna "learn"।
+     * - `patch` / `edit` / `write_file` / `remove_file` → `bump_patch`।
+     * - `delete` → `forget`: asal sirf hard delete par bhulta hai
+     *   (archive wala record STATE_ARCHIVED bankar rehta hai); is
+     *   tool ka delete hamesha hard hai, isiliye hamesha forget।
+     * Galti jawab ko kabhi nahi rokti (asal bhi suppress karta hai;
+     * store khud bhi fail nahi karta)।
+     */
+    private suspend fun recordUsageAfter(action: String, name: String) {
+        try {
+            when (action) {
+                "create" -> skillManager.usageStore.recordCreated(
+                    name,
+                    agentCreated = SkillProvenance.isBackgroundReview()
+                )
+                "edit", "patch", "write_file", "remove_file" ->
+                    skillManager.usageStore.bumpPatch(name)
+                "delete" -> skillManager.usageStore.forget(name)
+            }
+        } catch (e: Exception) {
+            // chup — telemetry kaam ko nahi rok sakti
+        }
+    }
+
+    /**
      * Skill name diya gaye name se uska directory dhundne ke liye.
      */
     private fun findSkillDirectory(name: String): File? {
@@ -132,10 +161,13 @@ class SkillManageTool(
             if (skillDir.isDirectory) return skillDir
         }
 
-        // Phir root ke neeche seedha search
+        // Phir root ke neeche seedha search — skill root par hi
+        // ho toh uski apni directory (pehle yaha galti se root ka
+        // parent laut raha tha, jisse root wali skills par
+        // patch/edit/write_file galat jagah chale jate the)।
         val skillFile = File(skillsRoot, "$name/SKILL.md")
         if (skillFile.isFile) {
-            return skillsRoot.getParentFile() // return root
+            return File(skillsRoot, name)
         }
 
         return null
@@ -275,6 +307,9 @@ class SkillManageTool(
                         // `_attach_lint_findings`) — blocker nahi.
                         val lint = SkillSecurityScan.lintWarnings(skillFile)
 
+                        // Usage telemetry: nayi skill ki pehchan darj.
+                        recordUsageAfter("create", name)
+
                         // Return success with details
                         ToolJson.ok {
                             put("success", true)
@@ -326,6 +361,9 @@ class SkillManageTool(
                             skillFile.writeText(originalContent)
                             return ToolJson.error(scanError)
                         }
+
+                        // Usage telemetry: badlav ka patch counter.
+                        recordUsageAfter("edit", name)
 
                         // Return success with details
                         ToolJson.ok {
@@ -401,6 +439,9 @@ class SkillManageTool(
                         // (asal ki `before=` wali chhaant).
                         val lint = SkillSecurityScan.lintWarnings(skillFile, beforeContent)
 
+                        // Usage telemetry: badlav ka patch counter.
+                        recordUsageAfter("patch", name)
+
                         // Return success with details
                         ToolJson.ok {
                             put("success", true)
@@ -443,6 +484,10 @@ class SkillManageTool(
 
                         // Delete the skill directory recursively
                         deleteRecursively(skillDir)
+
+                        // Usage telemetry: hard delete par record
+                        // bhi bhula do (asal `forget`)।
+                        recordUsageAfter("delete", name)
 
                         // Return success with details
                         ToolJson.ok {
@@ -504,6 +549,9 @@ class SkillManageTool(
                         // jodta hai (bina `before` ke).
                         val lint = SkillSecurityScan.lintWarnings(File(skillDir, "SKILL.md"))
 
+                        // Usage telemetry: badlav ka patch counter.
+                        recordUsageAfter("write_file", name)
+
                         // Return success with details
                         ToolJson.ok {
                             put("success", true)
@@ -543,6 +591,9 @@ class SkillManageTool(
 
                         // Delete the file
                         if (file.delete()) {
+                            // Usage telemetry: badlav ka patch counter.
+                            recordUsageAfter("remove_file", name)
+
                             ToolJson.ok {
                                 put("success", true)
                                 put("action", "remove_file")

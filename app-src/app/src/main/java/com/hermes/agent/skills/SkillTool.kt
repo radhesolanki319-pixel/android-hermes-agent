@@ -18,6 +18,14 @@ import kotlinx.serialization.json.put
  * Skill likhna (create/edit/patch/delete) yaha NAHI hai — woh BAAD ME
  * hai, user ki saaf anumati ke baad (FINAL_PLAN §2, notes/skills §5).
  * Isiliye is tool ka ek hi kaam hai: padhna.
+ *
+ * Usage telemetry (asal `_skill_view_with_bump`): safal view par
+ * `bump_view` + `bump_use` dono lagte hain — dekhna hi skill ko
+ * kaam ke liye load karna hai, isiliye woh use bhi gina jata hai
+ * (curator ka stale timer `last_used_at` par chalta hai)। Naam
+ * canonical (index wala) lagta hai, maanga hua nahi। Asal ka
+ * repeat-view dedup stub yaha NAHI hai — woh task/session ki
+ * pehchan mangta hai jo tool ke paas abhi nahi aati।
  */
 class SkillTool(private val skillManager: SkillManager) : ToolHandler {
 
@@ -61,6 +69,16 @@ class SkillTool(private val skillManager: SkillManager) : ToolHandler {
         } ?: return ToolJson.error(
             "galti: skill '$skillName' nahi mili — <available_skills> me se ek naam do"
         )
+        // Safal view ki telemetry — asal ki tarah best-effort:
+        // galti ho toh bhi jawab nahi rukta (store khud bhi
+        // kabhi fail nahi karta)।
+        try {
+            val resolvedName = skillManager.findSkill(skillName)?.name ?: skillName
+            skillManager.usageStore.bumpView(resolvedName)
+            skillManager.usageStore.bumpUse(resolvedName)
+        } catch (e: Exception) {
+            // chup — telemetry jawab ko nahi rok sakti
+        }
         return ToolJson.ok {
             put("name", skillName)
             put("content", content)

@@ -27,8 +27,12 @@ import java.time.Instant
  * taaki kal ko curator (§7) aaye toh wahi file padh sake.
  *
  * Farak (Android ke hisaab se, jaan-boojh kar):
- * - Python ka cross-process `flock` yaha ek coroutine Mutex hai —
- *   ek-process app me kaafi hai (FINAL_PLAN §3c).
+ * - Python ka cross-process `flock` yaha path-wise SAJHA coroutine
+ *   Mutex hai (companion me canonical path se) — app me is store
+ *   ke kai instance bante hain (HermesApp ka apna, SkillManager
+ *   ke andar wala), aur asal flock ki tarah lock file par hai,
+ *   instance par nahi; warna do instance ek dusre ki likhai
+ *   kaat sakte the।
  * - Curator wali eligibility jaanch (hub/bundled/external/
  *   protected-builtin) yaha NAHI hai — Android par abhi saari
  *   skills profile folder ki local skills hain; woh jaanch
@@ -63,7 +67,9 @@ data class SkillUsageRecord(
 class SkillUsageStore(private val skillsRoot: File) {
 
     private val usageFile: File = File(skillsRoot, USAGE_FILE)
-    private val lock = Mutex()
+
+    /** Asal flock ka roop — is file ke saare instance ek hi lock sajha karte hain। */
+    private val lock: Mutex = lockFor(usageFile)
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -200,6 +206,17 @@ class SkillUsageStore(private val skillsRoot: File) {
         }
     }
 
+    /**
+     * Skill ko curator ki dekh-rekh me daalo — asal
+     * `mark_agent_created`: sirf `created_by = "agent"` lagta
+     * hai, record reset NAHI hota। Asal me yeh curation-gated
+     * `_set_field` se likhta hai; yaha gate nahi hai (upar ki
+     * note dekho — baaki lifecycle likhaiyon ki tarah)।
+     */
+    suspend fun markAgentCreated(skillName: String) {
+        mutate(skillName) { rec -> rec.copy(createdBy = "agent") }
+    }
+
     /** Lifecycle state badlo — asal `set_state` (galat state par no-op)। */
     suspend fun setState(skillName: String, state: String): Boolean {
         if (state !in VALID_STATES) return false
@@ -309,5 +326,21 @@ class SkillUsageStore(private val skillsRoot: File) {
         fun emptyRecord(): SkillUsageRecord = SkillUsageRecord(createdAt = nowIso())
 
         private fun nonNegative(value: Int): Int = if (value < 0) 0 else value
+
+        /**
+         * Usage file ke hisaab se sajha lock (asal flock ka roop) —
+         * canonical path kunji hai, taaki ek hi `.usage.json` ke
+         * saare store instance ek hi kram me likhein।
+         */
+        private val fileLocks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+        private fun lockFor(file: File): Mutex {
+            val key = try {
+                file.canonicalPath
+            } catch (e: Exception) {
+                file.absolutePath
+            }
+            return fileLocks.getOrPut(key) { Mutex() }
+        }
     }
 }
