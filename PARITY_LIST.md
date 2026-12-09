@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **131** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **59** |
+| ✅ HAI (native me ban chuke) | **132** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **58** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 59
+session, tools, skills padhna, persona, cron, chat screen. Baaki 58
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -37,7 +37,7 @@ the; provider discovery aur plugin loader ke Android roop ban
 gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 40 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me 45 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
 3. **Agent loop ki gehri suvidhayein** — Codex Responses (code ban gaya, CI jaanch baaki), Gemini/Bedrock adapters, tool guardrails — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
@@ -157,9 +157,9 @@ Asal me **44 provider profiles** hain. Native me profiles ke Kotlin roop bane hu
 ## 6. Tools (auzaar — `tools/`, 276 Python files, `toolsets.py`)
 
 Asal Hermes ke paas **38 toolsets** aur kul milakar **~90+ tools**
-hain. Native app me **18 toolsets** (file, android, memory, skills,
+hain. Native app me **19 toolsets** (file, android, memory, skills,
 cronjob, session_search, terminal, web, todo, vision, image_gen,
-plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40 tools** hain
+plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-yuanbao) aur **45 tools** hain
 (jinme `skill_manage` **pura bana hua hai** — create/edit/patch/delete/write_file/remove_file sab support karte hain, approval staging ke saath).
 
 ### 6a. Core tools
@@ -194,7 +194,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen) aur **40
 - ✅ `react_to_message` tool — `tools/ReactToMessageTool.kt` + `tools/SessionDaoReactionStore.kt` (asal `tools/react_to_message_tool.py` ka port: reactions message ke `display_metadata` me `"reactions"` key ke neeche — tapback: ek author = ek reaction, wahi emoji dobara = clear, khaali = clear; default = sabse taaza user message, `messages_back` peeche; `latestMessageRowId`/`getMessageRole`/metadata update DAO me — entity change nahi, Room bump nahi; `needsSessionId` — dispatch args me `session_id` jodta hai, `tool_call` bridge se bhi aage badhta hai; `DESKTOP_UI` toolset — API_SERVER me; opt-in `appearance.message_reactions` default off) + `core/SessionDB.kt` (3 DAO methods) + `tools/ToolRegistry.kt` (`needsSessionId` + injection) + `tools/Toolsets.kt` + `HermesApp` wiring + `notes/react_to_message_test/` (oracle 18/18 CASE + 6 kt checks — MATCH; tool_search oracle dobara 396/396 MATCH) — ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi nahi bana (persist + JSON return hi core hai; asal ka `message.reaction` emit bhi optional hai)
 - 🔨 Discord tools (`discord`, `discord_admin` toolsets)
 - ✅ Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); CI 48303832633 SUCCESS
-- 🔨 Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker
+- ✅ Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker — `tools/YuanbaoTools.kt` + `tools/YuanbaoStickers.kt` (59-sticker catalogue + fuzzy search, asal `gateway/platforms/yuanbao_sticker.py` jaisa) + `tools/YuanbaoMediaTags.kt` (media-tag extract/filter/validate, asal `gateway/platforms/base.py` jaisa) + HermesApp wiring + `notes/yuanbao_test/` (oracle 55/55 CASE MATCH + 8 kt checks — MATCH); CI 48315998902 SUCCESS — ⚠️ FOLLOW-UP: transport (§9 Yuanbao gateway adapter, WebSocket + protobuf) baaki hai; tools `isAvailable()` se chhupe rehte hain jab tak adapter set na ho
 - ✅ `x_search` (X/Twitter khoj, xAI se) — `tools/XSearchTool.kt` (asal `x_search_tool.py` ka port — X Responses API, filters/citations/degraded, retries; oracle 45/45 + 11 kt checks, is run me dobara chalaya — MATCH; HermesApp wiring; CI run 48299539621 SUCCESS)
 - 🔨 MCP tools (bahari MCP servers ke auzaar — §13)
 - 🚫 `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 43, 🔨 9, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 44, 🔨 8, 🚫 5**
 
 ---
 
@@ -399,7 +399,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 43 | 9 | 5 |
+| 6. Tools | 57 | 44 | 8 | 5 |
 | 7. Skills | 12 | 8 | 4 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **131** | **59** | **15** |
+| **KUL** | **205** | **132** | **58** | **15** |
 
 ---
 
