@@ -1,6 +1,7 @@
 package com.hermes.agent
 
 import android.app.Application
+import android.util.Log
 import com.hermes.agent.agent.AuxiliaryModels
 import com.hermes.agent.agent.BackgroundReview
 import com.hermes.agent.agent.GoalBackgrounds
@@ -15,11 +16,16 @@ import com.hermes.agent.agent.MicroCompaction
 import com.hermes.agent.agent.MiddlewareRegistry
 import com.hermes.agent.agent.SubagentLifecycle
 import com.hermes.agent.agent.Tier2Compressor
+import com.hermes.agent.config.HermesConfig
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
 import com.hermes.agent.core.SessionSearchTool
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.gateway.ServerKeyStore
+import com.hermes.agent.i18n.AssetBundledCatalogSource
+import com.hermes.agent.i18n.ConfigLanguage
+import com.hermes.agent.i18n.I18n
+import com.hermes.agent.i18n.I18nLayers
 import com.hermes.agent.memory.MemoryManager
 import com.hermes.agent.memory.MemoryProviderInit
 import com.hermes.agent.memory.MemoryProviderRegistry
@@ -48,6 +54,8 @@ import com.hermes.agent.memory.retaindb.RetainDbRememberTool
 import com.hermes.agent.memory.retaindb.RetainDbSearchTool
 import com.hermes.agent.memory.retaindb.RetainDbUploadFileTool
 import com.hermes.agent.persona.PersonaManager
+import com.hermes.agent.profiles.ProfileRegistry
+import com.hermes.agent.profiles.ProfileStateCloner
 import com.hermes.agent.plugins.PluginRegistry
 import com.hermes.agent.plugins.PluginsListTool
 import com.hermes.agent.plugins.bundledPluginManifests
@@ -73,7 +81,6 @@ import com.hermes.agent.tools.ClarifyTool
 import com.hermes.agent.tools.DelegateTaskTool
 import com.hermes.agent.tools.DiskCleanupTool
 import com.hermes.agent.tools.ExecuteCodeTool
-import com.hermes.agent.tools.FileSandbox
 import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
 import com.hermes.agent.tools.InterruptBus
@@ -89,6 +96,7 @@ import com.hermes.agent.tools.VideoAnalyzeTool
 import com.hermes.agent.tools.VideoGenerateTool
 import com.hermes.agent.tools.XaiVideoEditTool
 import com.hermes.agent.tools.XaiVideoExtendTool
+import com.hermes.agent.tools.XSearchTool
 import com.hermes.agent.tools.VisionTool
 import com.hermes.agent.tools.ImageGenerateTool
 import com.hermes.agent.tools.WebExtractTool
@@ -108,28 +116,110 @@ import java.io.File
  */
 class HermesApp : Application() {
 
+    /**
+     * Profiles ka registry — PARITY_LIST §4 (asal
+     * `hermes_cli/profiles.py`). App ka filesDir hi Hermes
+     * root hai; default profile ka data bilkul wahi rehta hai
+     * jaha aaj hai (koi move nahi), naam wale profiles
+     * `filesDir/profiles/<id>/` me bante hain.
+     */
+    val profileRegistry: ProfileRegistry by lazy { ProfileRegistry(filesDir) }
+
+    /**
+     * Is process ka active profile — sticky pointer
+     * (`filesDir/active_profile`) se resolve hota hai; rakha
+     * naam zinda na ho toh "default". Saare neeche wale stores
+     * isi naam se bante hain, isliye switch ka asar un stores
+     * par padta hai jo switch ke BAAD banein — aam taur par
+     * agle app-start par (asal me bhi chalta hua gateway apna
+     * home nahi badalta; `profile use` aane wale invocations
+     * ka default badalta hai).
+     */
+    val activeProfileName: String by lazy { profileRegistry.resolveActiveProfile() }
+
+    /** Active profile ka home folder (default par filesDir khud). */
+    val profileHome: File by lazy { profileRegistry.profileDir(activeProfileName) }
+
     /** Chhota saaf SessionDB (FINAL_PLAN §3c) — Kadam 1 ki neev. */
-    val sessionDb: SessionDB by lazy { SessionDB.create(this) }
+    val sessionDb: SessionDB by lazy {
+        SessionDB.create(this, profileRegistry.sessionDbName(activeProfileName))
+    }
 
     /** Server ki key — Android Keystore me (FINAL_PLAN §3b, Kadam 1). */
     val serverKeyStore: ServerKeyStore by lazy { ServerKeyStore(this) }
 
-    /** Provider API keys — Android Keystore me (FINAL_PLAN §3b, Kadam 2). */
-    val providerKeyStore: ProviderKeyStore by lazy { ProviderKeyStore(this) }
+    /** Provider API keys — Android Keystore me (FINAL_PLAN §3b, Kadam 2). Profile-wise alag prefs (§4). */
+    val providerKeyStore: ProviderKeyStore by lazy {
+        ProviderKeyStore(this, profileRegistry.providerKeysPrefsName(activeProfileName))
+    }
 
-    /** Provider/model/baseUrl ka chunav — koi default nahi (Kadam 2). */
-    val providerConfigStore: ProviderConfigStore by lazy { ProviderConfigStore(this) }
+    /** Provider/model/baseUrl ka chunav — koi default nahi (Kadam 2). Profile-wise alag prefs (§4). */
+    val providerConfigStore: ProviderConfigStore by lazy {
+        ProviderConfigStore(
+            this,
+            profileRegistry.providerConfigPrefsName(activeProfileName),
+            profileRegistry.configPrefsName(activeProfileName),
+            profileHome,
+            // §4 i18n: display.language ki jaanch ConfigLanguage
+            // se (asal config_language.py ka bandhan). Lambda
+            // sirf set ke samay chalta hai — tab tak saare lazy
+            // store ban chuke hote hain.
+            displayLanguageValidator = { value -> configLanguage.displayLanguageError(value) }
+        )
+    }
+
+    /**
+     * Kendriya config store (§4 — poora config.yaml system).
+     * ProviderConfigStore ke bridge ke upar khada hai; purani
+     * saari settings isse bhi padhi ja sakti hain aur nayi
+     * dotted-key settings yahi rehti hain.
+     */
+    val hermesConfig: HermesConfig by lazy { providerConfigStore.hermesConfig }
+
+    /**
+     * §4 i18n facade — asal `agent/i18n.py` ka roop. Bundled
+     * catalogs assets ke `locales/` se (asal file naamo par),
+     * user overlay active profile ke home ke `locales/` se,
+     * plugin packs [I18nLayers] se; bhasha resolution
+     * HERMES_LANGUAGE (env) > `display.language` (config) >
+     * `en` — asal kram hu-ba-hu. User ki chuni bhasha jaisi
+     * hai waisi rehti hai; yaha koi default thopa nahi jaata
+     * (asal ka default bhi sirf resolution ka aakhri kadam
+     * hai, koi saved setting nahi).
+     */
+    val i18n: I18n by lazy {
+        I18n(
+            homeProvider = { profileHome },
+            bundledSource = AssetBundledCatalogSource(this),
+            configLanguageProvider = {
+                hermesConfig.getString("display.language").takeIf { it.isNotBlank() }
+            }
+        )
+    }
+
+    /**
+     * §4 `display.language` ki jaanch — asal
+     * `hermes_cli/config_language.py` ka roop.
+     * [providerConfigStore] ka validator yahi se jaata hai.
+     */
+    val configLanguage: ConfigLanguage by lazy { ConfigLanguage(i18n) }
 
     /** §1 credential pool — kai keys ka chunav/rotation/cooldown.
      * Keys `providerKeyStore` me hi rehti hain; pool sirf chunav
      * karta hai. Ek key par vyavhaar purana hi rehta hai. */
-    val credentialPool: CredentialPool by lazy { CredentialPool(providerKeyStore, this) }
+    val credentialPool: CredentialPool by lazy {
+        CredentialPool(
+            providerKeyStore,
+            this,
+            prefsName = profileRegistry.credentialPoolPrefsName(activeProfileName)
+        )
+    }
 
     /** OpenAI-compatible client — provider calls ke liye (Kadam 2). */
     val openAiClient: OpenAiClient by lazy { OpenAiClient() }
 
-    /** File tools ka sandbox root — app ke private agent-files folder. */
-    val fileToolsRoot: File by lazy { File(filesDir, FileSandbox.DIR_NAME) }
+    /** File tools ka sandbox root — default par agent-files, naam wale profile par uska workspace (§4). */
+    val fileToolsRoot: File by lazy { profileRegistry.sandboxRoot(activeProfileName) }
 
     /** Khatarnak kaam se pehle anumati — Kadam 5 (default: yolo band). */
     val approvalGate: ApprovalGate by lazy { ApprovalGate() }
@@ -202,7 +292,7 @@ class HermesApp : Application() {
                             providerKeyStore.setApiKey(BYTEROVER_KEY_STORE_ID, key)
                         }
                     },
-                    homeDir = filesDir
+                    homeDir = profileHome
                 )
             )
             // §3 retaindb memory plugin — asal register(ctx)
@@ -378,6 +468,7 @@ class HermesApp : Application() {
             )
             registry.register(XaiVideoEditTool(providerKeyStore, providerConfigStore))
             registry.register(XaiVideoExtendTool(providerKeyStore, providerConfigStore))
+            registry.register(XSearchTool(providerKeyStore, providerConfigStore))
             // Kanban tools — stub implementation (full TODO list + database backing coming)
             registry.register(KanbanShowTool())
             // Delegation — PARITY_LIST §1: child agent factory
@@ -397,8 +488,8 @@ class HermesApp : Application() {
         }
     }
 
-    /** Skills folder — app ke private filesDir/skills (Kadam 6). */
-    val skillsDir: File by lazy { File(filesDir, SkillManager.DIR_NAME) }
+    /** Skills folder — default par filesDir/skills, naam wale profile par uske home ki skills (§4). */
+    val skillsDir: File by lazy { profileRegistry.skillsDir(activeProfileName) }
 
     /** Skills reader — scan + frontmatter + index (Kadam 6, sirf padhna). */
     val skillManager: SkillManager by lazy { SkillManager(skillsDir) }
@@ -406,13 +497,38 @@ class HermesApp : Application() {
     /** App shuru hote hi cron ka tick zinda rakho (FINAL_PLAN Kadam 8). */
     override fun onCreate() {
         super.onCreate()
+        // §4 config migration — purani config shaklein naye schema
+        // par. Koi gadbad ho toh app rukti NAHI (config apni
+        // aakhri achhi haalat me chalti rehti hai).
+        try {
+            hermesConfig.ensureMigrated()
+        } catch (e: Exception) {
+            Log.w("HermesApp", "config migration skipped: ${e.message}")
+        }
+        // §4 i18n bandhan: display.language badle (ya poora
+        // tree badle) toh bhasha caches taza karo — asal
+        // `hermes config set display.language` ke baad wala
+        // reset_language_cache() yahi hai; plugin pack darj
+        // hone par bhi wahi reset layers ke hook se aata hai.
+        try {
+            hermesConfig.addChangeListener { key ->
+                if (key == "display.language" || key == "*") {
+                    i18n.resetLanguageCache()
+                }
+            }
+            I18nLayers.facadeResetHook = { i18n.resetLanguageCache() }
+        } catch (e: Exception) {
+            Log.w("HermesApp", "i18n wiring skipped: ${e.message}")
+        }
         // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
         // rehta hai taaki naya job turant schedule ho sake.
         CronScheduler.ensureScheduled(this)
     }
 
-    /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). */
-    val memoryStore: MemoryStore by lazy { MemoryStore(this) }
+    /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). Folder profile-wise (§4). */
+    val memoryStore: MemoryStore by lazy {
+        MemoryStore(this, profileRegistry.memoryDir(activeProfileName))
+    }
 
     /** Memory ka turn-chakkar — prefetch → prompt → commit (Kadam 4) + §3 provider contract. */
     val memoryManager: MemoryManager by lazy {
@@ -421,7 +537,7 @@ class HermesApp : Application() {
             providerRegistry = memoryProviderRegistry,
             selectedProviderName = { providerConfigStore.getMemoryProviderName() },
             providerInit = MemoryProviderInit(
-                hermesHome = filesDir,
+                hermesHome = profileHome,
                 platform = "android"
             ),
             // §3 query rewrite: recall query session ke apne
@@ -484,7 +600,7 @@ class HermesApp : Application() {
         LearningGraph(
             skillsRoot = skillsDir,
             usageStore = skillUsageStore,
-            memoryDir = File(filesDir, "hermes_memory")
+            memoryDir = profileRegistry.memoryDir(activeProfileName)
         )
     }
 
@@ -496,8 +612,10 @@ class HermesApp : Application() {
     /** Session jeevan — fork/rename/search (Kadam 4). */
     val sessionManager: SessionManager by lazy { SessionManager(sessionDb.sessionDao(), sessionDb) }
 
-    /** Persona (pehchan) — settings + persona.yaml/SOUL.md import (Kadam 7). */
-    val personaManager: PersonaManager by lazy { PersonaManager(this) }
+    /** Persona (pehchan) — settings + persona.yaml/SOUL.md import (Kadam 7). Prefs profile-wise (§4). */
+    val personaManager: PersonaManager by lazy {
+        PersonaManager(this, profileRegistry.personaPrefsName(activeProfileName))
+    }
 
     /** §1 Tier 2 compression — purani baat ka saar (model se) + rolling summary. */
     val tier2Compressor: Tier2Compressor by lazy {
@@ -535,7 +653,9 @@ class HermesApp : Application() {
      * hardcode nahi), gates app ke apne shell se, wait barriers
      * ProcessRegistry ke background processes par.
      */
-    val goalStore: GoalStore by lazy { GoalStore(this) }
+    val goalStore: GoalStore by lazy {
+        GoalStore(this, profileRegistry.goalsDir(activeProfileName))
+    }
 
     val goalService: GoalService by lazy {
         GoalService(
@@ -544,7 +664,7 @@ class HermesApp : Application() {
                 openAiClient,
                 AuxiliaryModels(openAiClient, providerConfigStore)
             ),
-            gateRunner = ShellGateRunner(filesDir),
+            gateRunner = ShellGateRunner(profileHome),
             backgroundProvider = { GoalBackgrounds.fromProcessRegistry(processRegistry) },
             delegationsProvider = { sessionId ->
                 try {
@@ -634,8 +754,10 @@ class HermesApp : Application() {
         )
     }
 
-    /** Cron jobs ka store — filesDir/cron/jobs.json (FINAL_PLAN Kadam 8). */
-    val cronStore: CronStore by lazy { CronStore(this) }
+    /** Cron jobs ka store — default par filesDir/cron/jobs.json, naam wale profile par uske home ki cron (Kadam 8 + §4). */
+    val cronStore: CronStore by lazy {
+        CronStore(this, profileRegistry.cronDir(activeProfileName))
+    }
 
     /** Cron tick — due jobs chalana + delivery (FINAL_PLAN Kadam 8). */
     val cronRunner: CronRunner by lazy {
@@ -643,8 +765,54 @@ class HermesApp : Application() {
             context = this,
             store = cronStore,
             agent = hermesAgent,
-            sessionManager = sessionManager
+            sessionManager = sessionManager,
+            cronHomeDir = profileHome
         )
+    }
+
+    /**
+     * Naya profile banao — PARITY_LIST §4 (asal `profile create`).
+     *
+     * Registry file-based layout + clone (skills ped, memory
+     * files) banata hai; prefs-based hissa yaha judta hai:
+     * - [cloneFrom] ho toh poori prefs-haalat (persona/SOUL,
+     *   provider chunav + config tree, encrypted keys) copy
+     *   hoti hai — asal `--clone` ke `config.yaml`/`.env`/
+     *   `SOUL.md` ka Android roop ([ProfileStateCloner])।
+     * - Clone na ho toh sirf model chunav seed hota hai
+     *   (asal `_seed_model_config`: copy, link nahi — taaki
+     *   naya profile pehle din se chale; chunav na rakha ho
+     *   toh kuch seed nahi hota, koi default NAHI banta)।
+     *
+     * File IO hai — caller background thread par rakhe.
+     * @return naye profile ka home folder.
+     */
+    fun createProfile(
+        name: String,
+        cloneFrom: String? = null,
+        description: String? = null
+    ): File {
+        val canon = profileRegistry.canonicalValidName(name)
+        val dir = profileRegistry.createProfile(canon, cloneFrom, description)
+        if (cloneFrom != null) {
+            ProfileStateCloner.clonePrefsState(this, profileRegistry, cloneFrom, canon)
+        } else {
+            ProfileStateCloner.seedModelSelection(
+                this, profileRegistry, activeProfileName, canon
+            )
+        }
+        return dir
+    }
+
+    /**
+     * Sticky active profile badlo — asal `profile use`.
+     * Pointer isi samay badal jata hai, par is process ke bane
+     * hue stores apne profile par hi rehte hain; naye stores
+     * (aam taur par agle app-start par) naye profile se bante
+     * hain — asal me bhi chalta gateway apna home nahi badalta.
+     */
+    fun switchProfile(name: String) {
+        profileRegistry.setActiveProfile(name)
     }
 
     companion object {
@@ -658,5 +826,3 @@ class HermesApp : Application() {
             context.applicationContext as HermesApp
     }
 }
-import com.hermes.agent.tools.XSearchTool
-            registry.register(XSearchTool(providerKeyStore, providerConfigStore))

@@ -2,8 +2,13 @@ package com.hermes.agent.providers
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.hermes.agent.config.HermesConfig
 import com.hermes.agent.gateway.KeystoreCrypto
+import java.io.File
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -44,10 +49,13 @@ data class AwsCredentials(
  * me hai (`ProviderConfigStore`) — par **koi default chunav nahi**:
  * pehli baar sab khaali hota hai, user ko chunna hoga.
  */
-class ProviderKeyStore(private val context: Context) {
+class ProviderKeyStore(
+    private val context: Context,
+    private val prefsName: String = PREFS_NAME
+) {
 
     private val prefs: SharedPreferences by lazy {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     }
 
     /** Wahi AES-256-GCM helper — server key se alag alias. */
@@ -258,8 +266,113 @@ class ProviderKeyStore(private val context: Context) {
         return AwsCredentials(accessKeyId, secretAccessKey, sessionToken)
     }
 
+    private fun oauthIvKey(providerId: String) = "oauth_iv_$providerId"
+    private fun oauthCtKey(providerId: String) = "oauth_ct_$providerId"
+
+    // ---------------------------------------------------------------
+    // OAuth token bundle (§5 — codex / xai / qwen / copilot)
+    //
+    // Asal Hermes ke auth.json `providers.<id>` state ka Android
+    // roop. Access/refresh token jodi EK encrypted JSON bundle me
+    // rehti hai — aam key slot se alag keys par, taaki OAuth
+    // rotation aam key ko bina matlab na chhede. Kaun sa token
+    // "current" hai, yeh [OAuthCredentialResolver] tay karke aam
+    // slot me mirror karta hai; store khud kuch decide nahi karta.
+    // ---------------------------------------------------------------
+
+    /** OAuth bundle rakho — null ya dono token khaali matlab mitana (logout). */
+    @Synchronized
+    fun setOAuthTokens(providerId: String, tokens: OAuthTokens?) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        if (tokens == null ||
+            (tokens.accessToken.isBlank() && tokens.refreshToken.isNullOrBlank())
+        ) {
+            clearOAuthTokens(id)
+            return
+        }
+        val payload = awsJson.encodeToString(
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("access_token", tokens.accessToken.trim())
+                tokens.refreshToken?.takeIf { it.isNotBlank() }
+                    ?.let { put("refresh_token", it.trim()) }
+                put("token_type", tokens.tokenType.ifBlank { "Bearer" })
+                tokens.idToken?.takeIf { it.isNotBlank() }?.let { put("id_token", it) }
+                tokens.expiresAtMs?.let { put("expires_at_ms", it) }
+                tokens.lastRefresh?.takeIf { it.isNotBlank() }
+                    ?.let { put("last_refresh", it) }
+                tokens.authMode?.takeIf { it.isNotBlank() }?.let { put("auth_mode", it) }
+                if (tokens.extras.isNotEmpty()) {
+                    put("extras", buildJsonObject {
+                        for ((key, value) in tokens.extras) put(key, value)
+                    })
+                }
+            }
+        )
+        val (ivB64, ctB64) = crypto.encrypt(payload)
+        prefs.edit()
+            .putString(oauthIvKey(id), ivB64)
+            .putString(oauthCtKey(id), ctB64)
+            .apply()
+    }
+
+    /** OAuth bundle lao — na ho ya kharab ho toh null. Access ya refresh me se ek bhi ho toh bundle milta hai. */
+    @Synchronized
+    fun getOAuthTokens(providerId: String): OAuthTokens? {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return null
+        val ivB64 = prefs.getString(oauthIvKey(id), null) ?: return null
+        val ctB64 = prefs.getString(oauthCtKey(id), null) ?: return null
+        val raw = crypto.decrypt(ivB64, ctB64)?.takeIf { it.isNotBlank() } ?: return null
+        val obj = try {
+            awsJson.parseToJsonElement(raw) as? JsonObject
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val accessToken = (obj["access_token"] as? JsonPrimitive)?.contentOrNull ?: ""
+        val refreshToken = (obj["refresh_token"] as? JsonPrimitive)
+            ?.contentOrNull?.takeIf { it.isNotBlank() }
+        if (accessToken.isBlank() && refreshToken == null) return null
+        val extras = LinkedHashMap<String, String>()
+        val extrasObj = obj["extras"] as? JsonObject
+        if (extrasObj != null) {
+            for ((key, value) in extrasObj) {
+                val text = (value as? JsonPrimitive)?.contentOrNull
+                if (text != null) extras[key] = text
+            }
+        }
+        return OAuthTokens(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            tokenType = (obj["token_type"] as? JsonPrimitive)
+                ?.contentOrNull?.takeIf { it.isNotBlank() } ?: "Bearer",
+            idToken = (obj["id_token"] as? JsonPrimitive)
+                ?.contentOrNull?.takeIf { it.isNotBlank() },
+            expiresAtMs = (obj["expires_at_ms"] as? JsonPrimitive)
+                ?.contentOrNull?.toLongOrNull(),
+            lastRefresh = (obj["last_refresh"] as? JsonPrimitive)
+                ?.contentOrNull?.takeIf { it.isNotBlank() },
+            authMode = (obj["auth_mode"] as? JsonPrimitive)
+                ?.contentOrNull?.takeIf { it.isNotBlank() },
+            extras = extras
+        )
+    }
+
+    /** OAuth bundle hai ya nahi (bina decrypt kiye poochna ho toh [getOAuthTokens] hi pakka raasta hai). */
+    fun hasOAuthTokens(providerId: String): Boolean = getOAuthTokens(providerId) != null
+
+    /** OAuth bundle mitao (logout) — aam key slot ko caller khud saaf karta hai. */
+    @Synchronized
+    fun clearOAuthTokens(providerId: String) {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return
+        prefs.edit().remove(oauthIvKey(id)).remove(oauthCtKey(id)).apply()
+    }
+
     companion object {
-        private const val PREFS_NAME = "hermes_provider_keys"
+        /** Default profile ki prefs file — profile-wise naam [com.hermes.agent.profiles.ProfileRegistry] deta hai (§4). */
+        const val PREFS_NAME = "hermes_provider_keys"
         private const val KEYSTORE_ALIAS = "hermes_provider_keys"
     }
 }
@@ -269,10 +382,22 @@ class ProviderKeyStore(private val context: Context) {
  * base URL override. Saaf prefs me, par **koi default nahi**:
  * pehli baar teeno null hote hain.
  */
-class ProviderConfigStore(private val context: Context) {
+class ProviderConfigStore(
+    private val context: Context,
+    private val prefsName: String = PREFS_NAME,
+    private val configPrefsName: String = HermesConfig.PREFS_FILE,
+    private val configFilesDir: File? = null,
+    /**
+     * `display.language` ki jaanch (§4 i18n) — [hermesConfig]
+     * ko aage diya jaata hai. HermesApp ise apne
+     * ConfigLanguage se baandhta hai; na bandha ho toh config
+     * set par bhasha ki koi jaanch nahi (purana vyavhaar).
+     */
+    private val displayLanguageValidator: ((String) -> String?)? = null
+) {
 
     private val prefs: SharedPreferences by lazy {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     }
 
     /** Chuna hua provider id (jaise "freellmapi") — na chuna ho toh null. */
@@ -664,10 +789,235 @@ class ProviderConfigStore(private val context: Context) {
         }.apply()
     }
 
+    // ------------------------------------------------------------------
+    // §4 config pul — kendriya HermesConfig ke saath
+    //
+    // Upar ki saari typed accessors bilkul vaise hi chalti hain
+    // (purane pathak bina badle). Naya kendriya config store
+    // (§4, config package) is store ko apna LegacyBridge bana
+    // kar purani keys ko dotted config paths ke roop me padhta
+    // hai, aur un paths par set hone par purani jagah par bhi
+    // likhta hai — taaki dono duniya hamesha ek hi sach dekhe.
+    // ------------------------------------------------------------------
+
+    /**
+     * Kendriya config store (§4) — is store ke bridge ke saath.
+     * Profile-wise roop me config tree ki prefs file aur
+     * filesDir (curator logs wagairah ke liye) profile ke
+     * home se aate hain; default profile par bilkul waisa hi
+     * banta hai jaisa pehle banta tha.
+     */
+    val hermesConfig: HermesConfig by lazy {
+        HermesConfig(
+            HermesConfig.PrefsConfigBacking(
+                context.getSharedPreferences(configPrefsName, Context.MODE_PRIVATE)
+            ),
+            ConfigLegacyBridgeImpl(),
+            configFilesDir ?: context.filesDir,
+            displayLanguageValidator = displayLanguageValidator
+        )
+    }
+
+    /** §4: kendriya (merged) config se dotted path ki value. */
+    fun getConfigValue(dottedKey: String): JsonElement? = hermesConfig.get(dottedKey)
+
+    /**
+     * §4: kendriya config me string value set karo (asal
+     * `set_config_value` ka poora raasta — jaanch, coercion,
+     * guards). Chetaavni string return hoti hai (agar ho).
+     */
+    fun setConfigValue(dottedKey: String, rawValue: String, force: Boolean = false): String? =
+        hermesConfig.setFromString(dottedKey, rawValue, force)
+
+    /** §4: kendriya config se dotted key hatao. */
+    fun unsetConfigValue(dottedKey: String): Boolean = hermesConfig.unsetValue(dottedKey)
+
+    /** prefs me maujood per-task auxiliary keys ki soochi (bridge ke liye). */
+    private fun knownAuxiliaryTaskKeys(): List<String> =
+        prefs.all.keys
+            .filter { it.startsWith(KEY_AUX_MODEL_PREFIX) && it != KEY_AUX_MODEL }
+            .map { it.removePrefix(KEY_AUX_MODEL_PREFIX) }
+            .filter { it.isNotEmpty() }
+
+    /** Holographic ki stored string ko JSON roop me (bridge ke liye). */
+    private fun holographicValueToJson(key: String, raw: String?): JsonElement? {
+        if (raw == null) return null
+        return when (key) {
+            "auto_extract" -> JsonPrimitive(raw.toBooleanStrictOrNull() ?: false)
+            "hrr_dim" -> JsonPrimitive(raw.toIntOrNull() ?: 512)
+            "default_trust", "min_trust_threshold",
+            "temporal_decay_half_life", "hrr_weight" ->
+                JsonPrimitive(raw.toDoubleOrNull() ?: 0.0)
+            else -> JsonPrimitive(raw)
+        }
+    }
+
+    /**
+     * HermesConfig ka purana-keys wala pul. Sirf andar ke liye —
+     * bahar ke pathak [hermesConfig] ya typed accessors istemaal
+     * karte hain.
+     */
+    private inner class ConfigLegacyBridgeImpl :
+        HermesConfig.LegacyBridge, HermesConfig.AuxTaskListing {
+
+        override fun auxiliaryTaskKeys(): List<String> = knownAuxiliaryTaskKeys()
+
+        override fun legacyValue(dottedKey: String): JsonElement? {
+            return when {
+                dottedKey == "model.provider" ->
+                    getSelectedProviderId()?.let { JsonPrimitive(it) }
+                dottedKey == "model.default" ->
+                    getSelectedModel()?.let { JsonPrimitive(it) }
+                dottedKey == "memory.provider" ->
+                    getMemoryProviderName()?.let { JsonPrimitive(it) }
+                dottedKey == "moa.reference_models" ->
+                    JsonArray(getMoaReferenceModels().map { JsonPrimitive(it) })
+                dottedKey == "moa.aggregator_model" ->
+                    getMoaAggregatorModel()?.let { JsonPrimitive(it) }
+                dottedKey == "moa.reference_temperature" ->
+                    getMoaReferenceTemperature()?.let { JsonPrimitive(it) }
+                dottedKey == "moa.aggregator_temperature" ->
+                    getMoaAggregatorTemperature()?.let { JsonPrimitive(it) }
+                dottedKey == "moa.degraded_policy" ->
+                    JsonPrimitive(getMoaDegradedPolicy())
+                dottedKey == "memory.retaindb.base_url" ->
+                    getRetainDbConfig()["base_url"]?.let { JsonPrimitive(it) }
+                dottedKey == "memory.retaindb.project" ->
+                    getRetainDbConfig()["project"]?.let { JsonPrimitive(it) }
+                dottedKey == "memory.byterover.auto_extract" ->
+                    getByteRoverConfig()["auto_extract"]?.let {
+                        JsonPrimitive(it.toBooleanStrictOrNull() ?: false)
+                    }
+                dottedKey.startsWith("auxiliary.") && dottedKey.endsWith(".model") -> {
+                    val task = dottedKey.removePrefix("auxiliary.").removeSuffix(".model")
+                    getAuxiliaryModel(task)?.let { JsonPrimitive(it) }
+                }
+                dottedKey.startsWith("providers.") && dottedKey.endsWith(".base_url") -> {
+                    val id = dottedKey.removePrefix("providers.").removeSuffix(".base_url")
+                    getBaseUrlOverride(id)?.let { JsonPrimitive(it) }
+                }
+                dottedKey.startsWith("providers.") && dottedKey.endsWith(".api_mode") -> {
+                    val id = dottedKey.removePrefix("providers.").removeSuffix(".api_mode")
+                    getApiMode(id)?.let { JsonPrimitive(it) }
+                }
+                dottedKey.startsWith("plugins.hermes-memory-store.") -> {
+                    val key = dottedKey.removePrefix("plugins.hermes-memory-store.")
+                    holographicValueToJson(key, getHolographicConfig()[key])
+                }
+                else -> null
+            }
+        }
+
+        override fun applyLegacy(dottedKey: String, value: JsonElement): Boolean {
+            val clear = value == JsonNull
+            val text = (value as? JsonPrimitive)?.contentOrNull
+            return when {
+                dottedKey == "model.provider" -> {
+                    if (clear) setSelectedProviderId(null)
+                    else text?.let { setSelectedProviderId(it) }
+                    true
+                }
+                dottedKey == "model.default" -> {
+                    if (clear) setSelectedModel(null)
+                    else text?.let { setSelectedModel(it) }
+                    true
+                }
+                dottedKey == "memory.provider" -> {
+                    setMemoryProviderName(if (clear) null else text)
+                    true
+                }
+                dottedKey == "moa.reference_models" -> {
+                    if (clear) {
+                        setMoaReferenceModels(emptyList())
+                    } else if (value is JsonArray) {
+                        setMoaReferenceModels(
+                            value.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                        )
+                    }
+                    true
+                }
+                dottedKey == "moa.aggregator_model" -> {
+                    setMoaAggregatorModel(if (clear) null else text)
+                    true
+                }
+                dottedKey == "moa.reference_temperature" -> {
+                    val number = (value as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+                    setMoaReferenceTemperature(if (clear) null else number)
+                    true
+                }
+                dottedKey == "moa.aggregator_temperature" -> {
+                    val number = (value as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+                    setMoaAggregatorTemperature(if (clear) null else number)
+                    true
+                }
+                dottedKey == "moa.degraded_policy" -> {
+                    setMoaDegradedPolicy(if (clear) null else text)
+                    true
+                }
+                dottedKey == "memory.retaindb.base_url" ||
+                    dottedKey == "memory.retaindb.project" -> {
+                    val field = if (dottedKey.endsWith("base_url")) "base_url" else "project"
+                    val updated = getRetainDbConfig().toMutableMap()
+                    if (clear || text == null) updated.remove(field) else updated[field] = text
+                    saveRetainDbConfig(updated)
+                    true
+                }
+                dottedKey == "memory.byterover.auto_extract" -> {
+                    val flag = (value as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
+                    val updated = getByteRoverConfig().toMutableMap()
+                    if (clear || flag == null) updated.remove("auto_extract")
+                    else updated["auto_extract"] = flag.toString()
+                    saveByteRoverConfig(updated)
+                    true
+                }
+                dottedKey.startsWith("auxiliary.") && dottedKey.endsWith(".model") -> {
+                    val task = dottedKey.removePrefix("auxiliary.").removeSuffix(".model")
+                    setAuxiliaryModel(task, if (clear) null else text)
+                    true
+                }
+                dottedKey.startsWith("providers.") && dottedKey.endsWith(".base_url") -> {
+                    val id = dottedKey.removePrefix("providers.").removeSuffix(".base_url")
+                    setBaseUrlOverride(id, if (clear) null else text)
+                    true
+                }
+                dottedKey.startsWith("providers.") && dottedKey.endsWith(".api_mode") -> {
+                    val id = dottedKey.removePrefix("providers.").removeSuffix(".api_mode")
+                    setApiMode(id, if (clear) null else text)
+                    true
+                }
+                dottedKey.startsWith("plugins.hermes-memory-store.") -> {
+                    val key = dottedKey.removePrefix("plugins.hermes-memory-store.")
+                    if (key !in HOLOGRAPHIC_CONFIG_KEYS) {
+                        false
+                    } else {
+                        val updated = getHolographicConfig().toMutableMap()
+                        if (clear) {
+                            updated.remove(key)
+                        } else {
+                            val stored = when (value) {
+                                is JsonPrimitive -> value.content
+                                else -> value.toString()
+                            }
+                            updated[key] = stored
+                        }
+                        saveHolographicConfig(updated)
+                        true
+                    }
+                }
+                else -> false
+            }
+        }
+    }
+
     companion object {
-        private const val PREFS_NAME = "hermes_provider_config"
-        private const val KEY_SELECTED_PROVIDER = "selected_provider"
-        private const val KEY_SELECTED_MODEL = "selected_model"
+        /** Default profile ki prefs file — profile-wise naam [com.hermes.agent.profiles.ProfileRegistry] deta hai (§4). */
+        const val PREFS_NAME = "hermes_provider_config"
+
+        /** Chune hue provider ki prefs key — profile clone/seed ke liye khuli (§4). */
+        const val KEY_SELECTED_PROVIDER = "selected_provider"
+
+        /** Chune hue model ki prefs key — profile clone/seed ke liye khuli (§4). */
+        const val KEY_SELECTED_MODEL = "selected_model"
         private const val KEY_MEMORY_PROVIDER = "memory_provider"
         private const val KEY_HOLOGRAPHIC_PREFIX = "holographic_"
         private const val KEY_BYTEROVER_PREFIX = "byterover_"
