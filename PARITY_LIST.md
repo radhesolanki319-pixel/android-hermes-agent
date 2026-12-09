@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **87** (lagbhag 41%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **103** (lagbhag 51%) |
+| ✅ HAI (native me ban chuke) | **89** (lagbhag 41%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **101** (lagbhag 51%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -62,13 +62,13 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Micro/native compaction — **native hissa ban gaya:** `agent/NativeCompaction.kt` (asal `agent/native_compaction.py` ka port: gpt-5.6 / astra eligibility, direct OpenAI route gate, threshold (local trigger − 8192 / configured / 200k default), 400-rejection par one-shot recovery (strip + session-disable + retry), checkpoint ke paar retention (user 64k / saar 32k budget, head-truncate, duplicate nahi) + `mergeInterimReasoningItems`; `NativeCompactionSession` per-session state + `HermesAgent.nativeCompaction()` hook — Responses adapter (§1 Codex Responses wala hissa) aane par lagega; chat-completions raaste par kabhi nahi) + **micro-compaction ban gaya:** `agent/MicroCompaction.kt` (asal `agent/micro_compaction.py` ka port: turn-by-turn rolling per-exchange summarization, defrag threshold, fail-open, state metadataJson persist) — **status:** ✅ **HAI**
 - ✅ Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan) — `agent/PromptCaching.kt` (asal `agent/prompt_caching.py` + `prompt_cache_boundary.py` + `prompt_cache_scope.py` + policy ka port: 4 breakpoints — static system prefix, poora system prompt, aakhri 2 non-system messages; TTL "5m"/"1h"/"auto" (source ke hisaab se) + Qwen/Alibaba clamp; policy — OpenRouter/Nous/LiteLLM/Alibaba routes par cache ON (envelope layout), native Anthropic wire par native layout, baaki par OFF; stable-prefix registry (scaffold split); scope + `prompt_cache_key` (exact api.openai.com) + x-grok-conv-id header (slot-keyed Grok routes); plan request-local hai — stored transcript kabhi decorate nahi hota, failover par strip + dobara plan) + `providers/OpenAiClient.kt` (wire: parts array + cache_control + prompt_cache_key + extra headers; plain request byte-barabar) + `agent/HermesAgent.kt` wiring (har model call se pehle taaza plan; static prefix = base system prompt; `TurnResult.promptCacheApplied`)
 - ✅ Auxiliary model ke kaam (saste model se title banana, saar, vision jaanch — `agent/auxiliary_*.py` ki poori fauj) — `agent/AuxiliaryModels.kt` (task-wise route: user ne aux model configure kiya ho toh sirf model badalta hai, provider/key wahi; na ho toh session ka apna model; koi default NAHI) + `agent/SessionTitleGenerator.kt` + Tier-2/micro-compaction wiring + `providers/ProviderKeyStore.kt` aux accessors; CI run 48251007104 SUCCESS
-- 🔨 Background review / self-improving (turn ke baad agent khud skills aur memory sudhaare — `agent/background_review.py`)
+- ✅ Background review / self-improving (turn ke baad agent khud skills aur memory sudhaare — `agent/background_review.py`) — `agent/BackgroundReview.kt` (turn ke baad apne scope me review: sirf whitelist tools, approval auto-deny, memory remove band, session ke apne provider/model se) + `tools/ToolRegistry.kt` autoDenyApproval + `memory/MemoryManager.kt` reset hook + HermesApp wiring; CI run 48251646315 SUCCESS
 - 🔨 Learning graph (seekhne ka naksha — `agent/learning_graph*.py`)
 - 🔨 Subagent delegation (agent apne chhote agent bana kar kaam baante — `delegate_task`, `agent/subagent_lifecycle.py`, `tools/async_delegation*.py`)
 - 🔨 MoA — Mixture of Agents (kai models se salah karke jawab — `agent/moa_*.py`)
 - 🔨 Goals system (`/goal`, subgoal, heartbeat — `hermes_cli/goals.py`)
 - 🔨 Plan mode aur learn prompt (`agent/plan_prompt.py`, `learn_prompt.py`)
-- 🔨 Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`)
+- ✅ Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`) — `providers/CredentialPool.kt` (4 chunav strategies, 401/429/402 par rotation + cooldown, DEAD keys alag; state fingerprint se, key value kabhi store nahi) + `providers/ProviderKeyStore.kt` multi-key slots + `agent/ModelSelection.kt`/`HermesAgent.kt` wiring; ek key par purana vyavhaar; CI run 48251646315 SUCCESS
 - 🔨 Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath)
 - 🔨 Codex Responses API wala rasta (`agent/codex_responses_adapter.py`)
 - 🚫 Codex app-server wala rasta — wajah: yeh ek alag desktop binary ko subprocess me chalata hai; woh binary Android par hai hi nahi
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 14, 🔨 14, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 16, 🔨 12, 🚫 1**
 
 ---
 
@@ -394,7 +394,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 14 | 14 | 1 |
+| 1. Agent loop | 29 | 16 | 12 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **87** | **103** | **15** |
+| **KUL** | **205** | **89** | **101** | **15** |
 
 ---
 
