@@ -118,7 +118,14 @@ class HermesApiServer(
      * band rehta hai, aaj ka vyavhaar; HermesApp
      * `MultiplexProfiles.fromRegistry(...)` de — pending wiring).
      */
-    private val multiplex: MultiplexProfiles? = null
+    private val multiplex: MultiplexProfiles? = null,
+    /**
+     * §8 Hosted rooms — RoomLink room-member routes (na ho toh
+     * `/v1/room-members/...` 501 dete hain; HermesApp secret + store +
+     * install id + catalog source se `RoomMemberRoutes` bana kar de —
+     * pending wiring).
+     */
+    private val roomMemberRoutes: RoomMemberRoutes? = null
 ) {
     private var engine: ApplicationEngine? = null
     /** §8 Runs — background runs ka handler (start() me banta hai). */
@@ -136,7 +143,12 @@ class HermesApiServer(
         // Key pehle se bani ho — warna pehla /v1/* call bina wajah 401 payega.
         keyVerifier.ensureKeyExists()
         if (runsHandler == null) {
-            runsHandler = RunsHandler(agent, responseStore, approvalGate, runIdempotencyStore)
+            // §8 Hosted rooms — runs handler ko dispatch normalizer
+            // tabhi do jab room routes jude hon (warna null = aaj jaisa).
+            runsHandler = RunsHandler(
+                agent, responseStore, approvalGate, runIdempotencyStore,
+                roomDispatch = roomMemberRoutes
+            )
         }
         if (sessionsHandler == null) {
             sessionsHandler = SessionsHandler(sessionDao)
@@ -145,7 +157,7 @@ class HermesApiServer(
             skillsJobsHandler = SkillsJobsHandler(skillManager, cronStore)
         }
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore, multiplex)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore, multiplex, roomMemberRoutes)
         }.start(wait = false)
     }
 
@@ -327,7 +339,8 @@ fun Application.hermesModule(
     skillsJobsHandler: SkillsJobsHandler? = null,
     skillManager: SkillManager? = null,
     cronStore: CronStore? = null,
-    multiplex: MultiplexProfiles? = null
+    multiplex: MultiplexProfiles? = null,
+    roomMemberRoutes: RoomMemberRoutes? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -351,7 +364,20 @@ fun Application.hermesModule(
         // Auth prefix-hataye raste par hoti hai — `/p/x/v1/models`
         // bhi key mangta hai, `/p/x/health` khula rehta hai (asal jaisa).
         val scopedPath = multiplex?.stripProfilePrefix(path) ?: path
-        if (scopedPath.startsWith("/v1/") || scopedPath.startsWith("/api/")) {
+        // §8 Hosted rooms — RoomLink grant auth (asal `_uses_room_run_auth`
+        // + `_admit_api_agent_request`): `/v1/runs` par ya room-member
+        // grant endpoints par `Authorization: HermesRoom <token>` ho toh
+        // server-key jaanch chhod do — grant ki jaanch handler karta hai
+        // (galat grant par 401 `invalid_room_grant` wahi se aata hai).
+        // Room routes jude hi na hon toh aaj ka vyavhaar (key hi chahiye).
+        val authHeader = call.request.header(HttpHeaders.Authorization) ?: ""
+        val isRoomGrantAuth = roomMemberRoutes != null &&
+            authHeader.startsWith("HermesRoom ", ignoreCase = true) &&
+            (scopedPath == "/v1/runs" ||
+                scopedPath == "/v1/room-members/capabilities" ||
+                scopedPath == "/v1/room-members/grants/refresh" ||
+                scopedPath == "/v1/room-members/grants/revoke")
+        if (!isRoomGrantAuth && (scopedPath.startsWith("/v1/") || scopedPath.startsWith("/api/"))) {
             val provided = call.request.header(HttpHeaders.Authorization)
                 ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
                 ?.substring(7)
@@ -686,6 +712,80 @@ fun Application.hermesModule(
         }
 
         /**
+         * §8 Hosted rooms — RoomLink room-member routes (asal
+         * `gateway/platforms/api_server_room_grants.py`, route table
+         * `api_server.py:1762`). `/v1/rooms` naam ka endpoint asal
+         * me nahi hai — chaar yahi hain. Handler
+         * `gateway/RoomMemberRoutes.kt` me hai; na juda ho toh 501
+         * (skills/jobs wali shaili). Invitation par server key
+         * (interceptor jaanch chuka hai); baaki teenon par HermesRoom
+         * grant (interceptor us scheme ko jaane deta hai).
+         */
+        val roomMemberRoutesRef = roomMemberRoutes
+        route("/v1/room-members") {
+            post("/invitations") {
+                if (roomMemberRoutesRef == null) {
+                    call.respond(
+                        HttpStatusCode.NotImplemented,
+                        ErrorResponse(
+                            ErrorBody(
+                                "Room members abhi nahi bane — room routes nahi jude.",
+                                "not_implemented"
+                            )
+                        )
+                    )
+                } else {
+                    roomMemberRoutesRef.handleInvitation(call)
+                }
+            }
+            get("/capabilities") {
+                if (roomMemberRoutesRef == null) {
+                    call.respond(
+                        HttpStatusCode.NotImplemented,
+                        ErrorResponse(
+                            ErrorBody(
+                                "Room members abhi nahi bane — room routes nahi jude.",
+                                "not_implemented"
+                            )
+                        )
+                    )
+                } else {
+                    roomMemberRoutesRef.handleCapabilities(call)
+                }
+            }
+            post("/grants/refresh") {
+                if (roomMemberRoutesRef == null) {
+                    call.respond(
+                        HttpStatusCode.NotImplemented,
+                        ErrorResponse(
+                            ErrorBody(
+                                "Room members abhi nahi bane — room routes nahi jude.",
+                                "not_implemented"
+                            )
+                        )
+                    )
+                } else {
+                    roomMemberRoutesRef.handleGrantRefresh(call)
+                }
+            }
+            post("/grants/revoke") {
+                if (roomMemberRoutesRef == null) {
+                    call.respond(
+                        HttpStatusCode.NotImplemented,
+                        ErrorResponse(
+                            ErrorBody(
+                                "Room members abhi nahi bane — room routes nahi jude.",
+                                "not_implemented"
+                            )
+                        )
+                    )
+                } else {
+                    roomMemberRoutesRef.handleGrantRevoke(call)
+                }
+            }
+        }
+
+        /**
          * `/v1/multiplex` wala rasta — alag-alag profiles ke liye alag routes.
          * Har profile ka अपना setup aur configuration.
          */
@@ -808,6 +908,68 @@ fun Application.hermesModule(
                         post("/{job_id}/pause") { skillsJobsHandlerRef.handlePauseJob(call) }
                         post("/{job_id}/resume") { skillsJobsHandlerRef.handleResumeJob(call) }
                         post("/{job_id}/run") { skillsJobsHandlerRef.handleRunJob(call) }
+                    }
+                    route("/v1/room-members") {
+                        post("/invitations") {
+                            if (roomMemberRoutesRef == null) {
+                                call.respond(
+                                    HttpStatusCode.NotImplemented,
+                                    ErrorResponse(
+                                        ErrorBody(
+                                            "Room members abhi nahi bane — room routes nahi jude.",
+                                            "not_implemented"
+                                        )
+                                    )
+                                )
+                            } else {
+                                roomMemberRoutesRef.handleInvitation(call)
+                            }
+                        }
+                        get("/capabilities") {
+                            if (roomMemberRoutesRef == null) {
+                                call.respond(
+                                    HttpStatusCode.NotImplemented,
+                                    ErrorResponse(
+                                        ErrorBody(
+                                            "Room members abhi nahi bane — room routes nahi jude.",
+                                            "not_implemented"
+                                        )
+                                    )
+                                )
+                            } else {
+                                roomMemberRoutesRef.handleCapabilities(call)
+                            }
+                        }
+                        post("/grants/refresh") {
+                            if (roomMemberRoutesRef == null) {
+                                call.respond(
+                                    HttpStatusCode.NotImplemented,
+                                    ErrorResponse(
+                                        ErrorBody(
+                                            "Room members abhi nahi bane — room routes nahi jude.",
+                                            "not_implemented"
+                                        )
+                                    )
+                                )
+                            } else {
+                                roomMemberRoutesRef.handleGrantRefresh(call)
+                            }
+                        }
+                        post("/grants/revoke") {
+                            if (roomMemberRoutesRef == null) {
+                                call.respond(
+                                    HttpStatusCode.NotImplemented,
+                                    ErrorResponse(
+                                        ErrorBody(
+                                            "Room members abhi nahi bane — room routes nahi jude.",
+                                            "not_implemented"
+                                        )
+                                    )
+                                )
+                            } else {
+                                roomMemberRoutesRef.handleGrantRevoke(call)
+                            }
+                        }
                     }
                     // Catch-all sabse aakhir me (asal: native mirrors ke
                     // baad register hota hai) — secondary profile ke

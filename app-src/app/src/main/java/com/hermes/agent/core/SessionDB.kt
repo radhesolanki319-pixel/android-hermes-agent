@@ -162,6 +162,15 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE id = :sessionId")
     suspend fun getSession(sessionId: String): SessionEntity?
 
+    /**
+     * §8 Hosted rooms — hidden member session ka title-conflict
+     * check (asal `_ensure_hosted_member_session`: wahi title
+     * `Group: <room_id>` kisi aur session ka toh nahi). Sirf naya
+     * query hai — schema v1 badla nahi.
+     */
+    @Query("SELECT * FROM sessions WHERE title = :title LIMIT 1")
+    suspend fun getSessionByTitle(title: String): SessionEntity?
+
     @Query("SELECT * FROM sessions ORDER BY startedAt DESC LIMIT :limit")
     suspend fun listSessions(limit: Int = 50): List<SessionEntity>
 

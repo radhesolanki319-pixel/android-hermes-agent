@@ -454,7 +454,11 @@ private class RunRecord(
     val model: String,
     val scope: String,
     var stream: RunStream?,
-    val createdAt: Double
+    val createdAt: Double,
+    /** §8 Hosted rooms — dispatch aaya ho toh uska mapping (driver ke liye). */
+    val roomDispatch: JsonObject? = null,
+    /** §8 Hosted rooms — dispatch ki execution policy (driver ke liye). */
+    val roomExecutionPolicy: JsonObject? = null
 ) {
     var job: Job? = null
 
@@ -488,7 +492,14 @@ class RunsHandler(
     responseStore: ResponseStore?,
     private val approvalGate: ApprovalGate?,
     idempotencyStore: RunIdempotencyStore?,
-    private val maxConcurrentRuns: Int = DEFAULT_MAX_CONCURRENT_RUNS
+    private val maxConcurrentRuns: Int = DEFAULT_MAX_CONCURRENT_RUNS,
+    /**
+     * §8 Hosted rooms — RoomLink dispatch normalisation (asal
+     * `_normalize_room_dispatch`, `api_server_runs.py:632`). Null ho
+     * toh runs aaj jaise chalte hain; HermesApp `RoomMemberRoutes`
+     * se normalizer de (pending wiring).
+     */
+    private val roomDispatch: RoomDispatchNormalizer? = null
 ) {
     private val store: ResponseStore = responseStore ?: ResponseStore.inMemory()
     private val idempotency: RunIdempotencyStore =
@@ -693,6 +704,25 @@ class RunsHandler(
             )
             return
         }
+        // §8 Hosted rooms — RoomLink dispatch normalisation (asal
+        // `_handle_runs` ka pehla kadam: JSON parse ke turant baad,
+        // idempotency jaanch se pehle). Room token na ho toh body
+        // waisi ki waisi; dispatch ho toh input/session badle hue.
+        var effectiveBody = body
+        var roomDispatchJson: JsonObject? = null
+        var roomPolicyJson: JsonObject? = null
+        val normalizer = roomDispatch
+        if (normalizer != null) {
+            val normalized = normalizer.normalize(call, body)
+            val dispatchError = normalized.error
+            if (dispatchError != null) {
+                call.respond(dispatchError.status, roomErrorBody(dispatchError))
+                return
+            }
+            effectiveBody = normalized.body
+            roomDispatchJson = normalized.dispatch
+            roomPolicyJson = normalized.executionPolicy
+        }
         val idempotencyKey = call.request.header("Idempotency-Key")?.trim() ?: ""
         if (idempotencyKey.isNotEmpty() &&
             (idempotencyKey.length > 255 ||
@@ -710,7 +740,7 @@ class RunsHandler(
             return
         }
         val request = try {
-            parseRunsRequest(body)
+            parseRunsRequest(effectiveBody)
         } catch (e: RunsHttpError) {
             call.respond(
                 e.status,
@@ -720,7 +750,7 @@ class RunsHandler(
         }
         val scope = runScope(call)
         val fingerprint = if (idempotencyKey.isNotEmpty()) {
-            runIdempotencyFingerprint(body)
+            runIdempotencyFingerprint(effectiveBody)
         } else {
             ""
         }
@@ -789,7 +819,9 @@ class RunsHandler(
             model = request.model ?: "",
             scope = scope,
             stream = RunStream(),
-            createdAt = System.currentTimeMillis() / 1000.0
+            createdAt = System.currentTimeMillis() / 1000.0,
+            roomDispatch = roomDispatchJson,
+            roomExecutionPolicy = roomPolicyJson
         )
         records[runId] = record
         streamsCreated[runId] = record.createdAt
