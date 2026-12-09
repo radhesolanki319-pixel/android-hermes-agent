@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **143** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **47** |
+| ✅ HAI (native me ban chuke) | **144** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **46** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 47
+session, tools, skills padhna, persona, cron, chat screen. Baaki 46
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -300,11 +300,11 @@ jisse app khud baat karti hai.
 - ✅ Phone restart ke baad bhi schedule bachna — boot receiver + `cron/CronScheduler.kt`
 - ✅ Kaam ka nateeja notification me — `cron/CronRunner.kt`
 - 🔨 Nateeje ki delivery messaging platforms par (Telegram aadi par bhejna — `cron/scheduler_delivery*.py`)
-- 🔨 Cron ke saath script chalana (`cron/scheduler_script.py`)
+- ✅ Cron ke saath script chalana (`cron/scheduler_script.py`) — `cron/CronScriptRunner.kt` (asal `_run_job_script` + claim heartbeat ka port: script sirf `cron/scripts/` ke andar (traversal/symlink/NUL guard), timeout 3600s, wake gate `{"wakeAgent": false}`, context block, no-agent job; CronRunner wiring + CronJob script/noAgent/interpreter/workdir) + `notes/cron_script_test/` (oracle 29/29 CASE MATCH + 17 kt checks — MATCH, 3 baar stable); CI run 48365181538 SUCCESS
 - ✅ Blueprints / suggestions (taiyaar cron sujhaav — `cron/blueprint_*.py`, `suggestion_*.py`) — `cron/CronBlueprints.kt` (16 blueprints, fill/resolve/renderers, CronSuggestions store + 4 starters, CronBlueprintTool) + `notes/checkpoint_blueprint_test/` (42/42 checks, is run me dobara chalaya — ALL-CHECKS-PASSED); CI run 48301203834 SUCCESS
 - 🔨 Cron provider plugin (Chronos — `plugins/cron_providers/chronos`)
 
-**Ilaaka ginati: 8 hisse — ✅ 5, 🔨 3, 🚫 0**
+**Ilaaka ginati: 8 hisse — ✅ 6, 🔨 2, 🚫 0**
 
 ---
 

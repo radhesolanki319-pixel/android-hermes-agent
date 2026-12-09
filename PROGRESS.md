@@ -5,6 +5,48 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~23:30 IST)
+
+- **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + §10 cron script ✅ flip (144/205) + §12 video-gen providers ka kaam:**
+  PARITY_LIST ginati ab **✅ 144, 🔨 46, 🚫 15 — KUL 205** (item-line
+  ginati: grep `^- ✅/🔨/🚫` 145/47/16 minus 3 legend lines; top table +
+  "Baaki 46" + §10 tally 6/2/0 sab milaye).
+  - **Watchdog — VM restart NAHI hua** (uptime 8:46, boot ~08:33 UTC —
+    13th restart hi); **mission loop PHIR MARA mila** (aakhri ROUND START
+    17:15:30 UTC, ROUND END nahi, koi process nahi — script bhi mara
+    hua tha) — dobara chalaya (bash 118237 / claude 118239, ROUND START
+    17:19:59 UTC, alag exec se `ps` dekh kar zinda confirm). 17-loop ALL
+    DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry
+    `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Loop ke flips (is run ke beech, uske apne commits):** §8 Approval
+    SSE → 142 (CI 48357247014), §8 Hooks system → 143 (commit 28d58c2,
+    CI 48363327401 SUCCESS). Loop ka naya round 17:41:33 UTC se provider
+    profiles par hai — providers/*, HermesApp.kt, Capabilities.kt,
+    Toolsets.kt uske in-flight modified/untracked hain (haath nahi
+    lagaya). Loop ke browser tools (18 files), Kanban tools (14),
+    send_message helpers (`SendMessageSenders/Targets.kt`) aur
+    manage_connections (`tools/connectors/`, oracle 81 CASE) bhi
+    untracked pade hain — usi ka kaam hai, flip wahi karega.
+  - **§10 cron script ✅ — flip commit (CI 48365181538 SUCCESS):**
+    code commit bb2124b + oracle `notes/cron_script_test/` —
+    **ORACLE MATCH 29/29 + 17 kt checks PASS** (3 baar dobara chalaya,
+    stable). Oracle ne 3 asli baatein pakdi aur sudhari: (1) drain race
+    — stream pehle band hoti thi, reader ka copyTo kat jata tha
+    (exit-3 ka stderr + trim wale ka stdout gayab; ab pehle readers
+    join, phir close); (2) parseWakeGate string "false" ko bhi rok
+    deta tha — asal `is not False` sirf asli JSON boolean false rokta
+    hai (`isString` jaanch jodi); (3) resolveCronInterpreter sirf
+    canonical naam jaanchta tha — phone par /system/bin/sh mksh ki
+    taraf symlink hota hai, isliye mksh bhi shell (dono naam jaanch,
+    asal Python jaisi). Docstring bhi sudhara: scripts dir
+    `<profile>/cron/scripts` hai (asal `<home>/scripts` se ek segment
+    alag — CronStore bhi wahi). ⚠️ NOTE: wahi drain race pattern
+    TerminalTool/ExecuteCodeTool me bhi ho sakta hai — jaanch baaki hai.
+  - **§12 video-gen providers (fal/xAI/DeepInfra/OpenRouter) — KAAM CHALU
+    HAI (is run me, neeche dekho):** line abhi 🔨 hai; code + oracle
+    + CI green ke baad hi ✅ hogi.
+  - User ko koi update nahi bheji (205 pure hone par hi).
+
 ## Haal (2026-12-09 ~19:39 IST)
 
 - **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + Yuanbao ✅ flip (132/205) + security-guidance plugin ka code:**
@@ -2021,3 +2063,56 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-09 ~19:45 IST — §7 bundles flip (133/205)
 - Bundles/commands CI 48319496701 SUCCESS par flip: **133 ✅ / 57 🔨 / 15 🚫**. Loop ne is beech §6a Yuanbao tools flip kiya (CI 48315998902) + §12 security-guidance plugin commit kiya (flip uski CI par).
 - Chain: §8 /v1/responses worker chal raha hai. §7 me sirf seeding ke 3 🔨 bache — woh loop ke assets-bundle kaam se jude hain, chain unhe nahi chhooega.
+
+## 2026-12-09 ~20:40 IST — §8 responses + capabilities flip (136/205)
+- CI 48329998696 SUCCESS par do flip: /v1/responses (ResponseStore + routes + HermesAgent hook) aur /v1/capabilities (Capabilities.kt — loop ka file, companion commit ke baad green; KDoc me '/v1/*' se Unclosed comment sudhaara). **136 ✅ / 54 🔨 / 15 🚫**.
+- Chain: §8 outbound webhooks worker poora (OutboundWebhooks.kt 556 lines, HermesAgent me 7 fire-site hunks, 57/57 fixtures, HMAC Python se byte-identical) — commit ke liye diff jaanch baaki. Dhyaan: worker ke full-tree kotlinc me 572 errors dikhe (loop ke provider-client churn — working tree), HEAD CI green hai; webhooks commit ke baad CI se faisla hoga.
+
+## 2026-12-09 ~20:50 IST — §8 webhooks flip (137/205)
+- Webhooks CI 48331897770 SUCCESS par flip: **137 ✅ / 53 🔨 / 15 🚫**. (gh run watch ka aakhri view TLS timeout par gira tha, seedha view se success pakka kiya.)
+- User ne khud update manga (20:39 IST) — ginati 136 batayi; webhooks pass ke baad 137. Bache: 53 🔨 + 15 🚫 = 68.
+- Chain: §8 /v1/runs worker chal raha hai.
+
+## 2026-12-09 ~21:05 IST — PARITY copy sudhaar (duplicate §14)
+- own-app-lab copy me §14 ACP section do baar ghus gaya tha (kul 206 dikh raha tha). Repo copy (committed, sahi) ko ekmatra sach maan kar dono copies ek ki — parse dobara **137 ✅ / 53 🔨 / 15 🚫 = 205**, copies identical.
+
+## 2026-12-09 ~21:25 IST — §8 runs flip (138/205)
+- Runs CI 48340278913 SUCCESS par flip: **138 ✅ / 52 🔨 / 15 🚫**. Final table me loop ki galti mili: §8 row 15 aur KUL 206 likha tha (duplicate §14 wali galti ke saath) — item-line parse (14/8/6/0, kul 205) se milakar theek kiya; baaki 15 rows parse se milti thi.
+- Chain: §8 /api/sessions CRUD worker chal raha hai.
+
+## 2026-12-09 ~21:30 IST — §12 image-gen providers code (138/205; CI pending)
+- Watchdog: mission loop zinda mila (bash 94605, round 15:51:54 UTC se; pichhle 2 rounds 429 rate-limit se khatm hue, loop chal raha hai). Is run ki shuruaat me loop mara mila tha — restart kiya tha (ROUND START 15:18:47 UTC). 17-loop ALL DONE (by design).
+- §12 Image generation providers — **8/8 ported** (commit b3d8b5b, push ho gaya; CI 48344394635 chal raha hai — green par flip → **139 ✅ / 51 🔨 / 15 🚫**): ImageGenContract.kt (contract, config/secrets/HTTP/store, success/error dicts), ImageGenProviders.kt (OpenAI tiers/flare/sunburst, Meta-AI, DeepInfra live catalog, xAI live merge, Codex OAuth), ImageGenKrea.kt (submit/poll/enhance), ImageGenOpenRouter.kt (OpenRouter + Nous, chat + Image API surfaces), FalImageCatalog.kt (25 models), FalImageGen.kt (queue submit/poll, Clarity upscale), ImageGenAndroidBindings.kt (Keystore secrets + HermesConfig config + registry), ImageGenerateTool.kt (provider set ho toh §12 rasta, warna generic path).
+- Oracle test `notes/image_gen_providers_test/`: **ORACLE MATCH — 129 cases** asal Python se barabar + 15 kt_ flow checks PASS (fake HTTP — 8 providers generate + registry). Test ne 5 asli bugs pakde: absolute local path Unix `File(parent, absolute)` me toot-ta tha (resolveFilesRootFile, 5 jagah); JsonArray/JsonPrimitive imports missing; split(String, Int) ambiguity (3 jagah); Krea poll `continue` inline lambda me; OpenRouter setupSchema/getSetupSchema JVM clash.
+- HermesApp.kt wiring (ImageGenerateTool ← HermesConfigImageGenConfig) working tree me hai, is commit me NAHI — file me loop ka in-flight AssetSkillSeeder hunk bhi hai; loop ki agli commit me jayegi. PluginRegistry `image_gen` manifest flip ke saath badlega.
+- Chain: loop §8 /api/sessions CRUD par hai; §12 flip CI green ke baad.
+
+## 2026-12-09 ~21:40 IST — §12 CI fail + fix (138/205; CI dobara chal raha hai)
+- CI 48344394635 **FAILURE** (b3d8b5b): `compileDebugKotlin` — FalImageGen.kt:75 par `imageUrls.first()/toList()` — `imageUrls` nullable hai, `edit` Boolean val se smart-cast nahi banta. Standalone kotlinc 2.0.20 ne isey pakda nahi tha (Gradle/K2 strict) — seekh: oracle test pass ≠ CI pass; CI hi aakhri faisla.
+- Fix commit b4ca4be (push ho gaya; CI 48346046717 chal raha hai): local `urls` val (`imageUrls ?: emptyList()`). Oracle test dobara: **MATCH 129 cases + 15 kt_ PASS** (fix se vyavhaar nahi badla).
+- Flip abhi NAHI hua — CI green ke baad hi §12 → ✅ (139/51/15) + PluginRegistry manifest + PARITY sync.
+
+## 2026-12-09 ~21:55 IST — §12 image-gen providers flip (139/205)
+- Cron 20:33 run: 8 image-gen providers + FAL queue + tool routing, oracle MATCH 129 cases + 15 kt checks, CI 48346046717 SUCCESS par flip: **139 ✅ / 51 🔨 / 15 🚫**. HermesApp wiring working tree me baaki (loop ke AssetSkillSeeder hunk ke saath file share).
+- Watchdog: mission loop run start par band mila (14:58 ROUND START, no END) — dobara chalaya (bash 94605/claude 94607, ROUND START 15:18:47 UTC); aakhri round 15:51:54 UTC, 429 rate-limit ke bawjood chal raha hai. 17-loop ALL DONE.
+- Chain: §8 /v1/skills + /api/jobs worker chal raha hai; sessions CI 48347566215 ka verdict baaki.
+
+## 2026-12-09 ~22:05 IST — §8 sessions flip (140/205)
+- Sessions CI 48347566215 SUCCESS par flip: **140 ✅ / 50 🔨 / 15 🚫**. §8 me sirf 5 🔨 bache: /v1/skills + /api/jobs (worker chal raha hai), multiplex profiles, approval SSE, hosted rooms, hooks system.
+- Chain: skills/jobs worker chal raha hai.
+
+## 2026-12-09 ~22:35 IST — §8 skills/jobs flip (141/205)
+- Skills/jobs CI 48354416153 SUCCESS par flip: **141 ✅ / 49 🔨 / 15 🚫**. Pehla run stringOrNull duplicate helper par fail hua tha (do files me ek hi naam) — duplicate hatakar dobara green.
+- Chain: §8 approval SSE worker chal raha hai. §8 me sirf 4 🔨 bache: multiplex profiles, approval SSE, hosted rooms, hooks system.
+
+## 2026-12-09 ~22:50 IST — §8 approval SSE flip (142/205)
+- Approval SSE CI 48357247014 SUCCESS par flip: **142 ✅ / 48 🔨 / 15 🚫**. Is commit ne loop ke na-maujood-type wale stub blocks bhi saaf kiye (approvals/rooms/skills duplicates) — asal skills/jobs routes chhooe nahi.
+- Chain: §8 hooks system worker chal raha hai. §8 me sirf 3 🔨 bache: multiplex profiles, hosted rooms, hooks system.
+
+## 2026-12-09 ~22:50 IST — Loop zinda, provider 502 dhyaan
+- Cron 21:33 run TIMEOUT: manage_connections + manage_catalog port kiye (8 connector files, oracle 76/81 — 5 mismatch: settle snapshot null + plugin_rows_all test-data), commit/flip baaki — agla run jaari rakhega. Cron ke hisaab se flip 141 hota, par asal verified ginati us waqt 142 thi (approval flip ke baad) — cron ka target purana tha.
+- Mission loop: 17:15:30 UTC round ke baad band mila, 17:19 UTC par dobara chalu hua (bash 118237 / claude 118239 — seedha ps se pakka). Pichhle rounds FreeLLMAPI 502 (auth/timeout/rate-limit, saare routed attempts fail) par jaldi khatm ho rahe the — provider-side dikkat, code ki nahi.
+
+## 2026-12-09 ~23:14 IST — §8 hooks flip (143/205)
+- Hooks system CI 48363327401 SUCCESS par flip: **143 ✅ / 47 🔨 / 15 🚫**. §8 me sirf 2 🔨 bache: multiplex profiles (worker chal raha hai) aur hosted rooms.
+- Chain: §8 multiplex profiles worker chal raha hai.
