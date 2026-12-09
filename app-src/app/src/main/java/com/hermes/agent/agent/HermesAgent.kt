@@ -104,6 +104,13 @@ data class TurnResult(
     val promptCacheApplied: Boolean = false,
     /** Galti ki kisam (ErrorClassifier ka FailoverReason naam, ya "repetition_loop") — natije ki report ke liye. */
     val errorKind: String? = null,
+    /**
+     * §1 goals — is turn ke baad judge ka faisla (asal
+     * `evaluate_after_turn`); goal active hi na ho toh null.
+     * `shouldContinue` ho toh surface `continuationPrompt` ko
+     * agle user turn ke roop me bhejti hai (Ralph loop).
+     */
+    val goalDecision: GoalDecision? = null,
     val inputTokens: Long = 0,
     val outputTokens: Long = 0
 )
@@ -190,10 +197,18 @@ class HermesAgent(
     /** §1 prompt caching — enabled + ttl ("5m"/"1h"/"auto"; default
      * "5m", asal default). UI §4 config system ke saath aayega. */
     private val promptCacheConfig: PromptCacheConfig = PromptCacheConfig(),
+    /** §1 fast mode — service tier + window seconds (asal
+     * `agent.service_tier` / `agent.fast_auto_seconds`). Null tier =
+     * normal (koi fast mode nahi); UI §4 config ke saath aayegi. */
+    private val fastModeConfig: FastModeConfig = FastModeConfig(),
     /** §1 background review / self-improving — turn ke baad memory/
      * skill review (asal `agent/background_review.py`); na ho toh
      * review kabhi nahi chalta. */
-    private val backgroundReview: BackgroundReview? = null
+    private val backgroundReview: BackgroundReview? = null,
+    /** §1 goals — turn ke baad goal judge ka faisla (asal
+     * `hermes_cli/goals.py`); na ho toh goals kabhi nahi chalte
+     * aur TurnResult.goalDecision hamesha null rehta hai. */
+    private val goalService: GoalService? = null
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -223,6 +238,13 @@ class HermesAgent(
      * purana (single-model) rehta hai. Koi default list nahi.
      */
     private val moa = Moa(openAiClient, providerConfigStore)
+
+    /**
+     * §1 fast mode — window + unavailable models ka state (asal agent
+     * ke `_fast_until` / `_fast_mode_unavailable_models`). Tier
+     * configure na ho toh har turn bilkul purana rehta hai.
+     */
+    private val fastMode = FastModeState(fastModeConfig)
 
     private val titleGenerator = SessionTitleGenerator(sessionDao, openAiClient, auxiliaryModels)
 
@@ -388,12 +410,20 @@ class HermesAgent(
             return result
         }
 
+        // §1 plan mode / learn — slash trigger: message `/plan` ya
+        // `/learn` se shuru ho toh turn ka user text PlanPrompts ke
+        // bane prompt se badalta hai (asal surfaces yahi karti hain —
+        // bana prompt hi turn bankar jata hai, isliye wahi DB me
+        // save hoga). Aam message par expand null deta hai aur text
+        // bilkul waisa ka waisa rehta hai.
+        val effectiveUserText = PlanMode.expand(request.userText) ?: request.userText
+
         // 3) User message turant bachao (incremental persistence).
         sessionDao.insertMessage(
             MessageEntity(
                 sessionId = sessionId,
                 role = "user",
-                content = request.userText,
+                content = effectiveUserText,
                 timestamp = nowSeconds()
             )
         )
@@ -443,6 +473,10 @@ class HermesAgent(
             systemPrompt
         }
         val history = sessionDao.getMessages(sessionId).map { it.toDto(json) }
+        // §1 fast mode — user-turn boundary par window kholo (auto:
+        // har turn; cold: sirf pehla turn — pehle se history ho toh
+        // mana). Static tier ko window nahi chahiye.
+        fastMode.beginTurn(hasPriorHistory = history.isNotEmpty())
         val messages = ArrayList<ChatMessageDto>(history.size + 1)
         messages += ChatMessageDto(role = "system", content = effectiveSystemPrompt)
         messages += history
@@ -649,7 +683,7 @@ class HermesAgent(
                 moaChecked = true
                 try {
                     moaGuidance = moa.guidanceForTurn(
-                        resolved, request.userText, messages.toList()
+                        resolved, effectiveUserText, messages.toList()
                     )
                     moaGuidance?.let { guidance ->
                         // MoA calls ka kharcha bhi turn ke hisaab
@@ -669,11 +703,22 @@ class HermesAgent(
                     content = guidance.render(stale = iterations > 1)
                 )
             } ?: plannedMessages
+            // §1 fast mode — is request ka override (static tier har
+            // request par, bounded tier sirf khuli window me). `speed`
+            // extra_body me jata hai, `service_tier` top-level field
+            // me; dono me se ek hi kabhi banta hai. Profile ka
+            // extra_body waisa ka waisa rehta hai.
+            val fastOverride = fastMode.requestOverrideFor(
+                model = resolved.model,
+                provider = resolved.profile.id,
+                baseUrl = resolved.baseUrl
+            )
             val apiRequest = ChatCompletionRequest(
                 model = resolved.model,
                 messages = requestMessages,
                 reasoningEffort = resolved.reasoningEffort,
-                extraBody = resolved.extraBody,
+                serviceTier = fastOverride?.serviceTier,
+                extraBody = FastMode.mergeSpeed(resolved.extraBody, fastOverride?.speed),
                 tools = plannedTools.ifEmpty { null },
                 promptCacheKey = promptCacheKey,
                 extraHeaders = extraHeaders
@@ -876,6 +921,29 @@ class HermesAgent(
                 }
             }
         }
+        // §1 goals — turn ke baad judge ka faisla (asal
+        // `evaluate_after_turn` ka hook): goal active ho toh
+        // faisla TurnResult.goalDecision me jata hai; surface
+        // (chat/API) shouldContinue par continuation prompt ko
+        // agle turn ke roop me bhejti hai. Goal na ho toh null —
+        // natija bilkul purana. Judge fail-open hai, phir bhi
+        // yaha rakshak try/catch hai: goals ki gadbad turn ke
+        // natije ko kabhi nahi badal sakti.
+        var goalDecision: GoalDecision? = null
+        if (finalMessage != null && goalService != null) {
+            goalDecision = try {
+                goalService.evaluateAfterTurn(
+                    sessionId = sessionId,
+                    lastResponse = finalMessage.content ?: "",
+                    resolved = resolved,
+                    userInitiated = request.source != "cron"
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
         val result = when {
             finalMessage != null -> TurnResult(
                 sessionId = sessionId,
@@ -888,6 +956,7 @@ class HermesAgent(
                 microCompactionApplied = microApplied,
                 promptCacheApplied = cacheApplied,
                 errorKind = lastErrorKind,
+                goalDecision = goalDecision,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -975,6 +1044,7 @@ class HermesAgent(
         emptyGuard: EmptyResponseGuard
     ): com.hermes.agent.providers.ChatCompletionResponse {
         var current = resolved
+        var request = apiRequest
         var attempt = 0
         while (true) {
             attempt++
@@ -983,7 +1053,7 @@ class HermesAgent(
                 val response = openAiClient.chatCompletion(
                     baseUrl = current.baseUrl,
                     apiKey = current.apiKey,
-                    request = apiRequest
+                    request = request
                 )
                 // Key chal gayi — pool me uska error-haal saaf karo.
                 credentialPool?.markSuccess(current.profile.id, current.apiKey, current.model)
@@ -1019,6 +1089,19 @@ class HermesAgent(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // §1 fast mode — 429 + fast-limit header 0 ka matlab
+                // org ke paas is model par fast capacity hi nahi hai:
+                // `speed` bhejna band karke ek baar normal speed se
+                // dobara (model pehle se marked ho toh yeh retry nahi
+                // — purani neeti waisi ki waisi).
+                if (e is OpenAiClientException &&
+                    FastMode.fastModeUnprovisioned(
+                        e, FastMode.requestHasFastSpeed(request.extraBody)
+                    ) && fastMode.markModelUnavailable(resolved.model)
+                ) {
+                    request = request.copy(extraBody = resolved.extraBody)
+                    continue
+                }
                 // §1 credential pool — key wali galti par pehle dusri
                 // key se koshish (bina backoff ke); rotation na ho toh
                 // purani retry neeti jaisi thi waisi hi.
@@ -1083,6 +1166,7 @@ class HermesAgent(
         onEvent: suspend (TurnStreamEvent) -> Unit
     ): ModelReply {
         var current = resolved
+        var request = apiRequest
         var attempt = 0
         while (true) {
             attempt++
@@ -1100,7 +1184,7 @@ class HermesAgent(
                 openAiClient.chatCompletionChunkStream(
                     baseUrl = current.baseUrl,
                     apiKey = current.apiKey,
-                    request = apiRequest
+                    request = request
                 ).collect { chunk ->
                     currentCoroutineContext().ensureActive()
                     sawAnyChunk = true
@@ -1140,6 +1224,19 @@ class HermesAgent(
                 throw e
             } catch (e: Exception) {
                 if (!sawAnyChunk) {
+                    // §1 fast mode — 429 + fast-limit header 0: is
+                    // model par fast capacity hi nahi (stream khuli hi
+                    // nahi, isliye dobara bhejna safe hai — koi tukda
+                    // dohra nahi jayega). `speed` hatakar ek baar
+                    // normal speed se dobara.
+                    if (e is OpenAiClientException &&
+                        FastMode.fastModeUnprovisioned(
+                            e, FastMode.requestHasFastSpeed(request.extraBody)
+                        ) && fastMode.markModelUnavailable(resolved.model)
+                    ) {
+                        request = request.copy(extraBody = resolved.extraBody)
+                        continue
+                    }
                     // §1 credential pool — koi tukda aane se pehle ki
                     // key-galti par dusri key se dobara (stream aadhi
                     // ho toh rotation bhi nahi, retry bhi nahi — upar
