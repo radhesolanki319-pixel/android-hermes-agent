@@ -54,6 +54,9 @@ object AuxTask {
 
     /** Skills curator ki samiksha (`agent/curator.py`). */
     const val CURATOR = "curator"
+
+    /** Goal judge — har turn ke baad goal poora hua ya nahi (`hermes_cli/goals.py` ka `goal_judge`). */
+    const val GOAL_JUDGE = "goal_judge"
 }
 
 /** Ek auxiliary call ka natija — fail-open, kabhi exception nahi. */

@@ -1,8 +1,14 @@
 package com.hermes.agent
 
 import android.app.Application
+import com.hermes.agent.agent.AuxiliaryModels
 import com.hermes.agent.agent.BackgroundReview
+import com.hermes.agent.agent.GoalBackgrounds
+import com.hermes.agent.agent.GoalJudge
+import com.hermes.agent.agent.GoalService
+import com.hermes.agent.agent.GoalStore
 import com.hermes.agent.agent.HermesAgent
+import com.hermes.agent.agent.ShellGateRunner
 import com.hermes.agent.agent.LearningGraph
 import com.hermes.agent.agent.LearningMutations
 import com.hermes.agent.agent.MicroCompaction
@@ -334,6 +340,38 @@ class HermesApp : Application() {
         )
     }
 
+    /**
+     * §1 goals — session ke lakshya (asal `hermes_cli/goals.py`):
+     * store file-based hai (Room v1 schema nahi chheda), judge
+     * session ke apne chune provider/model se (§1 auxiliary
+     * `goal_judge` route; koi default model nahi, koi key
+     * hardcode nahi), gates app ke apne shell se, wait barriers
+     * ProcessRegistry ke background processes par.
+     */
+    val goalStore: GoalStore by lazy { GoalStore(this) }
+
+    val goalService: GoalService by lazy {
+        GoalService(
+            store = goalStore,
+            judge = GoalJudge(
+                openAiClient,
+                AuxiliaryModels(openAiClient, providerConfigStore)
+            ),
+            gateRunner = ShellGateRunner(filesDir),
+            backgroundProvider = { GoalBackgrounds.fromProcessRegistry(processRegistry) },
+            delegationsProvider = { sessionId ->
+                try {
+                    subagentLifecycle.list().count { record ->
+                        record.handle.parentSessionId == sessionId &&
+                            !record.state.isTerminal()
+                    }
+                } catch (e: Exception) {
+                    0
+                }
+            }
+        )
+    }
+
     /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index + Kadam 7 persona. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
@@ -349,7 +387,8 @@ class HermesApp : Application() {
             skillManager = skillManager,
             tier2Compressor = tier2Compressor,
             microCompaction = microCompaction,
-            backgroundReview = backgroundReview
+            backgroundReview = backgroundReview,
+            goalService = goalService
         )
     }
 
