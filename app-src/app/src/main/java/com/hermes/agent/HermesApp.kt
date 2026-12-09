@@ -34,6 +34,18 @@ import com.hermes.agent.memory.holographic.FactFeedbackTool
 import com.hermes.agent.memory.holographic.FactStoreTool
 import com.hermes.agent.memory.holographic.HolographicMemoryPlugin
 import com.hermes.agent.memory.holographic.HolographicMemoryProvider
+import com.hermes.agent.memory.retaindb.RetainDbContextTool
+import com.hermes.agent.memory.retaindb.RetainDbDeleteFileTool
+import com.hermes.agent.memory.retaindb.RetainDbForgetTool
+import com.hermes.agent.memory.retaindb.RetainDbIngestFileTool
+import com.hermes.agent.memory.retaindb.RetainDbListFilesTool
+import com.hermes.agent.memory.retaindb.RetainDbMemoryProvider
+import com.hermes.agent.memory.retaindb.RetainDbPlugin
+import com.hermes.agent.memory.retaindb.RetainDbProfileTool
+import com.hermes.agent.memory.retaindb.RetainDbReadFileTool
+import com.hermes.agent.memory.retaindb.RetainDbRememberTool
+import com.hermes.agent.memory.retaindb.RetainDbSearchTool
+import com.hermes.agent.memory.retaindb.RetainDbUploadFileTool
 import com.hermes.agent.persona.PersonaManager
 import com.hermes.agent.plugins.PluginRegistry
 import com.hermes.agent.plugins.PluginsListTool
@@ -192,6 +204,32 @@ class HermesApp : Application() {
                     homeDir = filesDir
                 )
             )
+            // §3 retaindb memory plugin — asal register(ctx)
+            // wala roop. Config ProviderConfigStore ke
+            // memory.retaindb hisse se (base_url/project);
+            // API key ProviderKeyStore ke encrypted hisse me
+            // "retaindb" id se (asal RETAINDB_API_KEY scoped
+            // secret ka roop — user ki rakhi hui, kabhi
+            // hardcoded nahi). Uplabdhata asal ki tarah sirf
+            // key ke hone par hai. SOUL seed ke liye asal
+            // SOUL.md file pehle dekhi jati hai; Android par
+            // SOUL text PersonaManager me rehta hai, isliye
+            // soulTextLoader wahi deta hai.
+            registry.register(
+                RetainDbPlugin(
+                    configLoader = { providerConfigStore.getRetainDbConfig() },
+                    configSaver = { values -> providerConfigStore.saveRetainDbConfig(values) },
+                    apiKeyLoader = { providerKeyStore.getApiKey(RETAINDB_KEY_STORE_ID) },
+                    apiKeySaver = { key ->
+                        if (key.isNullOrBlank()) {
+                            providerKeyStore.clearApiKey(RETAINDB_KEY_STORE_ID)
+                        } else {
+                            providerKeyStore.setApiKey(RETAINDB_KEY_STORE_ID, key)
+                        }
+                    },
+                    soulTextLoader = { personaManager.load().soulText }
+                )
+            )
         }
     }
 
@@ -278,6 +316,22 @@ class HermesApp : Application() {
             registry.register(BrvQueryTool { activeByteRoverProvider() })
             registry.register(BrvCurateTool { activeByteRoverProvider() })
             registry.register(BrvStatusTool { activeByteRoverProvider() })
+            // §3 retaindb: 10 tools (profile/search/context/
+            // remember/forget + file store ke 5) — sirf tab
+            // dikhte hain jab retaindb provider chuna aur
+            // uplabdh (API key rakhi) ho (isAvailable wahi
+            // jaanchta hai; asal provider-tool injection ka
+            // roop).
+            registry.register(RetainDbProfileTool { activeRetainDbProvider() })
+            registry.register(RetainDbSearchTool { activeRetainDbProvider() })
+            registry.register(RetainDbContextTool { activeRetainDbProvider() })
+            registry.register(RetainDbRememberTool { activeRetainDbProvider() })
+            registry.register(RetainDbForgetTool { activeRetainDbProvider() })
+            registry.register(RetainDbUploadFileTool { activeRetainDbProvider() })
+            registry.register(RetainDbListFilesTool { activeRetainDbProvider() })
+            registry.register(RetainDbReadFileTool { activeRetainDbProvider() })
+            registry.register(RetainDbIngestFileTool { activeRetainDbProvider() })
+            registry.register(RetainDbDeleteFileTool { activeRetainDbProvider() })
             registry.register(SkillTool(skillManager))
             registry.register(SkillsListTool(skillManager))
             registry.register(SessionSearchTool(sessionManager))
@@ -396,6 +450,18 @@ class HermesApp : Application() {
     fun activeByteRoverProvider(): ByteRoverMemoryProvider? =
         memoryProviderRegistry.resolveExternal(providerConfigStore.getMemoryProviderName())
             as? ByteRoverMemoryProvider
+
+    /**
+     * Sakriya retaindb provider (§3) — config me
+     * `memory.provider = retaindb` chuna ho, plugin load se
+     * provider darj ho aur API key rakhi ho, tabhi milta
+     * hai; warna null. RetainDB ke 10 tools ki uplabdhata
+     * aur kaam dono yahi se bante hain (asal activation
+     * niyam: [MemoryProviderRegistry.resolveExternal]).
+     */
+    fun activeRetainDbProvider(): RetainDbMemoryProvider? =
+        memoryProviderRegistry.resolveExternal(providerConfigStore.getMemoryProviderName())
+            as? RetainDbMemoryProvider
 
     /** Skill usage ka hisaab — skills/.usage.json (§1 learning graph ki neev). */
     val skillUsageStore: SkillUsageStore by lazy { SkillUsageStore(skillsDir) }
@@ -576,6 +642,9 @@ class HermesApp : Application() {
     companion object {
         /** ByteRover ki cloud chaabi ka ProviderKeyStore id (§3 — provider naam hi id hai). */
         const val BYTEROVER_KEY_STORE_ID: String = "byterover"
+
+        /** RetainDB ki API chaabi ka ProviderKeyStore id (§3 — provider naam hi id hai). */
+        const val RETAINDB_KEY_STORE_ID: String = "retaindb"
 
         fun from(context: android.content.Context): HermesApp =
             context.applicationContext as HermesApp

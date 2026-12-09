@@ -374,6 +374,37 @@ class ProviderConfigStore(private val context: Context) {
     }
 
     /**
+     * RetainDB memory provider ki config (§3 — asal
+     * config.yaml ka `memory.retaindb` hissa: sirf
+     * `base_url` aur `project`). API key yaha NAHI rehti —
+     * woh secret hai, isliye [ProviderKeyStore] ke
+     * Keystore-encrypted hisse me "retaindb" id ke neeche
+     * rehti hai (asal `RETAINDB_API_KEY` scoped secret ka
+     * roop). Sirf wohi keys milti hain jo kabhi rakhi gayi
+     * hon — koi default yaha set NAHI hota; defaults
+     * provider ke andar hain, asal ki tarah.
+     */
+    fun getRetainDbConfig(): Map<String, String> {
+        val out = LinkedHashMap<String, String>()
+        for (key in RETAINDB_CONFIG_KEYS) {
+            val value = prefs.getString(KEY_RETAINDB_PREFIX + key, null)
+            if (!value.isNullOrBlank()) out[key] = value
+        }
+        return out
+    }
+
+    /** RetainDB config likho — khaali value wala key hat jata hai. */
+    fun saveRetainDbConfig(values: Map<String, String>) {
+        prefs.edit().apply {
+            for (key in RETAINDB_CONFIG_KEYS) {
+                val value = values[key]
+                if (value.isNullOrBlank()) remove(KEY_RETAINDB_PREFIX + key)
+                else putString(KEY_RETAINDB_PREFIX + key, value.trim())
+            }
+        }.apply()
+    }
+
+    /**
      * Provider ka base URL override — user ne apna URL diya ho toh wahi,
      * warna null (phir profile ka `defaultBaseUrl` chalega).
      */
@@ -640,9 +671,13 @@ class ProviderConfigStore(private val context: Context) {
         private const val KEY_MEMORY_PROVIDER = "memory_provider"
         private const val KEY_HOLOGRAPHIC_PREFIX = "holographic_"
         private const val KEY_BYTEROVER_PREFIX = "byterover_"
+        private const val KEY_RETAINDB_PREFIX = "retaindb_"
 
         /** ByteRover plugin ki jaani-hui gair-secret config keys (§3 — asal `memory.byterover`). */
         private val BYTEROVER_CONFIG_KEYS = listOf("auto_extract")
+
+        /** RetainDB plugin ki jaani-hui gair-secret config keys (§3 — asal `memory.retaindb`). */
+        private val RETAINDB_CONFIG_KEYS = listOf("base_url", "project")
 
         /** Holographic plugin ki jaani-hui config keys (§3 — asal `plugins.hermes-memory-store`). */
         private val HOLOGRAPHIC_CONFIG_KEYS = listOf(
