@@ -2236,3 +2236,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~02:12 IST — §9 DM pairing committed; CI abhi bhi band (9 dead runs)
 - DM pairing commit ho gaya (PairingStore 650 + PairingHandshake 263 lines; 8-char code, hash-only, 1h expiry, lockout, app-UI approval). Uska CI run 48399970382 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 9 lagatar dead runs. Telegram + WhatsApp + Discord + Slack + Pairing flips paancho CI recovery par atke hain.
 - Chain: §9 Authorization worker chal raha hai (§9 ka aakhri chhota hissa; uske baad sirf 17-adapter aur 7-gateway-adapter wale bade hisse bachenge).
+
+## 2026-12-10 ~02:22 IST — §9 Authorization committed; CI abhi bhi band (10 dead runs)
+- Authorization commit ho gaya (BotLoopGuard 145 + MessagingAuthz 679 lines + ConfigDefaults 1 line; decision order, pairing union grant, bot-loop guard). Uska CI run 48401902963 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 10 lagatar dead runs, ~1h45m se CI band. Telegram + WhatsApp + Discord + Slack + Pairing + Authorization flips chhe CI recovery par atke hain.
+- Chain: §9 ke 17 baaki adapters ka worker chal raha hai (§9 ka sabse bada hissa).
