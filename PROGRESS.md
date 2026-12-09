@@ -5,6 +5,86 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~06:10 IST)
+
+- **Is run (2026-12-09 ~06:10 IST) — §1 "chhote rakshak" POORE (code):**
+  PARITY_LIST ginati: **✅ 82, 🔨 109, 🚫 15** (kul 206; line-ginati se
+  milayi — legend ki 3 lines alag; §1: ✅ 11, 🔨 17, 🚫 1; neeche wali
+  table ke saare 16 rows bhi line-ginati se milaye + "Sabse bade khaali
+  ilaake" wali list se Tier-2 compression hataya — woh pichle run me
+  poora ho chuka tha).
+  - `agent/TurnGuards.kt` (naya): asal ke chaaro rakshak ek file me
+    (`repetition_guard.py` / `empty_response_guard.py` /
+    `think_scrubber.py` / `error_classifier.py` ka port).
+    **RepetitionGuard** — line/window-count/periodic teen jaanch
+    (60-char window, 5 repeat, aadha hissa; 400-char se neeche jaanch
+    nahi) + `isRunawayRepetition` (line-dhancha bhi) + live stream
+    `RunawayStreamWatch` (16k par pehli jaanch, tail 64k).
+    **StreamingThinkScrubber** — stateful, per-delta: band joda kahin
+    bhi chhupta hai, khula tag sirf block boundary par block shuru
+    karta hai (prose me `<think>` ka zikr bachta hai), adhoora tag
+    delta ke paar roka jata hai, bina jode wala close tag shor hai;
+    CJK tags bhi (思考/反思/推理/推敲) + `stripThinkBlocks` poori
+    string ke liye. **EmptyResponseGuard** — deterministic-empty
+    (lagatar 2 khaali, ek hi signature, usage se zero-output ya bina
+    usage no-generation); cost-aware budget bekaar hai (app me pricing
+    table nahi — budget hamesha RetryPolicy wala). **ErrorClassifier**
+    — FailoverReason taxonomy (22 wajah) + status/sandesh/type
+    pipeline (billing/rate-limit/overload/overflow/auth/model-not-found/
+    content-policy/image/timeout/SSL/role-alternation aadi) + user ko
+    saaf `userMessage`; `shouldFallback`/`shouldRotateCredential` abhi
+    sirf natije me darj (fallback chain/credential pool abhi nahi).
+  - `agent/HermesAgent.kt`: turn me wiring — har turn ka apna
+    `EmptyResponseGuard` (bhare jawab / tool kamyabi / Tier 1
+    compression par streak saaf); stop-path par runaway check sirf
+    16k+ akshar par (jaan-boojh kar dohraya chhota jawab bachta hai),
+    length-path par repetition-dominated tukda phenko (loop wala text
+    save nahi hota); streaming me scrubber + watch har koshish ke
+    naye (TextDelta sirf saaf text bhejta hai); non-streaming jawab
+    `scrubThinkBlocks` se saaf; model-call fail par classifier se
+    `failure` + `TurnResult.errorKind` (naya field; repetition par
+    "repetition_loop"). RetryPolicy ke faisle wahi ke wahi (delay/
+    budget nahi badle) — rakshak sirf bekaar retry rokte hain aur
+    wajah saaf karte hain.
+  - ✅ **ASAL CODE SE JAANCH (kotlinc 2.0.20, VM par mila compiler):**
+    `notes/turn_guards_test/` — TurnGuards.kt + stubs + Main.kt
+    compile hokar chala; `oracle.py` asal Python implementations ko
+    wahi inputs par chalata hai — **ORACLE MATCH: rep/think/empty ke
+    saare cases Kotlin == asal Python** (echo/runaway/batch-rows/
+    periodic/stream-watch, think pair/split/orphan/CJK/case, empty
+    deterministic wale 7 cases). Classifier ke 18 cases Kotlin-only
+    (asal ko `hermes_cli` import chahiye) — sab ummeed ke mutabik
+    (429→RATE_LIMIT, 429-overloaded→OVERLOADED, 401→AUTH, 402→BILLING,
+    404→MODEL_NOT_FOUND, 400-overflow→CONTEXT_OVERFLOW, 400-bad→
+    FORMAT_ERROR, 500→SERVER_ERROR, timeout→TIMEOUT, content_filter→
+    CONTENT_POLICY_BLOCKED, 413→PAYLOAD_TOO_LARGE, 503→OVERLOADED,
+    403-WAF→UPSTREAM_BLOCKED, 429-insufficient_quota-code→BILLING).
+    Test ne 3 galti pakdi aur sudhaari: (1) stop-path par 16k gate
+    bhool gaya tha (test design karte hue pakda — chhota dohraya jawab
+    galat phenka jata); (2) oracle stub me canonical field ka naam
+    galat tha (`completion_tokens` — asal `output_tokens` hai);
+    (3) run_test.sh ka grep continuation lines ("Answer]" jaisi) kaat
+    raha tha — ab `grep -v ^err_` se poori file milti hai.
+  - Khud jaanch: dono files dobara padhi; saari 68 .kt files
+    braces/parens balanced (template-aware scanner); koi TODO baaki
+    nahi (`TodoStore.TODO_INJECTION_HEADER` sirf constant ka naam hai);
+    code me koi baked key nahi. **Local full-app compile nahi ho sakta
+    (VM par Gradle daemon nahi chalta — pakki baat); compile ki jaanch
+    CI par hogi jab workflow lagega.**
+  - ⚠️ **LOOP WATCHDOG — VM phir restart hua (SAATVI baar):**
+    `uptime` sirf 4 min (00:21 UTC) — dono loop mare hue mile (aakhri
+    ROUND START 22:33:10 / 22:33:54 UTC, uske baad ROUND END nahi;
+    mission round 1h52m se atka tha). Dono dobara chalaye aur **alag
+    exec call se verify kiya** — mission bash 1760 + claude 1762
+    (ROUND START 00:25:43 UTC), 17-loop bash 1899 + claude 1901
+    (ROUND START 00:25:51 UTC). Is baar dono setsid launch ek saath
+    hi lag gayi. LOOP-STATUS file update ki. Mission loop ka naya
+    round uski report ke hisaab se browser/kanban tools par hai —
+    is run ne §1 par kaam kiya, takraav nahi; commit me sirf meri
+    files hain.
+  - Raat ka run — user ko update nahi bheja (23:36 wale order se:
+    pure 206 pure hone tak koi update nahi).
+
 ## Haal (2026-12-09 ~03:55 IST)
 
 - **Is run (2026-12-09 ~03:55 IST) — §1 Compression Tier 2 POORA (code):**

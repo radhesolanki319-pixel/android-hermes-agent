@@ -95,6 +95,8 @@ data class TurnResult(
     val compressionApplied: Boolean = false,
     /** Tier 2 (model se saar) chala ho toh true (Tier 1 se alag). */
     val tier2Applied: Boolean = false,
+    /** Galti ki kisam (ErrorClassifier ka FailoverReason naam, ya "repetition_loop") — natije ki report ke liye. */
+    val errorKind: String? = null,
     val inputTokens: Long = 0,
     val outputTokens: Long = 0
 )
@@ -423,6 +425,10 @@ class HermesAgent(
         var compressionApplied = false
         var finalMessage: ChatMessage? = null
         var failure: String? = null
+        // §1 chhote rakshak — har turn ka apna empty guard (streak turn
+        // ke andar hi rehti hai); galti ki kisam natije me darj hoti hai.
+        val emptyGuard = EmptyResponseGuard()
+        var lastErrorKind: String? = null
 
         // 5) Gol chakkar — jab tak model aakhri jawab na de.
         while (iterations < request.maxIterations) {
@@ -437,6 +443,8 @@ class HermesAgent(
                     messages.clear()
                     messages += compressed.messages
                     compressionApplied = true
+                    // §1 empty guard — compression par bhi streak saaf (asal ka reset site).
+                    emptyGuard.resetStreak()
                     // §6a todo_list: compression ke baad sakriya list
                     // dobara inject karo (asal `format_for_injection` /
                     // `_hydrate_todo_store` — sirf pending/in_progress
@@ -465,9 +473,9 @@ class HermesAgent(
             )
             val modelReply: ModelReply? = try {
                 if (onEvent != null) {
-                    callWithStream(resolved, apiRequest, onEvent)
+                    callWithStream(resolved, apiRequest, emptyGuard, onEvent)
                 } else {
-                    val response = callWithRetry(resolved, apiRequest)
+                    val response = callWithRetry(resolved, apiRequest, emptyGuard)
                     val choice = response.choices.firstOrNull()
                     ModelReply(
                         message = choice?.message,
@@ -478,7 +486,23 @@ class HermesAgent(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failure = e.message ?: "model call fail: ${e::class.simpleName}"
+                // §1 error classifier — galti ki kisam + user ko saaf
+                // sandesh (asal provider body chhota karke saath me).
+                if (e is RepetitionLoopException) {
+                    lastErrorKind = "repetition_loop"
+                    failure = e.message
+                } else {
+                    val classified = ErrorClassifier.classify(
+                        e, resolved.profile.id, resolved.model
+                    )
+                    lastErrorKind = classified.reason.name
+                    val detail = (e.message ?: "").take(160).trim()
+                    failure = if (detail.isEmpty()) {
+                        classified.userMessage
+                    } else {
+                        "${classified.userMessage} — $detail"
+                    }
+                }
                 null
             }
             if (modelReply == null) break
@@ -496,6 +520,37 @@ class HermesAgent(
                 break
             }
             if (modelReply.finishReason == "length") truncated = true
+
+            // §1 repetition guard — loop wala jawab aage nahi badhta:
+            // stop-path par sirf runaway scale par phenko (16k+ akshar),
+            // length (kata hua) path par repetition-dominated tukda bhi
+            // phenko — "continue" se judne se pehle hi rok do. Phenka
+            // hua text save NAHI hota (neeche save iske baad hai) —
+            // asal interrupt checkpoint ki tarah, loop wala hissa
+            // history me nahi jata.
+            val replyContent = reply.content
+            if (!replyContent.isNullOrBlank()) {
+                // Stop-path: sirf runaway scale (16k+ akshar) par phenko —
+                // jaan-boojh kar dohraya gaya chhota jawab (jaise "X 50
+                // baar kaho") waisa ka waisa milna chahiye.
+                if (modelReply.finishReason == "stop" &&
+                    replyContent.length >= RepetitionGuard.STOP_PATH_MIN_CHARS &&
+                    RepetitionGuard.isRunawayRepetition(replyContent)
+                ) {
+                    lastErrorKind = "repetition_loop"
+                    failure = RepetitionGuard.REPETITION_LOOP_INTERRUPTED
+                    break
+                }
+                if (modelReply.finishReason == "length" &&
+                    RepetitionGuard.isRepetitionDominated(replyContent)
+                ) {
+                    lastErrorKind = "repetition_loop"
+                    failure = RepetitionGuard.REPETITION_LOOP_INTERRUPTED
+                    break
+                }
+            }
+            // Bhara jawab mila — khaali-jawab streak saaf (guard ka niyam).
+            emptyGuard.resetStreak()
 
             // 5b) Assistant ka message bachao (tool calls samet).
             val assistantMessage = reply.toChatMessage()
@@ -535,6 +590,8 @@ class HermesAgent(
                 )
             }
             sessionDao.incrementCounts(sessionId, toolIncrement = toolCallCount)
+            // Tool kamyabi par bhi khaali-jawab streak saaf (guard ka niyam).
+            emptyGuard.resetStreak()
         }
 
         // 6) Finalize — usage hisaab + natija.
@@ -572,6 +629,7 @@ class HermesAgent(
                 truncated = truncated,
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
+                errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -584,6 +642,7 @@ class HermesAgent(
                 truncated = truncated,
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
+                errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -596,6 +655,7 @@ class HermesAgent(
                 truncated = truncated,
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
+                errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
             )
@@ -612,7 +672,8 @@ class HermesAgent(
      */
     private suspend fun callWithRetry(
         resolved: ResolvedCall,
-        apiRequest: ChatCompletionRequest
+        apiRequest: ChatCompletionRequest,
+        emptyGuard: EmptyResponseGuard
     ): com.hermes.agent.providers.ChatCompletionResponse {
         var attempt = 0
         while (true) {
@@ -629,6 +690,19 @@ class HermesAgent(
                 if (reply == null ||
                     (reply.content.isNullOrBlank() && reply.toolCalls.isNullOrEmpty())
                 ) {
+                    // §1 empty guard — deterministic khaali jawab ho toh
+                    // baaki retry bekaar hai (portal ke peeche wala mana
+                    // hua jawab dobara koshish se nahi badlega).
+                    emptyGuard.recordEmptyAttempt(
+                        model = resolved.model,
+                        provider = resolved.profile.id,
+                        finishReason = choice?.finishReason ?: "",
+                        usage = response.usage,
+                        observedGeneration = false
+                    )
+                    if (emptyGuard.isDeterministicEmpty()) {
+                        return response // Loop khaali-jawab pakdega.
+                    }
                     when (val d = RetryPolicy.decideEmptyResponse(attempt)) {
                         is RetryDecision.RetryAfter -> {
                             delay(d.delayMs)
@@ -637,7 +711,9 @@ class HermesAgent(
                         is RetryDecision.GiveUp -> return response // Loop khaali-jawab pakdega.
                     }
                 }
-                return response
+                // §1 think scrubber — reasoning block saaf karke wapas
+                // (tool calls ko haath nahi lagta; sirf content badalta hai).
+                return scrubThinkBlocks(response)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -650,6 +726,20 @@ class HermesAgent(
                 }
             }
         }
+    }
+
+    /** Non-streaming jawab se think block saaf karo (sirf content badalta hai). */
+    private fun scrubThinkBlocks(
+        response: com.hermes.agent.providers.ChatCompletionResponse
+    ): com.hermes.agent.providers.ChatCompletionResponse {
+        val choices = response.choices
+        if (choices.none { !it.message?.content.isNullOrBlank() }) return response
+        return response.copy(choices = choices.map { choice ->
+            val msg = choice.message ?: return@map choice
+            val content = msg.content ?: return@map choice
+            val scrubbed = StreamingThinkScrubber.stripThinkBlocks(content)
+            if (scrubbed == content) choice else choice.copy(message = msg.copy(content = scrubbed))
+        })
     }
 
     /**
@@ -679,6 +769,7 @@ class HermesAgent(
     private suspend fun callWithStream(
         resolved: ResolvedCall,
         apiRequest: ChatCompletionRequest,
+        emptyGuard: EmptyResponseGuard,
         onEvent: suspend (TurnStreamEvent) -> Unit
     ): ModelReply {
         var attempt = 0
@@ -690,6 +781,10 @@ class HermesAgent(
             var finishReason: String? = null
             var usage: UsageDto? = null
             var sawAnyChunk = false
+            // §1 chhote rakshak — har koshish ke apne (retry par naye).
+            val scrubber = StreamingThinkScrubber()
+            val runawayWatch = RunawayStreamWatch()
+            var sawRawText = false
             try {
                 openAiClient.chatCompletionChunkStream(
                     baseUrl = resolved.baseUrl,
@@ -701,8 +796,20 @@ class HermesAgent(
                     val choice = chunk.choices.firstOrNull()
                     choice?.delta?.let { delta ->
                         delta.content?.takeIf { it.isNotEmpty() }?.let { piece ->
-                            content.append(piece)
-                            onEvent(TurnStreamEvent.TextDelta(piece))
+                            sawRawText = true
+                            // §1 runaway watch — kachcha tukda dekho
+                            // (reasoning loop bhi pakda jaye); trip hote
+                            // hi turn rok do (retry nahi — dobara bhejne
+                            // se loop phir se shuru hoga).
+                            if (runawayWatch.feed(piece)) throw RepetitionLoopException()
+                            // §1 think scrubber — reasoning block chhupao;
+                            // sirf dikhta text aage badhta hai (chat aur
+                            // server SSE dono ko saaf text milta hai).
+                            val visible = scrubber.feed(piece)
+                            if (visible.isNotEmpty()) {
+                                content.append(visible)
+                                onEvent(TurnStreamEvent.TextDelta(visible))
+                            }
                         }
                         delta.toolCalls?.forEach { tc ->
                             val acc = toolParts.getOrPut(tc.index ?: 0) {
@@ -733,6 +840,13 @@ class HermesAgent(
                     throw e
                 }
             }
+            // Stream khatm — scrubber ki poonchh chhodo (bina band wale
+            // block ka roka hua hissa phenk diya jata hai).
+            val tail = scrubber.flush()
+            if (tail.isNotEmpty()) {
+                content.append(tail)
+                onEvent(TurnStreamEvent.TextDelta(tail))
+            }
             val toolCalls = toolParts.entries
                 .sortedBy { it.key }
                 // Naam kabhi na aaya toh woh tukda bulane layak nahi —
@@ -749,13 +863,26 @@ class HermesAgent(
                     )
                 }
             if (content.isBlank() && toolCalls.isEmpty()) {
-                when (val d = RetryPolicy.decideEmptyResponse(attempt)) {
-                    is RetryDecision.RetryAfter -> {
-                        delay(d.delayMs)
-                        continue
-                    }
-                    is RetryDecision.GiveUp -> {
-                        // Loop ka khaali-jawab check pakdega (neeche).
+                // §1 empty guard — deterministic khaali jawab ho toh
+                // retry bekaar hai. observedGeneration: kachcha text
+                // aaya ho (chahe reasoning hi ho) toh generation hui
+                // thi — aisa jawab deterministic nahi gina jata.
+                emptyGuard.recordEmptyAttempt(
+                    model = resolved.model,
+                    provider = resolved.profile.id,
+                    finishReason = finishReason ?: "",
+                    usage = usage,
+                    observedGeneration = sawRawText
+                )
+                if (!emptyGuard.isDeterministicEmpty()) {
+                    when (val d = RetryPolicy.decideEmptyResponse(attempt)) {
+                        is RetryDecision.RetryAfter -> {
+                            delay(d.delayMs)
+                            continue
+                        }
+                        is RetryDecision.GiveUp -> {
+                            // Loop ka khaali-jawab check pakdega (neeche).
+                        }
                     }
                 }
             }

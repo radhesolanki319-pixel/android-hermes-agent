@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **81** (lagbhag 39%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **110** (lagbhag 53%) |
+| ✅ HAI (native me ban chuke) | **82** (lagbhag 40%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **109** (lagbhag 53%) |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 110
+session, tools, skills padhna, persona, cron, chat screen. Baaki 109
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -39,7 +39,7 @@ gaye hain — §5 aur §12.)
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me 36 hain.
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
-3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna), Tier-2 compression — sab baaki.
+3. **Agent loop ki gehri suvidhayein** — subagent, MoA, goals, background review (khud seekhna) — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
 5. **Plugins ka poora sansar** — image/video banana, web search ke 11 providers, Kanban, MCP — sab baaki.
 
@@ -75,12 +75,12 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - 🔨 Gemini native adapter (`agent/gemini_native_adapter.py`)
 - 🔨 Bedrock / Vertex adapters (`agent/bedrock_adapter.py`, `vertex_adapter.py`)
 - 🔨 Fast mode (`agent/fast_mode.py`)
-- 🔨 Chhote rakshak: repetition guard, empty-response guard, think scrubber, error classifier
+- ✅ Chhote rakshak: repetition guard, empty-response guard, think scrubber, error classifier — `agent/TurnGuards.kt` (asal `repetition_guard.py` / `empty_response_guard.py` / `think_scrubber.py` / `error_classifier.py` ka port: repetition-dominated + runaway pehchan (line/window/periodic) + live stream watch, deterministic-empty pehchan (lagatar 2 khaali, usage se zero-output ya bina-usage no-generation), stateful think scrubber (stream per-delta + poora jawab), FailoverReason taxonomy + status/sandesh/type pipeline; wiring `agent/HermesAgent.kt` me — turn me empty guard, stop-path (16k+) / length-path repetition check, galti ki kisam `TurnResult.errorKind` me; cost-aware budget bekaar hai — app me pricing table nahi; fallback/rotate ke ilaaj abhi sirf natije me darj hote hain)
 - ✅ Session ka title khud banana — `agent/SessionTitleGenerator.kt` + `agent/HermesAgent.kt` wiring (asal `title_generator.py` ke do charan: (1) turant derived title — pehle message ki pehli line, 48 akshar cap, shabd-seema par kata; machine-prefix wale opener par nahi; model bulane se pehle lagta hai, provider na ho toh bhi yahi rehta hai; (2) pehle exchange ke baad background me model upgrade — session ke apne chune provider/model se hi, **koi default model nahi**; asal prompt + JSON parse, 80 akshar cap, 12 shabdo se lamba "jawab-aakaar" output reject, prompt ke example titles ka echo reject, kata hua JSON tukda title nahi banta. Provenance `derived < llm < user` sessions.metadataJson ke `title_source` me — user ka rename kabhi overwrite nahi hota; "Friendly greeting" placeholder derived darje par rehta hai)
 - 🔨 Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`)
 - 🔨 LLM execution middleware (`hermes_cli/middleware.py` ki parat)
 
-**Ilaaka ginati: 29 hisse — ✅ 10, 🔨 18, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 11, 🔨 17, 🚫 1**
 
 ---
 
@@ -396,7 +396,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 10 | 18 | 1 |
+| 1. Agent loop | 29 | 11 | 17 | 1 |
 | 2. Session/State | 13 | 6 | 6 | 1 |
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
@@ -412,7 +412,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **81** | **110** | **15** |
+| **KUL** | **206** | **82** | **109** | **15** |
 
 ---
 
