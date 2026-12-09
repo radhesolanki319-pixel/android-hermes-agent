@@ -399,7 +399,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 42 | 10 | 5 |
+| 6. Tools | 57 | 43 | 9 | 5 |
 | 7. Skills | 12 | 7 | 5 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **129** | **61** | **15** |
+| **KUL** | **205** | **130** | **60** | **15** |
 
 ---
 
