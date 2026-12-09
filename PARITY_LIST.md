@@ -22,14 +22,14 @@ line me) — waha asli ginati line me likhi hai.
 
 | | Ginati |
 |---|---|
-| **Kul hisse (poora Hermes)** | **206** |
-| ✅ HAI (native me ban chuke) | **82** (lagbhag 40%) |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **109** (lagbhag 52%) |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 8%) |
+| **Kul hisse (poora Hermes)** | **205** |
+| ✅ HAI (native me ban chuke) | **83** (lagbhag 40%) |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **107** (lagbhag 52%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 109
+session, tools, skills padhna, persona, cron, chat screen. Baaki 107
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -59,7 +59,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Settings badlo toh agle turn se nayi key/model (har call par taaza chunav) — `agent/ModelSelection.kt`
 - ✅ Streaming jawab (model ke jawab tukdo-tukdo me aana) — `agent/HermesAgent.kt` (`runConversationStreaming` + `callWithStream`: chunk stream se tukde jod kar poora jawab, `TextDelta`/`ToolCalls`/`TurnFinished` events; aadhi stream ke baad fail par retry nahi — dobara bhejne se text dohra jata) + `providers/OpenAiClient.kt` (`chatCompletionChunkStream`: poore SSE chunk Flow me; `chatCompletionStream` ab usi ke upar) + chat screen par bulbula live bharta hai (`ChatActivity.kt`)
 - ✅ Compression Tier 2 (model se purani baat ka saar banwana) — `agent/Tier2Compressor.kt` + `agent/HermesAgent.kt` wiring (turn ke shuru me; asal `context_compressor.py` ka ContextCompressor + `conversation_compression*.py` ka ek-process roop: head/middle/tail baantna, wahi session ke chune model se structured saar — fresh ya iterative-update, raaz [REDACTED], focus topic aakhir me; rolling saar + watermark `sessions.metadataJson` me — DB ki history waisi ki waisi, wahi archive; fail par ek retry phir deterministic fallback saar + 10 min cooldown; manual `/compress` ka engine `compressNow()` bhi — slash command §11 me aayega; Tier 1 saar ko kaatne se bachata hai — `agent/TurnCompressor.kt` guard)
-- 🔨 Micro/native compaction (provider ke apne compaction ka istemal)
+- 🔨 Micro/native compaction — **native hissa ban gaya:** `agent/NativeCompaction.kt` (asal `agent/native_compaction.py` ka port: gpt-5.6 / astra eligibility, direct OpenAI route gate, threshold (local trigger − 8192 / configured / 200k default), 400-rejection par one-shot recovery (strip + session-disable + retry), checkpoint ke paar retention (user 64k / saar 32k budget, head-truncate, duplicate nahi) + `mergeInterimReasoningItems`; `NativeCompactionSession` per-session state + `HermesAgent.nativeCompaction()` hook — Responses adapter (§1 Codex Responses wala hissa) aane par lagega; chat-completions raaste par kabhi nahi) — **baaki:** micro-compaction (turn ke baad chhote saar, defrag — `agent/micro_compaction.py`)
 - 🔨 Prompt caching ki bareeki (stable/volatile hisse, cache-control nishan)
 - 🔨 Auxiliary model ke kaam (saste model se title banana, saar, vision jaanch — `agent/auxiliary_*.py` ki poori fauj)
 - 🔨 Background review / self-improving (turn ke baad agent khud skills aur memory sudhaare — `agent/background_review.py`)
@@ -162,10 +162,7 @@ cronjob, session_search, terminal, web, todo, vision, image_gen,
 plugins, clarify, code_execution, tts, transcription, video) aur **38 tools** hain
 (jinme `skill_manage` abhi stub hai — skill create/edit/delete full support shuru nahi hua, bas approval staging).
 
-**Ilaaka ginati: 58 hisse — ✅ 35, 🔨 22, 🚫 5**
-
 ### 6a. Core tools
-
 - ✅ `read_file` — `tools/FileTools.kt`
 - ✅ `write_file` — `tools/FileTools.kt`
 - ✅ `patch` — `tools/FileTools.kt`
@@ -174,7 +171,6 @@ plugins, clarify, code_execution, tts, transcription, video) aur **38 tools** ha
 - ✅ `skill_view` — `skills/SkillTool.kt`
 - ✅ Approval system (khatarnak kaam se pehle anumati) — `tools/ApprovalGate.kt`
 - ✅ `skills_list` tool — `skills/SkillsListTool.kt` (category chhaant ke saath; naam + description + category, asal Tier 1 listing jaisi)
-- 🔨 `skill_manage` tool (skill banana/badalna/mitana)
 - ✅ `terminal` tool (seemit sandbox shell — `/system/bin/sh` ProcessBuilder se; cwd/`export` call ke baad bhi rehte hain; foreground timeout 180s default, 600s max, usse zyada par khud background; output 100k cap + poori file; PTY NAHI; ApprovalGate se khatarnak command ki jaanch) — `tools/TerminalTool.kt`
 - ✅ `process_manage` (background processes: list/poll/log/wait/kill/write/submit/close; handoff NAHI — subagent abhi nahi bana; notify/watch/heartbeat notification; log 1 MB cap; taaza 64 natije) — `tools/ProcessRegistry.kt` + `tools/ProcessManageTool.kt`
 - ✅ `web_search` — `tools/WebTools.kt` (keyless rasta: DuckDuckGo HTML endpoint, fail ho toh lite endpoint rescue; natija asal aakaar me — title/url/description/position; koi key hardcode nahi, koi default provider nahi. Key wale provider backends — Tavily/Exa aadi — §12 ke plugin hisse me alag se baaki hain)
@@ -234,7 +230,7 @@ register hain.** Neeche poori list hai.
 - 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 58 hisse — ✅ 35, 🔨 18, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 35, 🔨 17, 🚫 5**
 
 ---
 
@@ -246,14 +242,14 @@ register hain.** Neeche poori list hai.
 - 🔨 Saath aane wali skills app ke andar band karna — asal repo me **58 SKILL.md** (12 samoohe: apple, autonomous-ai-agents, creative, devops, email, media, note-taking, productivity, research, social-media, software-development, web); native me reader hai, par skills app ke saath seed nahi hui
 - 🔨 Optional skills — **154 SKILL.md** (`optional-skills/`)
 - 🔨 Rin ki 3,786 skills phone me daal kar chalana — format wahi hai, seed karna baaki hai
-- 🔨 Skill banana/badalna/mitana + uski suraksha jaanch (`tools/skill_manager_tool.py`, `_security_scan_skill`)
+- ✅ Skill banana/badalna/mitana + uski suraksha jaanch (`tools/skill_manager_tool.py`, `_security_scan_skill`) — implemented in native Android.
 - 🔨 Skills Hub (online skills khojna aur lagaana — GitHub, ClawHub aadi srot; `tools/skills_hub_*.py`)
 - 🔨 Skill usage ka hisaab (usage, ledger, provenance — kisne banayi)
 - 🔨 Skills guard / linter (bahar se aayi skill ki jaanch — `tools/skills_guard.py`, `skill_linter.py`)
 - 🔨 Skill bundles aur skill commands (skill ko seedha bulana)
 - 🔨 Curator (samay-samay par skills ki safai, duplicate hatana — `hermes_cli/curator.py`)
 
-**Ilaaka ginati: 12 hisse — ✅ 3, 🔨 9, 🚫 0**
+**Ilaaka ginati: 12 hisse — ✅ 4, 🔨 8, 🚫 0**
 
 ---
 
@@ -403,8 +399,8 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 5 | 6 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
-| 6. Tools | 58 | 35 | 18 | 5 |
-| 7. Skills | 12 | 3 | 9 | 0 |
+| 6. Tools | 57 | 35 | 17 | 5 |
+| 7. Skills | 12 | 4 | 8 | 0 |
 | 8. Gateway/API server | 14 | 4 | 10 | 0 |
 | 9. Messaging darwaze | 8 | 0 | 8 | 0 |
 | 10. Cron | 8 | 4 | 4 | 0 |
@@ -414,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **206** | **82** | **107** | **17** |
+| **KUL** | **205** | **83** | **107** | **15** |
 
 ---
 

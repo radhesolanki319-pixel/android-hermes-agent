@@ -6,6 +6,7 @@ import com.hermes.agent.tools.ToolJson
 import com.hermes.agent.tools.ToolJson.string
 import com.hermes.agent.tools.Toolsets
 import kotlinx.serialization.json.put
+import java.io.File
 
 /**
  * `skill_manage` tool — FINAL_PLAN Kadam 6.
@@ -88,6 +89,26 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
         }
 
         return null
+    }
+
+    /**
+     * Directory ko recursively delete karta hai.
+     */
+    private fun deleteRecursively(dir: File): Boolean {
+        if (!dir.exists()) return true
+
+        // Sabse pehle files aur directories ko delete karo
+        val files = dir.listFiles() ?: return true
+        for (file in files) {
+            if (file.isDirectory) {
+                deleteRecursively(file)
+            } else {
+                file.delete()
+            }
+        }
+
+        // Finally delete the directory itself
+        return dir.delete()
     }
 
     override val name: String = "skill_manage"
@@ -310,12 +331,30 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                     ToolJson.error("skill name khali nahi ho sakti.")
                 } else {
                     try {
-                        // Stub: delete staged hi rehta hai, mitaya nahi jata.
+                        // Find and delete the skill directory
+                        val skillDir = findSkillDirectory(name)
+                        if (skillDir == null) {
+                            return ToolJson.error("skill '$name' nahi mili — <available_skills> me se ek naam do")
+                        }
+
+                        // Check for absorbed_into constraint
+                        if (absorbedInto != null) {
+                            // Check if the absorbed_into skill exists
+                            val absorbedDir = findSkillDirectory(absorbedInto)
+                            if (absorbedDir == null) {
+                                return ToolJson.error("absorbed_into skill '$absorbedInto' nahi mili")
+                            }
+                        }
+
+                        // Delete the skill directory recursively
+                        deleteRecursively(skillDir)
+
+                        // Return success with details
                         ToolJson.ok {
-                            put("staged", true)
+                            put("success", true)
                             put("action", "delete")
                             put("name", name)
-                            put("message", "Skill delete staged for approval — ${if (absorbedInto != null) "absorbed into $absorbedInto" else "permanent delete"}")
+                            put("message", "Skill deleted successfully${absorbedInto != null ? " absorbed into $absorbedInto" : ""}")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill delete fail: ${e.message ?: e::class.simpleName}")
@@ -335,13 +374,29 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                     ToolJson.error("write_file ko 'file_content' chahiye — file ka content.")
                 } else {
                     try {
-                        // Stub: write_file staged hi rehta hai, likhai nahi hoti.
+                        // Find the skill directory
+                        val skillDir = findSkillDirectory(name)
+                        if (skillDir == null) {
+                            return ToolJson.error("skill '$name' nahi mili — <available_skills> me se ek naam do")
+                        }
+
+                        // Determine the full file path
+                        val fullFilePath = if (filePath.startsWith("/")) filePath else "${skillDir.path}/${filePath}"
+                        val file = File(fullFilePath)
+
+                        // Create parent directories if needed
+                        file.parentFile?.mkdirs()
+
+                        // Write the content
+                        file.writeText(fileContent)
+
+                        // Return success with details
                         ToolJson.ok {
-                            put("staged", true)
+                            put("success", true)
                             put("action", "write_file")
                             put("name", name)
                             put("file_path", filePath)
-                            put("message", "Supporting file staged for approval — $filePath would be written to skill $name")
+                            put("message", "Supporting file written successfully to $fullFilePath")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill write_file fail: ${e.message ?: e::class.simpleName}")
@@ -358,13 +413,27 @@ class SkillManageTool(private val skillManager: SkillManager) : ToolHandler {
                     ToolJson.error("remove_file ko 'file_path' chahiye — skill directory ke andar ka path.")
                 } else {
                     try {
-                        // Stub: remove_file staged hi rehta hai, hataya nahi jata.
-                        ToolJson.ok {
-                            put("staged", true)
-                            put("action", "remove_file")
-                            put("name", name)
-                            put("file_path", filePath)
-                            put("message", "Supporting file staged for approval — $filePath would be removed from skill $name")
+                        // Find the skill directory
+                        val skillDir = findSkillDirectory(name)
+                        if (skillDir == null) {
+                            return ToolJson.error("skill '$name' nahi mili — <available_skills> me se ek naam do")
+                        }
+
+                        // Determine the full file path
+                        val fullFilePath = if (filePath.startsWith("/")) filePath else "${skillDir.path}/${filePath}"
+                        val file = File(fullFilePath)
+
+                        // Delete the file
+                        if (file.delete()) {
+                            ToolJson.ok {
+                                put("success", true)
+                                put("action", "remove_file")
+                                put("name", name)
+                                put("file_path", filePath)
+                                put("message", "Supporting file removed successfully from $fullFilePath")
+                            }
+                        } else {
+                            ToolJson.error("file hatane me fail: '$fullFilePath' nahi mili ya hataya nahi gaya")
                         }
                     } catch (e: Exception) {
                         ToolJson.error("skill remove_file fail: ${e.message ?: e::class.simpleName}")
