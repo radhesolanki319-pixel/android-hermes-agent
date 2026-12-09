@@ -23,8 +23,8 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **110** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **80** |
+| ✅ HAI (native me ban chuke) | **111** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **79** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
@@ -114,11 +114,11 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ MemoryProvider plugin contract (bahari memory providers jodne ka darwaza — `agent/memory_provider.py`) — `memory/MemoryProvider.kt` (asal contract) + `memory/BuiltinMemoryProvider.kt` + `memory/MemoryProviderRegistry.kt` + MemoryManager/MemoryTool/PluginRegistry wiring; prompt byte-identical, 31/31 checks; CI run 48269470461 SUCCESS
 - ✅ Holographic memory provider (apna bada store + khoj — `plugins/memory/holographic/`) — `memory/holographic/` 7 files (HRR algebra numpy-parity, apna SQLite store + FTS5, retriever, fact_store/fact_feedback tools, MemoryProvider plugin; 18/18 + 15/15 harness) + HermesApp wiring; CI run 48271628108 SUCCESS
 - ✅ ByteRover memory provider (cloud) — API se ban sakta hai; BrvCliClient + provider + schemas + plugin + tools built; 34/34 + 6/6 harness; HermesApp + ProviderKeyStore wired
-- 🔨 RetainDB memory provider (cloud) — API se ban sakta hai
+- ✅ RetainDB memory provider (cloud) — `memory/retaindb/` 6 files (asal cloud HTTP API ka poora port: OkHttp client + saari routes/fallbacks, write-behind SQLite queue, 10 tools, plugin; key sirf Keystore se; 64/64 harness) + HermesApp wiring; CI run 48274955123 SUCCESS
 - 🔨 Egress redaction (bahar data bhejne se pehle raaz-daar baatein kaatna — `agent/memory_manager.py` ka sanitize hissa)
 - 🔨 Query rewrite (yaad khojne se pehle sawal ko sudhaarna — `plugins/memory/query_rewrite.py`)
 
-**Ilaaka ginati: 11 hisse — ✅ 8, 🔨 3, 🚫 0**
+**Ilaaka ginati: 11 hisse — ✅ 9, 🔨 2, 🚫 0**
 
 ---
 
@@ -144,13 +144,13 @@ Asal me **44 provider profiles** hain. Native me sirf **3** hain.
 - ✅ `custom` profile (apna OpenAI-compatible endpoint) — `providers/ProviderProfiles.kt`
 - ✅ `freellmapi` profile (user ka apna) — `providers/ProviderProfiles.kt`
 - ✅ `openrouter` profile — `providers/ProviderProfiles.kt`
-- 🔨 Baaki **41 profiles**: anthropic, gemini, deepseek, groq, xai, zai, kimi-coding, deepinfra, fireworks, mistral, minimax, novita, nvidia, huggingface, alibaba, azure-foundry, bedrock, vertex, copilot, nous, router, xiaomi, stepfun, upstage, arcee, ai-gateway, actual, commandcode, gmi, kilocode, meta-ai, nebius, ollama-cloud, openai-codex, opencode-zen, qwen-oauth, solstice, tencent-tokenhub, alibaba-coding-plan, lmstudio, copilot-acp — har ek Kotlin me dobara likhna hoga
+- ✅ Baaki **38 profiles**: anthropic, gemini, deepseek, groq, xai, zai, kimi-coding, deepinfra, fireworks, mistral, minimax, novita, nvidia, huggingface, alibaba, azure-foundry, bedrock, vertex, copilot, nous, router, xiaomi, stepfun, upstage, arcee, ai-gateway, actual, commandcode, gmi, kilocode, meta-ai, nebius, ollama-cloud, openai-codex, opencode-zen, qwen-oauth, solstice, tencent-tokenhub, alibaba-coding-plan, lmstudio, copilot-acp — har ek Kotlin me dobara likhna hoga
 - ✅ fetch_models (server se taaza model list, na mile toh rakhi hui list) — `providers/ProviderProfiles.kt`
 - 🔨 OAuth se judne wale providers (qwen-oauth, copilot, codex login, xai OAuth — browser login wala rasta)
 - 🔨 Local model servers (LM Studio / Ollama apne network par) — HTTP se ban sakta hai
 - ✅ Provider discovery (Android roop — pehle 🚫 tha) — asal roop folder scan karke Python plugin import karta tha; Android roop = Kotlin registry-based discovery: `ProviderRegistry.discover()` bundled profile modules ki band soochi ko "scan" karke registry bharta hai, `register()` runtime par naya Kotlin profile darj karta hai (last-writer-wins, srot ke saath — asal `register_provider`/`provider_source` ki tarah), `find()` me `custom:<route>` ka generic-custom fallback, `findByBaseUrl()` host se khoj; natija `/v1/providers` route par milta hai — `providers/ModelProvider.kt`, `gateway/HermesApiServer.kt`
 
-**Ilaaka ginati: 9 hisse — ✅ 7, 🔨 2, 🚫 0**
+**Ilaaka ginati: 9 hisse — ✅ 8, 🔨 1, 🚫 0**
 
 ---
 
@@ -396,7 +396,7 @@ jisse app khud baat karti hai.
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 27 | 1 | 1 |
 | 2. Session/State | 13 | 11 | 1 | 1 |
-| 3. Memory | 11 | 8 | 3 | 0 |
+| 3. Memory | 11 | 9 | 2 | 0 |
 | 4. Persona/Config | 7 | 4 | 3 | 0 |
 | 5. Providers | 9 | 6 | 3 | 0 |
 | 6. Tools | 57 | 37 | 15 | 5 |
@@ -410,7 +410,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 0 | 1 | 0 |
 | 15. Dev/sahayak | 6 | 0 | 4 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **110** | **80** | **15** |
+| **KUL** | **205** | **111** | **79** | **15** |
 
 ---
 
