@@ -15,6 +15,7 @@ import com.hermes.agent.providers.CodexRouteContext
 import com.hermes.agent.providers.CodexRoutes
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.FunctionCallDto
+import com.hermes.agent.providers.GeminiNativeClient
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.OpenAiClientException
 import com.hermes.agent.providers.ProviderConfigStore
@@ -58,10 +59,11 @@ import java.util.concurrent.ConcurrentHashMap
  *   → tool round → compression Tier 1 → finalize (jawab + session save)
  *
  * Pehle sirf OpenAI-compatible (chat_completions) rasta tha; ab
- * Anthropic-native (anthropic_messages) aur Codex Responses
- * (codex_responses) raaste bhi hain (§1) —
+ * Anthropic-native (anthropic_messages), Codex Responses
+ * (codex_responses) aur Gemini native (gemini_native — base URL
+ * native Gemini ho toh) raaste bhi hain (§1) —
  * `ResolvedCall.apiMode` dekh kar har call ka client bant-ta hai,
- * baaki loop (retry/compression/tool-round) dono par saajha hai.
+ * baaki loop (retry/compression/tool-round) sab par saajha hai.
  * Codex app-server wala rasta abhi BAAD ME (FINAL_PLAN §2).
  *
  * §1 streaming: `runConversationStreaming` — model call SSE chunks
@@ -231,7 +233,14 @@ class HermesAgent(
      * per-request gate bhi isi raaste se judta hai
      * ([nativeCompactionSession] — chat-completions par
      * `context_management` kabhi nahi bheja jata). */
-    private val codexResponsesClient: CodexResponsesClient = CodexResponsesClient()
+    private val codexResponsesClient: CodexResponsesClient = CodexResponsesClient(),
+    /** §1 Gemini native client — sirf tab chalta hai jab
+     * `ResolvedCall.apiMode` gemini_native ho (base URL Gemini
+     * ki native REST API wala — asal
+     * `agent_runtime_helpers._gemini_native_client` ki soch;
+     * provider ka api_mode asal me chat_completions hi rehta
+     * hai); baaki raaste pehle jaise hi chalte hain. */
+    private val geminiNativeClient: GeminiNativeClient = GeminiNativeClient()
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -1156,8 +1165,9 @@ class HermesAgent(
             try {
                 // §1 api_mode — anthropic_messages ho toh native
                 // client, codex_responses ho toh Responses client,
-                // warna pehle wala OpenAI-compatible client. Teeno
-                // ka jawab ek hi roop (ChatCompletionResponse) me
+                // gemini_native ho toh Gemini native client, warna
+                // pehle wala OpenAI-compatible client. Chaaro ka
+                // jawab ek hi roop (ChatCompletionResponse) me
                 // aata hai, isliye aage ka saara loop saajha hai.
                 val response = when (current.apiMode) {
                     ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletion(
@@ -1166,6 +1176,11 @@ class HermesAgent(
                         request = request
                     )
                     ApiModes.CODEX_RESPONSES -> callCodexWithCompactionRetry(current, request)
+                    ApiModes.GEMINI_NATIVE -> geminiNativeClient.chatCompletion(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request
+                    )
                     else -> openAiClient.chatCompletion(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,
@@ -1306,8 +1321,9 @@ class HermesAgent(
                 // §1 api_mode — anthropic_messages ho toh native
                 // client ki SSE (OpenAI-chunk roop me badli hui),
                 // codex_responses ho toh Responses client ki SSE
-                // (assembler se bane chunk), warna pehle wala chunk
-                // stream. Accumulator ek hi.
+                // (assembler se bane chunk), gemini_native ho toh
+                // Gemini native client ki SSE (wahi chunk roop),
+                // warna pehle wala chunk stream. Accumulator ek hi.
                 val chunkStream = when (current.apiMode) {
                     ApiModes.ANTHROPIC_MESSAGES -> anthropicClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
@@ -1324,6 +1340,11 @@ class HermesAgent(
                             contextManagement = codexContextManagement(current, route)
                         )
                     }
+                    ApiModes.GEMINI_NATIVE -> geminiNativeClient.chatCompletionChunkStream(
+                        baseUrl = current.baseUrl,
+                        apiKey = current.apiKey,
+                        request = request
+                    )
                     else -> openAiClient.chatCompletionChunkStream(
                         baseUrl = current.baseUrl,
                         apiKey = current.apiKey,

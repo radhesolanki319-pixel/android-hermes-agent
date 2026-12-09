@@ -21,7 +21,20 @@ import java.net.URI
  *      (`api.openai.com` ya uska subdomain) aur Responses-native
  *      hosts (`api.meta.ai`, `api.router.com`) → `codex_responses`
  *      (asal `hermes_cli.providers.host_mandated_api_mode`),
- *   9. warna `chat_completions` (OpenAI-compatible wire).
+ *   9. warna `chat_completions` (OpenAI-compatible wire) — PAR
+ *      base URL Gemini ki native REST API wala ho
+ *      (`generativelanguage.googleapis.com` bina `/openai`
+ *      suffix ke, ya Vertex express `aiplatform.googleapis.com`
+ *      bina `/projects/` ke) toh `gemini_native`: asal
+ *      `gemini` provider apna api_mode `chat_completions` hi
+ *      rakhta hai aur native client base URL dekh kar badal
+ *      kar lagta hai (asal `is_native_gemini_base_url` +
+ *      `agent_runtime_helpers._gemini_native_client`) — is app
+ *      me wahi faisla ladder ke chat_completions wale dono
+ *      darwazo (explicit + default) par hota hai, taaki loop
+ *      ek hi `apiMode` dekh kar client chun sake. Explicit
+ *      anthropic/codex mode Gemini base par bhi wahi rehte
+ *      hain (asal me bhi transport pehle tay hota hai).
  *
  * Android roop ki seemayein (saaf likhi hui):
  * - Explicit `bedrock_converse` ka rasta app me abhi bana hi nahi
@@ -45,6 +58,16 @@ object ApiModes {
     const val ANTHROPIC_MESSAGES = "anthropic_messages"
     const val CODEX_RESPONSES = "codex_responses"
     const val BEDROCK_CONVERSE = "bedrock_converse"
+
+    /**
+     * Gemini native wire — asal Python me yeh alag api_mode
+     * NAHI hai (`gemini` provider `chat_completions` hi kehta
+     * hai; native client base URL dekh kar lagta hai)। Is app
+     * me loop `apiMode` se client chun-ta hai, isliye wahi
+     * base-URL faisla is naam se `ResolvedCall.apiMode` me
+     * aata hai — vyavhaar asal jaisa hi hai।
+     */
+    const val GEMINI_NATIVE = "gemini_native"
 }
 
 object ApiModeResolver {
@@ -63,7 +86,8 @@ object ApiModeResolver {
         when (explicitApiMode?.trim()?.lowercase()) {
             ApiModes.ANTHROPIC_MESSAGES -> return ApiModes.ANTHROPIC_MESSAGES
             ApiModes.CODEX_RESPONSES -> return ApiModes.CODEX_RESPONSES
-            ApiModes.CHAT_COMPLETIONS -> return ApiModes.CHAT_COMPLETIONS
+            ApiModes.GEMINI_NATIVE -> return ApiModes.GEMINI_NATIVE
+            ApiModes.CHAT_COMPLETIONS -> return geminiAware(baseUrl)
         }
         val provider = providerId?.trim()?.lowercase().orEmpty()
         val url = baseUrl?.trim().orEmpty()
@@ -101,9 +125,24 @@ object ApiModeResolver {
         ) {
             return ApiModes.CODEX_RESPONSES
         }
-        // 9) Aam OpenAI-compatible wire.
-        return ApiModes.CHAT_COMPLETIONS
+        // 9) Aam OpenAI-compatible wire — par base URL Gemini
+        // native ho toh native client (upar wali note dekho)।
+        return geminiAware(baseUrl)
     }
+
+    /**
+     * chat_completions ka darwaza: base URL Gemini ki native
+     * REST API wala ho toh [ApiModes.GEMINI_NATIVE], warna
+     * [ApiModes.CHAT_COMPLETIONS] (asal
+     * `is_native_gemini_base_url` par client badalne wali
+     * soch — key is faisle me kabhi nahi aati)।
+     */
+    private fun geminiAware(baseUrl: String?): String =
+        if (GeminiNativeRoutes.isNativeGeminiBaseUrl(baseUrl)) {
+            ApiModes.GEMINI_NATIVE
+        } else {
+            ApiModes.CHAT_COMPLETIONS
+        }
 
     private fun hostOf(baseUrl: String): String {
         if (baseUrl.isBlank()) return ""

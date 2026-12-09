@@ -55,11 +55,16 @@ data class ResolvedCall(
     val modelUpgradedFrom: String? = null,
     /**
      * Wire ka andaaz (§1 api_mode ladder) — [ApiModes.CHAT_COMPLETIONS],
-     * [ApiModes.ANTHROPIC_MESSAGES] ya [ApiModes.CODEX_RESPONSES].
-     * Loop isi se client chun-ta hai; chunav `ApiModeResolver`
-     * karta hai (explicit config > codex/xai provider-host >
-     * anthropic provider-host-suffix > host-mandated OpenAI/meta
-     * hosts). Isse koi provider/model/key default nahi banta.
+     * [ApiModes.ANTHROPIC_MESSAGES], [ApiModes.CODEX_RESPONSES] ya
+     * [ApiModes.GEMINI_NATIVE] (base URL native Gemini ho toh;
+     * asal Python me gemini ka api_mode chat_completions hi
+     * rehta hai aur client base URL se badalta hai — yaha wahi
+     * faisla is naam se aata hai). Loop isi se client chun-ta
+     * hai; chunav `ApiModeResolver` karta hai (explicit config >
+     * codex/xai provider-host > anthropic provider-host-suffix >
+     * host-mandated OpenAI/meta hosts > gemini native base >
+     * chat_completions). Isse koi provider/model/key default
+     * nahi banta.
      */
     val apiMode: String = ApiModes.CHAT_COMPLETIONS
 )
