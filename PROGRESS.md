@@ -2240,3 +2240,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~02:22 IST — §9 Authorization committed; CI abhi bhi band (10 dead runs)
 - Authorization commit ho gaya (BotLoopGuard 145 + MessagingAuthz 679 lines + ConfigDefaults 1 line; decision order, pairing union grant, bot-loop guard). Uska CI run 48401902963 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 10 lagatar dead runs, ~1h45m se CI band. Telegram + WhatsApp + Discord + Slack + Pairing + Authorization flips chhe CI recovery par atke hain.
 - Chain: §9 ke 17 baaki adapters ka worker chal raha hai (§9 ka sabse bada hissa).
+
+## 2026-12-10 ~02:42 IST — Cron 01:33 run TIMEOUT (shutdown phase)
+- Cron run shutdown phase me TIMEOUT: koi naya code nahi, parity 149/41/15 waisi hi, watchdog is run me nahi chala. Maine khud loop jaancha: mission loop ZINDA hai (bash 141682 / claude 153865 — seedha ps se pakka). 17-loop pehle se ALL DONE hai, restart nahi chahiye.
+- CI abhi bhi band hai (19:05 UTC se) — 6 §9 flips pending.
