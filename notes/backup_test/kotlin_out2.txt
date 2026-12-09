@@ -1,0 +1,1 @@
+CASE|zip_roundtrip_oracle|[["config.yaml","c3194ce17429e31f5bef947d7aabc8d00828fea0838b605b23538c91fe29a365"],["sessions/a.json","44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"],["state.db","40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880"],["sub/dir/file.txt","2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"]]

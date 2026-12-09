@@ -1,0 +1,28 @@
+CASE|finding_merge|{"issues":["fix me"],"manual":["manual"],"fixed":3}
+CASE|summary_fix_remaining|"\n────────────────────────────────────────────────────────────\n  Fixed 2 issue(s). 3 issue(s) require manual intervention.\n\n  1. a\n  2. b\n  3. c\n\n\n"
+CASE|summary_fix_clean|"\n────────────────────────────────────────────────────────────\n  Fixed 2 issue(s).\n\n\n"
+CASE|summary_found_tip|"\n────────────────────────────────────────────────────────────\n  Found 1 issue(s) to address:\n\n  1. a\n\n  Tip: run 'hermes doctor --fix' to auto-fix what's possible.\n\n"
+CASE|summary_found_nofix_tip|"\n────────────────────────────────────────────────────────────\n  Found 2 issue(s) to address:\n\n  1. a\n  2. b\n\n\n"
+CASE|summary_clean|"\n────────────────────────────────────────────────────────────\n  All checks passed! 🎉\n\n"
+CASE|check_bool|{"returns":[true,false,false],"rows":[["OK","ok-t","ok-d"],["WARN","bad-t","bad-d"],["FAIL","bad-t","bad-d"]]}
+CASE|ensure_dir|{"fixed":1,"rows":[["OK","exists",""],["OK","created",""],["WARN","missing","(will be created on first use)"]]}
+kt_ensure_dir_create_fail|PASS|[["WARN","missing","(could not create)"]]
+CASE|warn_on_error|{"values":[42,null,null],"rows":[["WARN","boom kaboom","(kaboom)"]]}
+CASE|classify_http|[[200,"pass","(HTTP 200)"],[201,"pass","(HTTP 201)"],[204,"pass","(HTTP 204)"],[301,"fail","(HTTP 301)"],[401,"fail","(HTTP 401 — check MY_KEY)"],[403,"fail","(HTTP 403 — check MY_KEY)"],[404,"fail","(HTTP 404)"],[429,"fail","(HTTP 429)"],[500,"fail","(HTTP 500)"],[null,"fail","(HTTP None)"]]
+CASE|keyed_probe|{"skip":["skip","(not configured)"],"pass":["pass","(HTTP 200)"],"fail":["fail","(HTTP 401 — check FIRECRAWL_API_KEY)"],"auth_header":{"Authorization":"Bearer k123"}}
+CASE|audio_probe|[["TTS","skip","(provider 'local' — no remote backend to probe)"],["TTS","skip","(provider 'edge' — no remote backend to probe)"],["TTS","skip","(provider 'piper' — no remote backend to probe)"],["TTS","skip","(provider 'azure' — no live probe implemented)"],["TTS","pass","(openai) (HTTP 200)"],["STT","fail","(elevenlabs) (HTTP 401 — check ELEVENLABS_API_KEY)"],["TTS","warn","(provider 'groq' configured but GROQ_API_KEY is not set)"]]
+CASE|audio_probe_xi_header|{"xi-api-key":"xi-k"}
+CASE|login_row|{"returns":[true,false,false],"rows":[["OK","Nous Portal auth","(logged in)"],["WARN","OpenAI Codex auth","(not logged in)"],["INFO","token expired",""],["WARN","MiniMax OAuth","(not logged in)"]]}
+CASE|format_bytes|["0 B","1 B","1023 B","1.0 KB","1.5 KB","1.2 MB","2.0 GB","3.0 TB","?"]
+CASE|cache_hogs|[["big",900],["campaign",200],["edge",100]]
+CASE|provider_env_hints|["DEEPINFRA_API_KEY","OPENROUTER_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","ANTHROPIC_TOKEN","OPENAI_BASE_URL","NOUS_API_KEY","GLM_API_KEY","ZAI_API_KEY","Z_AI_API_KEY","KIMI_API_KEY","KIMI_CN_API_KEY","GMI_API_KEY","FIREWORKS_API_KEY","ACTUAL_API_KEY","ACTUAL_BASE_URL","MINIMAX_API_KEY","MINIMAX_CN_API_KEY","KILOCODE_API_KEY","DEEPSEEK_API_KEY","DASHSCOPE_API_KEY","HF_TOKEN","AI_GATEWAY_API_KEY","OPENCODE_ZEN_API_KEY","OPENCODE_GO_API_KEY","COMMANDCODE_API_KEY","XIAOMI_API_KEY","TOKENHUB_API_KEY","TOKENPLAN_API_KEY"]
+CASE|keyed_probes|[["FAL","https://fal.ai/api/models?page=1","FAL_KEY","Key"],["Firecrawl","https://api.firecrawl.dev/v2/team/credit-usage","FIRECRAWL_API_KEY","Bearer"]]
+CASE|local_audio_providers|["","edge","kittentts","local","neutts","piper"]
+CASE|audio_probes|[["elevenlabs","https://api.elevenlabs.io/v1/voices","ELEVENLABS_API_KEY","xi"],["groq","https://api.groq.com/openai/v1/models","GROQ_API_KEY","Bearer"],["openai","https://api.openai.com/v1/models","OPENAI_API_KEY","Bearer"]]
+CASE|check_titles|["Security Advisories","MCP Server Security","Python Environment","SSL / CA Certificates","Required Packages",null,"Configuration Files",null,null,"xAI Model Retirement (May 15, 2026)","Session Reset (timers removed Sep 7, 2026)","Auth Providers","Directory Structure",null,null,null,null,null,"External Tools",null,null,null,"API Connectivity","Tool Availability","Skills Hub","Memory Provider","NeMo Relay Plugins",null]
+CASE|check_count|28
+kt_run_healthy_exit0|PASS|0
+kt_run_sections_28|PASS|28
+kt_run_healthy_clean|PASS
+kt_run_broken_exit1|PASS|1
+kt_run_broken_has_issues|PASS|["state.db is zeroed — restore from a backup","Free up storage — only 50.0 MB left"]
