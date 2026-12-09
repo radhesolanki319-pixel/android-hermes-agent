@@ -658,3 +658,5 @@ class HermesApp : Application() {
             context.applicationContext as HermesApp
     }
 }
+import com.hermes.agent.tools.XSearchTool
+            registry.register(XSearchTool(providerKeyStore, providerConfigStore))

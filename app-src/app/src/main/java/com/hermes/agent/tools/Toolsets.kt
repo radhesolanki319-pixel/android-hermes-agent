@@ -78,6 +78,9 @@ object Toolsets {
     /** Kanban wale auzaar (`kanban_*` tools — PARITY_LIST §6a). */
     const val KANBAN = "kanban"
 
+    /** X khoj wala auzaar (`x_search` — PARITY_LIST §6a; asal toolset naam bhi `x_search` hai). */
+    const val X_SEARCH = "x_search"
+
     /** Delegation wale auzaar (`delegate_task` — PARITY_LIST §1; asal toolset naam bhi `delegation` hai). */
     const val DELEGATION = "delegation"
 
@@ -127,9 +130,11 @@ object Toolsets {
      * apne chhote agents bana kar kaam baant sake (child ka apna
      * session/context; parent ko sirf summary milta hai; leaf
      * children ke liye yeh toolset khud strip ho jata hai).
+     * PARITY_LIST §6a (`x_search`): `x_search` bhi yaha hai — model
+     * X (Twitter) par current discussion khoj sake (xAI key hone par).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH)
 }
