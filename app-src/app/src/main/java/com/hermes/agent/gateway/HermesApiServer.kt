@@ -5,6 +5,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
 import io.ktor.server.application.install
@@ -40,6 +41,7 @@ import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.profiles.ProfileRegistry
 import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.ClarifyStore
@@ -110,7 +112,13 @@ class HermesApiServer(
      * pending wiring).
      */
     private val skillManager: SkillManager? = null,
-    private val cronStore: CronStore? = null
+    private val cronStore: CronStore? = null,
+    /**
+     * §8 Multiplex — ek server, kai profiles (na ho toh `/p/<profile>/`
+     * band rehta hai, aaj ka vyavhaar; HermesApp
+     * `MultiplexProfiles.fromRegistry(...)` de — pending wiring).
+     */
+    private val multiplex: MultiplexProfiles? = null
 ) {
     private var engine: ApplicationEngine? = null
     /** §8 Runs — background runs ka handler (start() me banta hai). */
@@ -137,7 +145,7 @@ class HermesApiServer(
             skillsJobsHandler = SkillsJobsHandler(skillManager, cronStore)
         }
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore, multiplex)
         }.start(wait = false)
     }
 
@@ -318,21 +326,49 @@ fun Application.hermesModule(
     sessionDao: SessionDao? = null,
     skillsJobsHandler: SkillsJobsHandler? = null,
     skillManager: SkillManager? = null,
-    cronStore: CronStore? = null
+    cronStore: CronStore? = null,
+    multiplex: MultiplexProfiles? = null
 ) {
     install(ContentNegotiation) { json() }
 
-    // Key ki jaanch — routing se pehle, /v1/* aur /api/* raasto par.
-    // Asal api_server.py ki tarah: header me `Authorization: Bearer <key>`.
-    // (Sessions routes asal me @_require_auth hain — interceptor
-    // pehle sirf /v1/ dekhta tha, /api/sessions bina key khula tha.)
+    // §8 Multiplex + key ki jaanch — routing se pehle.
+    // Asal api_server.py ki tarah: profile-prefix middleware sabse
+    // pehle, phir auth (header `Authorization: Bearer <key>`).
+    // Multiplex na ho toh aaj ka vyavhaar bilkul waisa hi rehta hai.
     intercept(ApplicationCallPipeline.Call) {
         val path = call.request.path()
-        if (path.startsWith("/v1/") || path.startsWith("/api/")) {
+        val resolved = multiplex?.resolveRequestProfile(path) ?: ResolvedProfile.Default
+        if (resolved is ResolvedProfile.Rejected) {
+            // Anjaana prefix — fail closed, 404 (asal ka sandesh shabd-shah).
+            call.respond(
+                HttpStatusCode.NotFound,
+                buildJsonObject { put("error", UNKNOWN_PROFILE_MESSAGE) }
+            )
+            finish()
+        }
+        val requestProfile = resolved.profileName
+        call.attributes.put(RequestProfileKey, requestProfile)
+        // Auth prefix-hataye raste par hoti hai — `/p/x/v1/models`
+        // bhi key mangta hai, `/p/x/health` khula rehta hai (asal jaisa).
+        val scopedPath = multiplex?.stripProfilePrefix(path) ?: path
+        if (scopedPath.startsWith("/v1/") || scopedPath.startsWith("/api/")) {
             val provided = call.request.header(HttpHeaders.Authorization)
                 ?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }
                 ?.substring(7)
-            if (!keyVerifier.verify(provided)) {
+            val ok = if (multiplex == null) {
+                keyVerifier.verify(provided)
+            } else {
+                // Profile-scoped key (asal `_expected_api_key`): naam
+                // wale profile ki key na ho toh 401 — owner ki key
+                // kabhi inherit nahi hoti (fail closed).
+                val expected = multiplex.keyResolver?.expectedKey(requestProfile)
+                when {
+                    expected != null -> verifyBearerToken(provided, expected)
+                    requestProfile != ProfileRegistry.DEFAULT_PROFILE -> false
+                    else -> keyVerifier.verify(provided)
+                }
+            }
+            if (!ok) {
                 call.respond(
                     HttpStatusCode.Unauthorized,
                     ErrorResponse(
@@ -424,23 +460,7 @@ fun Application.hermesModule(
          * dialog abhi nahi bana.
          */
         get("/v1/clarify/pending") {
-            if (clarifyStore == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Clarify abhi nahi juda — store nahi mila.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@get
-            }
-            call.respond(
-                ClarifyPendingResponse(
-                    data = clarifyStore.pendingQuestions.value.map { it.toInfo() }
-                )
-            )
+            handleClarifyPending(call, clarifyStore)
         }
 
         /**
@@ -451,62 +471,7 @@ fun Application.hermesModule(
          * badhta hai (outcome `submitted`).
          */
         post("/v1/clarify/{id}/answer") {
-            if (clarifyStore == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Clarify abhi nahi juda — store nahi mila.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@post
-            }
-            val clarifyId = call.parameters["id"].orEmpty()
-            if (!clarifyStore.hasPending(clarifyId)) {
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
-                            type = "not_found"
-                        )
-                    )
-                )
-                return@post
-            }
-            val body = try {
-                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
-            } catch (e: Exception) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
-                            type = "invalid_request_error"
-                        )
-                    )
-                )
-                return@post
-            }
-            val answersObj = body["answers"] as? JsonObject
-            if (answersObj == null) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "body me `answers` object chahiye: {\"answers\": {\"q0\": \"...\"}}",
-                            type = "invalid_request_error"
-                        )
-                    )
-                )
-                return@post
-            }
-            val answers: Map<String, kotlinx.serialization.json.JsonElement?> =
-                answersObj.entries.associate { (qid, value) -> qid to value }
-            val accepted = clarifyStore.answer(clarifyId, answers)
-            call.respond(if (accepted) ClarifyAck(ok = true) else ClarifyAck(ok = false))
+            handleClarifyAnswer(call, clarifyStore)
         }
 
         /**
@@ -514,33 +479,7 @@ fun Application.hermesModule(
          * intezaar outcome `cancelled` ke saath khatm hota hai.
          */
         post("/v1/clarify/{id}/cancel") {
-            if (clarifyStore == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Clarify abhi nahi juda — store nahi mila.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@post
-            }
-            val clarifyId = call.parameters["id"].orEmpty()
-            val cancelled = clarifyStore.cancel(clarifyId)
-            if (!cancelled) {
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
-                            type = "not_found"
-                        )
-                    )
-                )
-                return@post
-            }
-            call.respond(ClarifyAck(ok = true))
+            handleClarifyCancel(call, clarifyStore)
         }
 
         /**
@@ -551,36 +490,7 @@ fun Application.hermesModule(
          * jawab bhej sakta hai.
          */
         get("/v1/approvals/pending") {
-            if (approvalGate == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Approval abhi nahi juda — gate nahi mila.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@get
-            }
-            call.respond(
-                ApprovalsPendingResponse(
-                    data = approvalGate.pendingRequests.value.map { req ->
-                        PendingApprovalInfo(
-                            id = req.id,
-                            toolName = req.toolName,
-                            summary = req.summary,
-                            sessionId = req.sessionKey,
-                            command = req.command,
-                            description = req.description,
-                            patternKey = req.patternKey,
-                            smartDenied = req.smartDenied,
-                            allowPersistChoices = req.allowPersistChoices,
-                            createdAt = req.createdAtMs
-                        )
-                    }
-                )
-            )
+            handleApprovalPending(call, approvalGate)
         }
 
         /**
@@ -590,65 +500,7 @@ fun Application.hermesModule(
          * Jawab milte hi intezaar karta tool aage badhta hai.
          */
         post("/v1/approvals/{id}/answer") {
-            if (approvalGate == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Approval abhi nahi juda — gate nahi mila.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@post
-            }
-            val approvalId = call.parameters["id"].orEmpty()
-            val body = try {
-                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
-            } catch (e: Exception) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
-                            type = "invalid_request_error"
-                        )
-                    )
-                )
-                return@post
-            }
-            val choice = body["choice"]?.let { element ->
-                runCatching { element.jsonPrimitive.content }.getOrNull()
-            }?.takeIf { it.isNotBlank() }
-            if (choice == null) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "body me `choice` chahiye: \"once\"|\"session\"|\"always\"|\"deny\".",
-                            type = "invalid_request_error"
-                        )
-                    )
-                )
-                return@post
-            }
-            val reason = body["reason"]?.let { element ->
-                runCatching { element.jsonPrimitive.content }.getOrNull()
-            }
-            val accepted = approvalGate.resolveChoice(approvalId, choice, reason)
-            if (!accepted) {
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Pending approval '$approvalId' nahi mila (jawag mil chuka ya samay khatm).",
-                            type = "not_found"
-                        )
-                    )
-                )
-                return@post
-            }
-            call.respond(ClarifyAck(ok = true))
+            handleApprovalAnswer(call, approvalGate)
         }
 
         /**
@@ -657,41 +509,7 @@ fun Application.hermesModule(
          * khatm hota hai. Body: `{"cause": "..."}` (optional).
          */
         post("/v1/approvals/{id}/cancel") {
-            if (approvalGate == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Approval abhi nahi juda — gate nahi mila.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@post
-            }
-            val approvalId = call.parameters["id"].orEmpty()
-            val body = try {
-                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
-            } catch (_: Exception) {
-                null
-            }
-            val cause = body?.get("cause")?.let { element ->
-                runCatching { element.jsonPrimitive.content }.getOrNull()
-            }?.takeIf { it.isNotBlank() } ?: "withdrawn"
-            val withdrawn = approvalGate.withdrawRequest(approvalId, cause)
-            if (!withdrawn) {
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Pending approval '$approvalId' nahi mila (jawag mil chuka ya samay khatm).",
-                            type = "not_found"
-                        )
-                    )
-                )
-                return@post
-            }
-            call.respond(ClarifyAck(ok = true))
+            handleApprovalCancel(call, approvalGate)
         }
 
         /**
@@ -723,246 +541,7 @@ fun Application.hermesModule(
          * JSON jawab — §1 + §8 streaming).
          */
         post("/v1/chat/completions") {
-            if (agent == null) {
-                call.respond(
-                    HttpStatusCode.NotImplemented,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "Chat abhi nahi bana — agent nahi juda.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
-                return@post
-            }
-            val body = try {
-                lenientJson.parseToJsonElement(call.receiveText()).jsonObject
-            } catch (e: Exception) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
-                            type = "invalid_request_error"
-                        )
-                    )
-                )
-                return@post
-            }
-            val stream = body["stream"]?.jsonPrimitive?.booleanOrNull ?: false
-            val userText = body["messages"]?.jsonArray
-                ?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
-                ?.lastOrNull { it["role"]?.jsonPrimitive?.content == "user" }
-                ?.let { it["content"]?.jsonPrimitive?.content }
-                ?.takeIf { it.isNotBlank() }
-            if (userText == null) {
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "messages me koi user message nahi mila.",
-                            type = "invalid_request_error"
-                        )
-                    )
-                )
-                return@post
-            }
-            val sessionId = body["session_id"]?.jsonPrimitive?.content
-                ?.takeIf { it.isNotBlank() }
-                ?: call.request.header("X-Hermes-Session-Id")?.takeIf { it.isNotBlank() }
-                ?: java.util.UUID.randomUUID().toString()
-            val model = body["model"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-
-            if (stream) {
-                // §1 + §8 streaming — agent ka Flow SSE chunks me badal
-                // kar bhejta hai (OpenAI-andaaz, `data: {...}` + [DONE]).
-                // Asal roop: api_server.py ka `_sse_frame` wala rasta.
-                call.respondTextWriter(ContentType.Text.EventStream) {
-                    val chunkId = "chatcmpl-$sessionId"
-                    val createdAt = System.currentTimeMillis() / 1000
-                    // SSE ke liye encodeDefaults=true — pehle chunk se
-                    // hi delta me role aaye (OpenAI jaisa); nulls nahi.
-                    val sseJson = Json {
-                        ignoreUnknownKeys = true
-                        encodeDefaults = true
-                        explicitNulls = false
-                    }
-                    fun sseChunk(
-                        delta: ChatMessageDto,
-                        finishReason: String?,
-                        usage: ChatUsageResponse?
-                    ): String {
-                        val chunk = ChatCompletionsChunk(
-                            id = chunkId,
-                            created = createdAt,
-                            model = model ?: "",
-                            choices = listOf(
-                                ChatChunkChoice(
-                                    delta = delta,
-                                    finishReason = finishReason
-                                )
-                            ),
-                            usage = usage
-                        )
-                        return "data: " +
-                            sseJson.encodeToString(
-                                ChatCompletionsChunk.serializer(), chunk
-                            ) + "\n\n"
-                    }
-                    /** SSE error event — turn fail ho toh client ko khabar. */
-                    fun sseError(message: String): String {
-                        val errorPayload = buildJsonObject {
-                            putJsonObject("error") {
-                                put("message", message)
-                                put("type", "agent_error")
-                            }
-                        }
-                        return "data: " +
-                            sseJson.encodeToString(
-                                JsonObject.serializer(), errorPayload
-                            ) + "\n\n"
-                    }
-                    try {
-                        agent.runConversationStreaming(
-                            TurnRequest(
-                                sessionId = sessionId,
-                                userText = userText,
-                                requestModel = model
-                            )
-                        ).collect { event ->
-                            when (event) {
-                                is TurnStreamEvent.TextDelta -> {
-                                    write(
-                                        sseChunk(
-                                            ChatMessageDto(
-                                                role = "assistant",
-                                                content = event.text
-                                            ),
-                                            finishReason = null,
-                                            usage = null
-                                        )
-                                    )
-                                    flush()
-                                }
-                                is TurnStreamEvent.ToolCalls -> {
-                                    write(
-                                        sseChunk(
-                                            ChatMessageDto(
-                                                role = "assistant",
-                                                toolCalls = event.calls.map { toolCall ->
-                                                    ToolCallDto(
-                                                        id = toolCall.id,
-                                                        function = FunctionCallDto(
-                                                            name = toolCall.name,
-                                                            arguments = toolCall.arguments
-                                                        )
-                                                    )
-                                                }
-                                            ),
-                                            finishReason = null,
-                                            usage = null
-                                        )
-                                    )
-                                    flush()
-                                }
-                                is TurnStreamEvent.TurnFinished -> {
-                                    val finished = event.result
-                                    if (finished.status == TurnStatus.Failed) {
-                                        // Fail turn — aakhri chunk ki jagah
-                                        // error event (client ko khabar mile).
-                                        write(
-                                            sseError(
-                                                finished.error ?: "turn fail ho gaya"
-                                            )
-                                        )
-                                        flush()
-                                    } else {
-                                        val usage =
-                                            if (finished.inputTokens > 0 || finished.outputTokens > 0) {
-                                                ChatUsageResponse(
-                                                    promptTokens = finished.inputTokens,
-                                                    completionTokens = finished.outputTokens,
-                                                    totalTokens = finished.inputTokens + finished.outputTokens
-                                                )
-                                            } else {
-                                                null
-                                            }
-                                        write(
-                                            sseChunk(
-                                                ChatMessageDto(role = "assistant"),
-                                                finishReason = if (finished.truncated) "length" else "stop",
-                                                usage = usage
-                                            )
-                                        )
-                                        flush()
-                                    }
-                                }
-                            }
-                        }
-                        write("data: [DONE]\n\n")
-                        flush()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Beech me fail — client ko SSE error event,
-                        // phir [DONE] (status pehle hi 200 ho chuka hai,
-                        // isliye JSON error ab nahi bhej sakte).
-                        write(sseError(e.message ?: "turn fail ho gaya"))
-                        write("data: [DONE]\n\n")
-                        flush()
-                    }
-                }
-                return@post
-            }
-
-            val result = agent.runConversation(
-                TurnRequest(
-                    sessionId = sessionId,
-                    userText = userText,
-                    requestModel = model
-                )
-            )
-            when (result.status) {
-                TurnStatus.Failed -> {
-                    val message = result.error ?: "turn fail ho gaya"
-                    // Chunav ki kami (provider/model/base URL) = caller ki
-                    // galti (400); baaki (auth/network) = 502.
-                    val isClientError = message.startsWith("koi provider") ||
-                        message.startsWith("koi model") ||
-                        message.startsWith("anjaana provider") ||
-                        message.contains("base URL")
-                    call.respond(
-                        if (isClientError) HttpStatusCode.BadRequest else HttpStatusCode.BadGateway,
-                        ErrorResponse(
-                            ErrorBody(
-                                message = message,
-                                type = if (isClientError) "invalid_request_error" else "agent_error"
-                            )
-                        )
-                    )
-                }
-                else -> {
-                    val content = result.finalMessage?.content ?: ""
-                    call.respond(
-                        ChatCompletionsResponse(
-                            id = "chatcmpl-$sessionId-${result.iterations}",
-                            created = System.currentTimeMillis() / 1000,
-                            model = model ?: "",
-                            choices = listOf(
-                                ChatChoiceResponse(
-                                    message = ChatMessageDto(role = "assistant", content = content),
-                                    finishReason = if (result.truncated) "length" else "stop"
-                                )
-                            ),
-                            usage = ChatUsageResponse(
-                                promptTokens = result.inputTokens,
-                                completionTokens = result.outputTokens,
-                                totalTokens = result.inputTokens + result.outputTokens
-                            )
-                        )
-                    )
-                }
-            }
+            handleChatCompletions(call, agent)
         }
 
         /**
@@ -1130,6 +709,129 @@ fun Application.hermesModule(
             }
         }
 
+        /**
+         * §8 Multiplex mirrors — asal api_server.py: har native route
+         * `/p/<profile>/...` par bhi milta hai (ek hi listener, kai
+         * profiles). Prefix interceptor upar profile suljha chuka hai
+         * aur key bhi usi profile ki jaanch chuka hai; yaha sirf wahi
+         * handler dobara lagte hain — naya logic nahi, nanga route aur
+         * mirror ek hi function bulate hain. `route("/p/{profile}")`
+         * seedha isi routing block ka bachcha hai (doosra `routing`
+         * block nahi — Ktor me `routing` Application par lagta hai,
+         * Route ke andar nahi). Catch-all sabse aakhir me: kisi
+         * adapter ke paas path nahi toh 404, kabhi default ka adapter
+         * nahi (asal `_handle_profile_ingress`).
+         *
+         * `/v1/multiplex` stub isme nahi hai — woh asal ka route hai
+         * hi nahi (pehle se maujood placeholder, alag faisla).
+         */
+        if (multiplex != null) {
+            val sharedIngress = multiplex.sharedIngress
+            route("/p/{profile}") {
+                    get("/health") {
+                        call.respond(
+                            HealthResponse(
+                                status = "ok",
+                                service = "hermes-agent",
+                                port = HermesApiServer.DEFAULT_PORT
+                            )
+                        )
+                    }
+                    get("/v1/capabilities") {
+                        call.respond(
+                            buildCapabilitiesPayload(
+                                model = providerConfigStore?.getSelectedModel() ?: "",
+                                authRequired = true,
+                                cors = false
+                            )
+                        )
+                    }
+                    get("/v1/models") {
+                        val ids = resolveModelIds(providerKeyStore, providerConfigStore, openAiClient)
+                        call.respond(ModelsResponse(data = ids.map { ModelInfo(it) }))
+                    }
+                    get("/v1/providers") {
+                        val descriptors = ProviderRegistry.discover()
+                        call.respond(
+                            ProvidersResponse(
+                                data = descriptors.map { d ->
+                                    ProviderInfo(
+                                        id = d.id,
+                                        displayName = d.displayName,
+                                        aliases = d.aliases,
+                                        source = d.source,
+                                        defaultBaseUrl = d.defaultBaseUrl,
+                                        requiresUserBaseUrl = d.requiresUserBaseUrl,
+                                        fallbackModels = d.fallbackModels
+                                    )
+                                }
+                            )
+                        )
+                    }
+                    get("/v1/clarify/pending") { handleClarifyPending(call, clarifyStore) }
+                    post("/v1/clarify/{id}/answer") { handleClarifyAnswer(call, clarifyStore) }
+                    post("/v1/clarify/{id}/cancel") { handleClarifyCancel(call, clarifyStore) }
+                    get("/v1/approvals/pending") { handleApprovalPending(call, approvalGate) }
+                    post("/v1/approvals/{id}/answer") { handleApprovalAnswer(call, approvalGate) }
+                    post("/v1/approvals/{id}/cancel") { handleApprovalCancel(call, approvalGate) }
+                    get("/v1/approvals/sse") {
+                        approvalsSseHandlerRef.handleApprovalsSse(call)
+                    }
+                    post("/v1/chat/completions") { handleChatCompletions(call, agent) }
+                    post("/v1/responses") { responsesHandler.handleCreate(call) }
+                    get("/v1/responses/{id}") { responsesHandler.handleGet(call) }
+                    delete("/v1/responses/{id}") { responsesHandler.handleDelete(call) }
+                    post("/v1/runs") { runsHandlerRef.handleCreate(call) }
+                    get("/v1/runs/{run_id}") { runsHandlerRef.handleGet(call) }
+                    get("/v1/runs/{run_id}/events") { runsHandlerRef.handleEvents(call) }
+                    post("/v1/runs/{run_id}/approval") { runsHandlerRef.handleApproval(call) }
+                    post("/v1/runs/{run_id}/steer") { runsHandlerRef.handleSteer(call) }
+                    post("/v1/runs/{run_id}/stop") { runsHandlerRef.handleStop(call) }
+                    route("/api/sessions") {
+                        get { sessionsHandlerRef.handleList(call) }
+                        post { sessionsHandlerRef.handleCreate(call) }
+                        get("/{session_id}") { sessionsHandlerRef.handleGet(call) }
+                        patch("/{session_id}") { sessionsHandlerRef.handlePatch(call) }
+                        delete("/{session_id}") { sessionsHandlerRef.handleDelete(call) }
+                        get("/{session_id}/messages") { sessionsHandlerRef.handleMessages(call) }
+                        post("/{session_id}/fork") { sessionsHandlerRef.handleFork(call) }
+                    }
+                    route("/v1/skills") {
+                        get { skillsJobsHandlerRef.handleListSkills(call) }
+                    }
+                    route("/api/jobs") {
+                        get { skillsJobsHandlerRef.handleListJobs(call) }
+                        post { skillsJobsHandlerRef.handleCreateJob(call) }
+                        get("/{job_id}") { skillsJobsHandlerRef.handleGetJob(call) }
+                        patch("/{job_id}") { skillsJobsHandlerRef.handlePatchJob(call) }
+                        delete("/{job_id}") { skillsJobsHandlerRef.handleDeleteJob(call) }
+                        post("/{job_id}/pause") { skillsJobsHandlerRef.handlePauseJob(call) }
+                        post("/{job_id}/resume") { skillsJobsHandlerRef.handleResumeJob(call) }
+                        post("/{job_id}/run") { skillsJobsHandlerRef.handleRunJob(call) }
+                    }
+                    // Catch-all sabse aakhir me (asal: native mirrors ke
+                    // baad register hota hai) — secondary profile ke
+                    // shared-listener adapter ko forward karo, warna 404.
+                    route("{tail...}") {
+                        handle {
+                            val profile = call.requestProfile()
+                            val tail = call.parameters["tail"].orEmpty()
+                            when (val result = sharedIngress.dispatch(profile, tail)) {
+                                is SharedIngressResult.Served -> result.adapter.handle(call)
+                                SharedIngressResult.UnknownProfile -> call.respond(
+                                    HttpStatusCode.NotFound,
+                                    buildJsonObject { put("error", UNKNOWN_PROFILE_MESSAGE) }
+                                )
+                                SharedIngressResult.NoAdapter -> call.respond(
+                                    HttpStatusCode.NotFound,
+                                    buildJsonObject { put("error", NO_ADAPTER_MESSAGE) }
+                                )
+                            }
+                        }
+                    }
+                }
+        }
+
     }
 }
 
@@ -1176,4 +878,527 @@ private suspend fun resolveModelIds(
         return profile.fallbackModels
     }
     return ProviderRegistry.all().flatMap { it.fallbackModels }.distinct()
+}
+
+/**
+ * Kadam 3 — agent loop se asal chat round-trip (turn context -> model
+ * call -> tool round -> finalize). Nanga route aur `/p/<profile>/`
+ * mirror dono yahi bulate hain — isiliye alag function hai, inline
+ * body nahi. Body `post("/v1/chat/completions")` se shabd-shah uthaya
+ * gaya hai (sirf `return@post` -> `return`).
+ */
+private suspend fun handleChatCompletions(call: ApplicationCall, agent: HermesAgent?) {
+
+    if (agent == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Chat abhi nahi bana — agent nahi juda.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    val body = try {
+        lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+    } catch (e: Exception) {
+        call.respond(
+            HttpStatusCode.BadRequest,
+            ErrorResponse(
+                ErrorBody(
+                    message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
+                    type = "invalid_request_error"
+                )
+            )
+        )
+        return
+    }
+    val stream = body["stream"]?.jsonPrimitive?.booleanOrNull ?: false
+    val userText = body["messages"]?.jsonArray
+        ?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
+        ?.lastOrNull { it["role"]?.jsonPrimitive?.content == "user" }
+        ?.let { it["content"]?.jsonPrimitive?.content }
+        ?.takeIf { it.isNotBlank() }
+    if (userText == null) {
+        call.respond(
+            HttpStatusCode.BadRequest,
+            ErrorResponse(
+                ErrorBody(
+                    message = "messages me koi user message nahi mila.",
+                    type = "invalid_request_error"
+                )
+            )
+        )
+        return
+    }
+    val sessionId = body["session_id"]?.jsonPrimitive?.content
+        ?.takeIf { it.isNotBlank() }
+        ?: call.request.header("X-Hermes-Session-Id")?.takeIf { it.isNotBlank() }
+        ?: java.util.UUID.randomUUID().toString()
+    val model = body["model"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+
+    if (stream) {
+        // §1 + §8 streaming — agent ka Flow SSE chunks me badal
+        // kar bhejta hai (OpenAI-andaaz, `data: {...}` + [DONE]).
+        // Asal roop: api_server.py ka `_sse_frame` wala rasta.
+        call.respondTextWriter(ContentType.Text.EventStream) {
+            val chunkId = "chatcmpl-$sessionId"
+            val createdAt = System.currentTimeMillis() / 1000
+            // SSE ke liye encodeDefaults=true — pehle chunk se
+            // hi delta me role aaye (OpenAI jaisa); nulls nahi.
+            val sseJson = Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+                explicitNulls = false
+            }
+            fun sseChunk(
+                delta: ChatMessageDto,
+                finishReason: String?,
+                usage: ChatUsageResponse?
+            ): String {
+                val chunk = ChatCompletionsChunk(
+                    id = chunkId,
+                    created = createdAt,
+                    model = model ?: "",
+                    choices = listOf(
+                        ChatChunkChoice(
+                            delta = delta,
+                            finishReason = finishReason
+                        )
+                    ),
+                    usage = usage
+                )
+                return "data: " +
+                    sseJson.encodeToString(
+                        ChatCompletionsChunk.serializer(), chunk
+                    ) + "\n\n"
+            }
+            /** SSE error event — turn fail ho toh client ko khabar. */
+            fun sseError(message: String): String {
+                val errorPayload = buildJsonObject {
+                    putJsonObject("error") {
+                        put("message", message)
+                        put("type", "agent_error")
+                    }
+                }
+                return "data: " +
+                    sseJson.encodeToString(
+                        JsonObject.serializer(), errorPayload
+                    ) + "\n\n"
+            }
+            try {
+                agent.runConversationStreaming(
+                    TurnRequest(
+                        sessionId = sessionId,
+                        userText = userText,
+                        requestModel = model
+                    )
+                ).collect { event ->
+                    when (event) {
+                        is TurnStreamEvent.TextDelta -> {
+                            write(
+                                sseChunk(
+                                    ChatMessageDto(
+                                        role = "assistant",
+                                        content = event.text
+                                    ),
+                                    finishReason = null,
+                                    usage = null
+                                )
+                            )
+                            flush()
+                        }
+                        is TurnStreamEvent.ToolCalls -> {
+                            write(
+                                sseChunk(
+                                    ChatMessageDto(
+                                        role = "assistant",
+                                        toolCalls = event.calls.map { toolCall ->
+                                            ToolCallDto(
+                                                id = toolCall.id,
+                                                function = FunctionCallDto(
+                                                    name = toolCall.name,
+                                                    arguments = toolCall.arguments
+                                                )
+                                            )
+                                        }
+                                    ),
+                                    finishReason = null,
+                                    usage = null
+                                )
+                            )
+                            flush()
+                        }
+                        is TurnStreamEvent.TurnFinished -> {
+                            val finished = event.result
+                            if (finished.status == TurnStatus.Failed) {
+                                // Fail turn — aakhri chunk ki jagah
+                                // error event (client ko khabar mile).
+                                write(
+                                    sseError(
+                                        finished.error ?: "turn fail ho gaya"
+                                    )
+                                )
+                                flush()
+                            } else {
+                                val usage =
+                                    if (finished.inputTokens > 0 || finished.outputTokens > 0) {
+                                        ChatUsageResponse(
+                                            promptTokens = finished.inputTokens,
+                                            completionTokens = finished.outputTokens,
+                                            totalTokens = finished.inputTokens + finished.outputTokens
+                                        )
+                                    } else {
+                                        null
+                                    }
+                                write(
+                                    sseChunk(
+                                        ChatMessageDto(role = "assistant"),
+                                        finishReason = if (finished.truncated) "length" else "stop",
+                                        usage = usage
+                                    )
+                                )
+                                flush()
+                            }
+                        }
+                    }
+                }
+                write("data: [DONE]\n\n")
+                flush()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Beech me fail — client ko SSE error event,
+                // phir [DONE] (status pehle hi 200 ho chuka hai,
+                // isliye JSON error ab nahi bhej sakte).
+                write(sseError(e.message ?: "turn fail ho gaya"))
+                write("data: [DONE]\n\n")
+                flush()
+            }
+        }
+        return
+    }
+
+    val result = agent.runConversation(
+        TurnRequest(
+            sessionId = sessionId,
+            userText = userText,
+            requestModel = model
+        )
+    )
+    when (result.status) {
+        TurnStatus.Failed -> {
+            val message = result.error ?: "turn fail ho gaya"
+            // Chunav ki kami (provider/model/base URL) = caller ki
+            // galti (400); baaki (auth/network) = 502.
+            val isClientError = message.startsWith("koi provider") ||
+                message.startsWith("koi model") ||
+                message.startsWith("anjaana provider") ||
+                message.contains("base URL")
+            call.respond(
+                if (isClientError) HttpStatusCode.BadRequest else HttpStatusCode.BadGateway,
+                ErrorResponse(
+                    ErrorBody(
+                        message = message,
+                        type = if (isClientError) "invalid_request_error" else "agent_error"
+                    )
+                )
+            )
+        }
+        else -> {
+            val content = result.finalMessage?.content ?: ""
+            call.respond(
+                ChatCompletionsResponse(
+                    id = "chatcmpl-$sessionId-${result.iterations}",
+                    created = System.currentTimeMillis() / 1000,
+                    model = model ?: "",
+                    choices = listOf(
+                        ChatChoiceResponse(
+                            message = ChatMessageDto(role = "assistant", content = content),
+                            finishReason = if (result.truncated) "length" else "stop"
+                        )
+                    ),
+                    usage = ChatUsageResponse(
+                        promptTokens = result.inputTokens,
+                        completionTokens = result.outputTokens,
+                        totalTokens = result.inputTokens + result.outputTokens
+                    )
+                )
+            )
+        }
+    }
+}
+
+/**
+ * §6a clarify — pending sawal padhna. Nanga route aur `/p/<profile>/`
+ * mirror dono yahi bulate hain. Body `get("/v1/clarify/pending")` se
+ * shabd-shah uthaya gaya hai (sirf `return@get` -> `return`).
+ */
+private suspend fun handleClarifyPending(call: ApplicationCall, clarifyStore: ClarifyStore?) {
+    if (clarifyStore == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Clarify abhi nahi juda — store nahi mila.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    call.respond(
+        ClarifyPendingResponse(
+            data = clarifyStore.pendingQuestions.value.map { it.toInfo() }
+        )
+    )
+}
+
+/**
+ * §6a clarify — pending sawal ka jawab. Body
+ * `post("/v1/clarify/{id}/answer")` se shabd-shah (sirf `return@post`
+ * -> `return`).
+ */
+private suspend fun handleClarifyAnswer(call: ApplicationCall, clarifyStore: ClarifyStore?) {
+    if (clarifyStore == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Clarify abhi nahi juda — store nahi mila.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    val clarifyId = call.parameters["id"].orEmpty()
+    if (!clarifyStore.hasPending(clarifyId)) {
+        call.respond(
+            HttpStatusCode.NotFound,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
+                    type = "not_found"
+                )
+            )
+        )
+        return
+    }
+    val body = try {
+        lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+    } catch (e: Exception) {
+        call.respond(
+            HttpStatusCode.BadRequest,
+            ErrorResponse(
+                ErrorBody(
+                    message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
+                    type = "invalid_request_error"
+                )
+            )
+        )
+        return
+    }
+    val answersObj = body["answers"] as? JsonObject
+    if (answersObj == null) {
+        call.respond(
+            HttpStatusCode.BadRequest,
+            ErrorResponse(
+                ErrorBody(
+                    message = "body me `answers` object chahiye: {\"answers\": {\"q0\": \"...\"}}",
+                    type = "invalid_request_error"
+                )
+            )
+        )
+        return
+    }
+    val answers: Map<String, kotlinx.serialization.json.JsonElement?> =
+        answersObj.entries.associate { (qid, value) -> qid to value }
+    val accepted = clarifyStore.answer(clarifyId, answers)
+    call.respond(if (accepted) ClarifyAck(ok = true) else ClarifyAck(ok = false))
+}
+
+/**
+ * §6a clarify — pending sawal ko radd karna. Body
+ * `post("/v1/clarify/{id}/cancel")` se shabd-shah (sirf `return@post`
+ * -> `return`).
+ */
+private suspend fun handleClarifyCancel(call: ApplicationCall, clarifyStore: ClarifyStore?) {
+    if (clarifyStore == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Clarify abhi nahi juda — store nahi mila.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    val clarifyId = call.parameters["id"].orEmpty()
+    val cancelled = clarifyStore.cancel(clarifyId)
+    if (!cancelled) {
+        call.respond(
+            HttpStatusCode.NotFound,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Pending clarify '$clarifyId' nahi mila (jawag mil chuka ya samay khatm).",
+                    type = "not_found"
+                )
+            )
+        )
+        return
+    }
+    call.respond(ClarifyAck(ok = true))
+}
+
+/**
+ * §6a approval — pending anumati padhna. Body
+ * `get("/v1/approvals/pending")` se shabd-shah (sirf `return@get` ->
+ * `return`).
+ */
+private suspend fun handleApprovalPending(call: ApplicationCall, approvalGate: ApprovalGate?) {
+    if (approvalGate == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Approval abhi nahi juda — gate nahi mila.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    call.respond(
+        ApprovalsPendingResponse(
+            data = approvalGate.pendingRequests.value.map { req ->
+                PendingApprovalInfo(
+                    id = req.id,
+                    toolName = req.toolName,
+                    summary = req.summary,
+                    sessionId = req.sessionKey,
+                    command = req.command,
+                    description = req.description,
+                    patternKey = req.patternKey,
+                    smartDenied = req.smartDenied,
+                    allowPersistChoices = req.allowPersistChoices,
+                    createdAt = req.createdAtMs
+                )
+            }
+        )
+    )
+}
+
+/**
+ * §6a approval — pending anumati ka jawab. Body
+ * `post("/v1/approvals/{id}/answer")` se shabd-shah (sirf `return@post`
+ * -> `return`).
+ */
+private suspend fun handleApprovalAnswer(call: ApplicationCall, approvalGate: ApprovalGate?) {
+    if (approvalGate == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Approval abhi nahi juda — gate nahi mila.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    val approvalId = call.parameters["id"].orEmpty()
+    val body = try {
+        lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+    } catch (e: Exception) {
+        call.respond(
+            HttpStatusCode.BadRequest,
+            ErrorResponse(
+                ErrorBody(
+                    message = "request body JSON nahi padha ja saka: ${e.message ?: ""}",
+                    type = "invalid_request_error"
+                )
+            )
+        )
+        return
+    }
+    val choice = body["choice"]?.let { element ->
+        runCatching { element.jsonPrimitive.content }.getOrNull()
+    }?.takeIf { it.isNotBlank() }
+    if (choice == null) {
+        call.respond(
+            HttpStatusCode.BadRequest,
+            ErrorResponse(
+                ErrorBody(
+                    message = "body me `choice` chahiye: \"once\"|\"session\"|\"always\"|\"deny\".",
+                    type = "invalid_request_error"
+                )
+            )
+        )
+        return
+    }
+    val reason = body["reason"]?.let { element ->
+        runCatching { element.jsonPrimitive.content }.getOrNull()
+    }
+    val accepted = approvalGate.resolveChoice(approvalId, choice, reason)
+    if (!accepted) {
+        call.respond(
+            HttpStatusCode.NotFound,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Pending approval '$approvalId' nahi mila (jawag mil chuka ya samay khatm).",
+                    type = "not_found"
+                )
+            )
+        )
+        return
+    }
+    call.respond(ClarifyAck(ok = true))
+}
+
+/**
+ * §6a approval — pending anumati wapas lena. Body
+ * `post("/v1/approvals/{id}/cancel")` se shabd-shah (sirf `return@post`
+ * -> `return`).
+ */
+private suspend fun handleApprovalCancel(call: ApplicationCall, approvalGate: ApprovalGate?) {
+    if (approvalGate == null) {
+        call.respond(
+            HttpStatusCode.NotImplemented,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Approval abhi nahi juda — gate nahi mila.",
+                    type = "not_implemented"
+                )
+            )
+        )
+        return
+    }
+    val approvalId = call.parameters["id"].orEmpty()
+    val body = try {
+        lenientJson.parseToJsonElement(call.receiveText()).jsonObject
+    } catch (_: Exception) {
+        null
+    }
+    val cause = body?.get("cause")?.let { element ->
+        runCatching { element.jsonPrimitive.content }.getOrNull()
+    }?.takeIf { it.isNotBlank() } ?: "withdrawn"
+    val withdrawn = approvalGate.withdrawRequest(approvalId, cause)
+    if (!withdrawn) {
+        call.respond(
+            HttpStatusCode.NotFound,
+            ErrorResponse(
+                ErrorBody(
+                    message = "Pending approval '$approvalId' nahi mila (jawag mil chuka ya samay khatm).",
+                    type = "not_found"
+                )
+            )
+        )
+        return
+    }
+    call.respond(ClarifyAck(ok = true))
 }
