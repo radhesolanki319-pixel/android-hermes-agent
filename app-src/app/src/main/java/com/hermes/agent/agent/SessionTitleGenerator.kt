@@ -25,7 +25,10 @@ import kotlinx.serialization.json.put
  * 2. **Model upgrade** — pehle exchange ke BAAD background me ek
  *    chhoti model call se behtar title. Model wahi jo session ke
  *    liye chuna gaya hai (turn ka [ResolvedCall]) — **koi default
- *    model yaha set nahi hota** (pakka niyam).
+ *    model yaha set nahi hota** (pakka niyam). §1 auxiliary layer
+ *    ([AuxiliaryModels]) lagi ho toh call usi se hokar jati hai:
+ *    user ne title ke liye auxiliary model configure kiya ho toh
+ *    woh chalega, warna session ka apna model hi (auto route).
  *
  * Provenance asal jaisa `derived < llm < user`: stage 2 sirf
  * stage 1 ko badalta hai, aur user ka rename (SessionManager
@@ -36,7 +39,9 @@ import kotlinx.serialization.json.put
  */
 class SessionTitleGenerator(
     private val sessionDao: SessionDao,
-    private val openAiClient: OpenAiClient
+    private val openAiClient: OpenAiClient,
+    /** §1 auxiliary layer — ho toh title call uski route se jati hai; na ho toh seedha session call. */
+    private val auxiliaryModels: AuxiliaryModels? = null
 ) {
 
     /**
@@ -97,17 +102,21 @@ class SessionTitleGenerator(
         if (!isTitleableUserMessage(userMessage)) return null
         val snippet = userMessage.take(MAX_TITLE_INPUT_CHARS)
         if (snippet.isBlank()) return null
+        // §1 auxiliary route: user ka configure kiya title-model ho
+        // toh wahi, warna session ka apna model (auto) — koi
+        // default nahi. Route provider/base URL/key nahi badalti.
+        val call = auxiliaryModels?.resolveCall(AuxTask.TITLE, resolved) ?: resolved
         val response = openAiClient.chatCompletion(
-            baseUrl = resolved.baseUrl,
-            apiKey = resolved.apiKey,
+            baseUrl = call.baseUrl,
+            apiKey = call.apiKey,
             request = ChatCompletionRequest(
-                model = resolved.model,
+                model = call.model,
                 messages = listOf(
                     ChatMessageDto(role = "system", content = TITLE_PROMPT),
                     ChatMessageDto(role = "user", content = snippet)
                 ),
                 maxTokens = TITLE_MAX_TOKENS,
-                extraBody = titleExtraBody(resolved)
+                extraBody = titleExtraBody(call)
             )
         )
         val content = response.firstContent() ?: return null

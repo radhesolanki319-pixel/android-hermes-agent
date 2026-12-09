@@ -75,8 +75,104 @@ class ProviderKeyStore(private val context: Context) {
             .apply()
     }
 
+    // ---------------------------------------------------------------
+    // Credential pool ke liye kai keys (§1 — `agent/credential_pool*.py`)
+    //
+    // Upar wali pehli (primary) key slot 0 hai — purana vyavhaar bilkul
+    // waisa hi. Uske aage ki keys alag "pool slots" me rakhi jati hain
+    // (wahi encrypted prefs, wahi crypto). Rotation/cooldown ka dimag
+    // `CredentialPool` me hai; yeh store sirf keys rakhta hai.
+    // ---------------------------------------------------------------
+
+    /** Pool ki extra keys (primary ke aage wali), slot ke order me. */
+    @Synchronized
+    fun getPoolKeys(providerId: String): List<String> {
+        val id = providerId.trim().lowercase()
+        if (id.isEmpty()) return emptyList()
+        val count = prefs.getInt(poolCountKey(id), 0)
+        val out = ArrayList<String>(count)
+        for (slot in 1..count) {
+            val ivB64 = prefs.getString(poolIvKey(id, slot), null) ?: continue
+            val ctB64 = prefs.getString(poolCtKey(id, slot), null) ?: continue
+            val key = crypto.decrypt(ivB64, ctB64)?.takeIf { it.isNotBlank() } ?: continue
+            out.add(key)
+        }
+        return out
+    }
+
+    /**
+     * Provider ki saari keys — primary pehle, phir pool slots ke order
+     * me. Ek hi value do jagah ho toh ek hi baar (asal pool bhi ek value
+     * wali entries ko saath-saath exhausted maanta hai; yaha value hi
+     * pehchan hai, isliye dohraana bekaar hai).
+     */
+    @Synchronized
+    fun getAllApiKeys(providerId: String): List<String> {
+        val out = LinkedHashSet<String>()
+        getApiKey(providerId)?.let { out.add(it) }
+        out.addAll(getPoolKeys(providerId))
+        return out.toList()
+    }
+
+    /**
+     * Pool me ek aur key jodo. Wahi value pehle se ho (primary ya kisi
+     * slot me) toh kuch nahi hota aur false lautta hai. Khaali key bhi
+     * nahi judti.
+     */
+    @Synchronized
+    fun addPoolKey(providerId: String, apiKey: String): Boolean {
+        val id = providerId.trim().lowercase()
+        val key = apiKey.trim()
+        if (id.isEmpty() || key.isEmpty()) return false
+        if (getAllApiKeys(id).contains(key)) return false
+        val slot = prefs.getInt(poolCountKey(id), 0) + 1
+        val (ivB64, ctB64) = crypto.encrypt(key)
+        prefs.edit()
+            .putString(poolIvKey(id, slot), ivB64)
+            .putString(poolCtKey(id, slot), ctB64)
+            .putInt(poolCountKey(id), slot)
+            .apply()
+        return true
+    }
+
+    /**
+     * Pool ki extra key hatao (value se pehchan kar). Primary key isse
+     * NAHI hat-ti — woh sirf `clearApiKey`/`setApiKey` se badalti hai
+     * (user ki saved key pool ki safai me kabhi gayab nahi hoti).
+     * Slot beech se hate toh baaki slots ghisak kar band ho jate hain.
+     */
+    @Synchronized
+    fun removePoolKey(providerId: String, apiKey: String): Boolean {
+        val id = providerId.trim().lowercase()
+        val key = apiKey.trim()
+        if (id.isEmpty() || key.isEmpty()) return false
+        val extras = getPoolKeys(id)
+        val idx = extras.indexOf(key)
+        if (idx < 0) return false
+        val remaining = extras.toMutableList().apply { removeAt(idx) }
+        val oldCount = prefs.getInt(poolCountKey(id), 0)
+        val editor = prefs.edit()
+        // Purane saare slots saaf karke bache hue dobara likho (band
+        // ginati ke saath) — beech ka khaali slot rotation ko kabhi
+        // adhoori list nahi deta.
+        for (slot in 1..oldCount) {
+            editor.remove(poolIvKey(id, slot)).remove(poolCtKey(id, slot))
+        }
+        remaining.forEachIndexed { i, value ->
+            val (ivB64, ctB64) = crypto.encrypt(value)
+            editor.putString(poolIvKey(id, i + 1), ivB64)
+            editor.putString(poolCtKey(id, i + 1), ctB64)
+        }
+        editor.putInt(poolCountKey(id), remaining.size)
+        editor.apply()
+        return true
+    }
+
     private fun ivKey(providerId: String) = "iv_$providerId"
     private fun ctKey(providerId: String) = "ct_$providerId"
+    private fun poolCountKey(providerId: String) = "pool_count_$providerId"
+    private fun poolIvKey(providerId: String, slot: Int) = "pool_iv_${providerId}_$slot"
+    private fun poolCtKey(providerId: String, slot: Int) = "pool_ct_${providerId}_$slot"
 
     companion object {
         private const val PREFS_NAME = "hermes_provider_keys"
@@ -140,10 +236,42 @@ class ProviderConfigStore(private val context: Context) {
     fun resolveBaseUrl(profile: ProviderProfile): String =
         getBaseUrlOverride(profile.id) ?: profile.defaultBaseUrl
 
+    /**
+     * Auxiliary (side-job) model — §1 auxiliary layer ke liye.
+     * Sirf user ke configure karne par hota hai; **koi default
+     * nahi**. Pehle task-khaas key (`auxiliary_model_<task>`),
+     * phir aam key (`auxiliary_model`) dekhi jati hai; dono na
+     * hon toh null — phir side-job session ke apne model se
+     * hota hai (asal "auto" route).
+     */
+    fun getAuxiliaryModel(task: String?): String? {
+        if (!task.isNullOrBlank()) {
+            val perTask = prefs.getString(
+                KEY_AUX_MODEL_PREFIX + task.trim().lowercase(), null
+            )?.takeIf { it.isNotBlank() }
+            if (perTask != null) return perTask
+        }
+        return prefs.getString(KEY_AUX_MODEL, null)?.takeIf { it.isNotBlank() }
+    }
+
+    /** Auxiliary model rakho/hatao — [task] null ho toh aam wala. */
+    fun setAuxiliaryModel(task: String?, model: String?) {
+        val key = if (task.isNullOrBlank()) {
+            KEY_AUX_MODEL
+        } else {
+            KEY_AUX_MODEL_PREFIX + task.trim().lowercase()
+        }
+        prefs.edit().apply {
+            if (model.isNullOrBlank()) remove(key) else putString(key, model.trim())
+        }.apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "hermes_provider_config"
         private const val KEY_SELECTED_PROVIDER = "selected_provider"
         private const val KEY_SELECTED_MODEL = "selected_model"
         private const val KEY_BASE_URL_PREFIX = "base_url_"
+        private const val KEY_AUX_MODEL = "auxiliary_model"
+        private const val KEY_AUX_MODEL_PREFIX = "auxiliary_model_"
     }
 }

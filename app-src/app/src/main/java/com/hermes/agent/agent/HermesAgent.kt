@@ -200,7 +200,14 @@ class HermesAgent(
      * uska intezaar na kare (asal daemon-thread wala roop).
      */
     private val titleScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val titleGenerator = SessionTitleGenerator(sessionDao, openAiClient)
+    /**
+     * §1 auxiliary layer — side-jobs (title, saar) ki model route.
+     * User ne auxiliary model configure kiya ho tabhi woh chalta
+     * hai; warna har side-job session ke apne model se hota hai.
+     */
+    private val auxiliaryModels = AuxiliaryModels(openAiClient, providerConfigStore)
+
+    private val titleGenerator = SessionTitleGenerator(sessionDao, openAiClient, auxiliaryModels)
 
     /** Chal rahe turns — beech me rokne ke liye (InterruptBus Kadam 5 me). */
     private val activeJobs = ConcurrentHashMap<String, Job>()
@@ -422,7 +429,10 @@ class HermesAgent(
         var tier2Covered = 0
         try {
             tier2Compressor?.let { compressor ->
-                val tier2 = compressor.maybeCompress(sessionId, messages.toList(), resolved)
+                val tier2 = compressor.maybeCompress(
+                    sessionId, messages.toList(),
+                    auxiliaryModels.resolveCall(AuxTask.COMPRESSION, resolved)
+                )
                 messages.clear()
                 messages += tier2.messages
                 tier2Covered = tier2.covered
@@ -729,7 +739,11 @@ class HermesAgent(
         var microApplied = false
         try {
             val freshHistory = sessionDao.getMessages(sessionId).map { it.toDto(json) }
-            val pass = microCompaction.maybeMicroCompact(sessionId, freshHistory, resolved, tier2Covered)
+            val pass = microCompaction.maybeMicroCompact(
+                sessionId, freshHistory,
+                auxiliaryModels.resolveCall(AuxTask.COMPRESSION, resolved),
+                tier2Covered
+            )
             if (pass.applied) {
                 microApplied = true
                 totalInput += pass.summaryInputTokens
@@ -754,8 +768,10 @@ class HermesAgent(
         // persist hai; yaha sirf chakkar poora hota hai).
         memoryManager?.commitTurn(sessionId)
         // §1 title — charan 2: pehla exchange poora hone par
-        // background me model se title upgrade (session ke apne
-        // chune provider/model se — `resolved`; koi default nahi).
+        // background me model se title upgrade. Route §1 auxiliary
+        // layer se (generator ke andar): user ka configure kiya
+        // title-model ho toh woh, warna session ka apna `resolved`
+        // model hi; koi default nahi.
         // Asal niyam jaisa: derived placeholder teesre exchange
         // tak upgrade ka mauka pata hai; `llm`/`user` darje ka
         // title kabhi nahi badalta (jaanch generator ke andar).
