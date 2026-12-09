@@ -32,6 +32,7 @@ import com.hermes.agent.agent.TurnRequest
 import com.hermes.agent.agent.TurnStatus
 import com.hermes.agent.agent.TurnStreamEvent
 import com.hermes.agent.core.SessionDao
+import com.hermes.agent.cron.CronStore
 import com.hermes.agent.providers.ChatMessageDto
 import com.hermes.agent.providers.FunctionCallDto
 import com.hermes.agent.providers.OpenAiClient
@@ -39,6 +40,7 @@ import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.providers.ProviderRegistry
 import com.hermes.agent.providers.ToolCallDto
+import com.hermes.agent.skills.SkillManager
 import com.hermes.agent.tools.ApprovalGate
 import com.hermes.agent.tools.ClarifyStore
 import com.hermes.agent.tools.PendingClarify
@@ -101,13 +103,22 @@ class HermesApiServer(
      * dete hain; HermesApp `sessionDb.sessionDao()` de — pending
      * wiring).
      */
-    private val sessionDao: SessionDao? = null
+    private val sessionDao: SessionDao? = null,
+    /**
+     * §8 Skills/Jobs — SkillManager + CronStore (na ho toh /v1/skills
+     * aur /api/jobs 501 dete hain; HermesApp apne lazy instance de —
+     * pending wiring).
+     */
+    private val skillManager: SkillManager? = null,
+    private val cronStore: CronStore? = null
 ) {
     private var engine: ApplicationEngine? = null
     /** §8 Runs — background runs ka handler (start() me banta hai). */
     private var runsHandler: RunsHandler? = null
     /** §8 Sessions — sessions CRUD ka handler (start() me banta hai). */
     private var sessionsHandler: SessionsHandler? = null
+    /** §8 Skills/Jobs — skills list + cron jobs ka handler (start() me banta hai). */
+    private var skillsJobsHandler: SkillsJobsHandler? = null
 
     val isRunning: Boolean
         get() = engine != null
@@ -122,8 +133,11 @@ class HermesApiServer(
         if (sessionsHandler == null) {
             sessionsHandler = SessionsHandler(sessionDao)
         }
+        if (skillsJobsHandler == null) {
+            skillsJobsHandler = SkillsJobsHandler(skillManager, cronStore)
+        }
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore)
         }.start(wait = false)
     }
 
@@ -301,7 +315,10 @@ fun Application.hermesModule(
     responseStore: ResponseStore? = null,
     runsHandler: RunsHandler? = null,
     sessionsHandler: SessionsHandler? = null,
-    sessionDao: SessionDao? = null
+    sessionDao: SessionDao? = null,
+    skillsJobsHandler: SkillsJobsHandler? = null,
+    skillManager: SkillManager? = null,
+    cronStore: CronStore? = null
 ) {
     install(ContentNegotiation) { json() }
 
@@ -1030,42 +1047,46 @@ fun Application.hermesModule(
         }
 
         /**
-         * `/v1/skills` aur `/api/jobs` wale HTTP routes — skills list,
-         * install, update, aur manage (section 7 ke liye).
+         * `/v1/skills` aur `/api/jobs` wale HTTP routes — skills list
+         * (asal `_handle_skills`) aur cron jobs ka poora CRUD (asal
+         * `_handle_list/create/get/update/delete/pause/resume/run_job`);
+         * handler `gateway/SkillsJobsRoutes.kt` me hai. Asal me
+         * `/v1/skills` par sirf GET hai — POST ka loop wala stub
+         * hataya (skill install `skill_manage` tool / Skills Hub se
+         * hota hai). Loop ka doosra duplicate skills block bhi hataya
+         * (sessions wali misaal jaisa — ek hi route do baar nahi).
          */
+        val skillsJobsHandlerRef = skillsJobsHandler ?: SkillsJobsHandler(skillManager, cronStore)
         route("/v1/skills") {
             get {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/v1/skills GET abhi implement nahi kiya gaya — skill registry se list banti hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
+                skillsJobsHandlerRef.handleListSkills(call)
             }
         }
 
         route("/api/jobs") {
             get {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/jobs GET abhi implement nahi kiya gaya — job queue se list banti hai.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
+                skillsJobsHandlerRef.handleListJobs(call)
             }
             post {
-                call.respond(
-                    ErrorResponse(
-                        ErrorBody(
-                            message = "/api/jobs POST abhi implement nahi kiya gaya.",
-                            type = "not_implemented"
-                        )
-                    )
-                )
+                skillsJobsHandlerRef.handleCreateJob(call)
+            }
+            get("/{job_id}") {
+                skillsJobsHandlerRef.handleGetJob(call)
+            }
+            patch("/{job_id}") {
+                skillsJobsHandlerRef.handlePatchJob(call)
+            }
+            delete("/{job_id}") {
+                skillsJobsHandlerRef.handleDeleteJob(call)
+            }
+            post("/{job_id}/pause") {
+                skillsJobsHandlerRef.handlePauseJob(call)
+            }
+            post("/{job_id}/resume") {
+                skillsJobsHandlerRef.handleResumeJob(call)
+            }
+            post("/{job_id}/run") {
+                skillsJobsHandlerRef.handleRunJob(call)
             }
         }
 
