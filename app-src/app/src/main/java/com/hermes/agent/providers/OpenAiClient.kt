@@ -72,7 +72,9 @@ data class ChatMessageDto(
     val content: String? = null,
     @SerialName("tool_calls") val toolCalls: List<ToolCallDto>? = null,
     @SerialName("tool_call_id") val toolCallId: String? = null,
-    val name: String? = null
+    val name: String? = null,
+    /** Provider ka structured refusal (choices[0].message.refusal) — micro-compaction ki jaanch ke liye; jawab me na ho toh null. */
+    val refusal: String? = null
 )
 
 @Serializable

@@ -5,6 +5,80 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~10:17 IST)
+
+- **Is run (2026-12-09 ~10:17 IST) — §1 micro-compaction POORA (code):**
+  PARITY_LIST ginati ab **✅ 84, 🔨 106, 🚫 15 — KUL 205**. §1: ✅ 12,
+  🔨 16, 🚫 1 (29); top table + KUL row + §1 row sab line-ginati se mile
+  (\"Baaki 107\" wala jumla bhi 106 kiya).
+  - `agent/MicroCompaction.kt` (naya): asal `agent/micro_compaction.py`
+    (`MicroCompactionMixin` + `context_compressor.py` ke chhoote hisse)
+    ka port — turn ke baad rolling per-exchange saar (ek poora
+    assistant+tool exchange saar me mila kar assistant-role marker se
+    badlo; user turn kabhi absorb nahi), rolling summary ≥2000 token
+    par defrag, ek cursor par 3 lagatar fail par exchange skip,
+    length-stop/refusal/khaali saar phenko, har N turn par cadence gate.
+    Default BAND (asal `_micro_compact_enabled = False` jaisa);
+    `setEnabled()` API (toggle §4 config ke saath aayega). Android
+    badlav: single process — lease/fence/watermark nahi; DB hi archive
+    hai (absorbed rows DB me rehti hain); rolling summary + cursor
+    `sessions.metadataJson` me (`micro_summary`/`micro_cursor` — Tier2
+    wali pattern); marker persist nahi — turn shuru me working list me
+    render hota hai (Tier2 ke baad). Tail cut: aakhri 10 messages +
+    tool-group boundary + aakhri-user anchor. Saar call session ke apne
+    chune provider/model se (koi aux config/default nahi). Token
+    estimate `NativeCompaction.estimateTokensRough` se (oracle 94/94).
+    Redaction `redact_sensitive_text` ka subset hai.
+  - Wiring: `HermesAgent` ctor param + marker Tier2 ke baad + finalize
+    me pass (`recordUsage` se pehle; tokens usage me jode) +
+    `TurnResult.microCompactionApplied`; `Tier2Compressor.Tier2Result`
+    me `covered` field (5 return paths); `HermesApp` lazy
+    `microCompaction`; `OpenAiClient.ChatMessageDto` me `refusal`
+    field (provider structured refusal).
+  - ✅ **ASAL CODE SE JAANCH:** `notes/micro_compaction_test/` —
+    `oracle.py` (asal `agent/micro_compaction.py` ke REAL functions) +
+    `Main.kt` — **ORACLE MATCH: 49/49 cases Kotlin == asal Python**
+    (prompt, exchange khoj, refusal, serialize, marker render/recover,
+    cursor, failure tracking, defrag gate, elide, token estimate,
+    splice) + Kotlin-only checks (redaction, tail cut, fake DAO/client
+    se poora pass: band→absorb→skip, marker, Tier2-subsumption reset,
+    defrag, 3× fail→skip). Test se 2 asal bug pakde aur sudhare
+    (redaction regex `&ok=1` kha raha tha; defrag me object vs text).
+    `run_test.sh` dobara chalaya — phir MATCH. Toolchain note:
+    kotlinx-serialization-json/core-jvm **1.8.1** `~/android-tools/` me
+    (Gradle 1.11.0 / Maven 1.9.0 kotlinc 2.0.20 par nahi chalte;
+    1.9.20 `-jvm` artifacts Maven Central par hain hi nahi).
+  - ⚠️ **TAKRAAV (mission loop se) — sudhara:** is run ke beech mission
+    loop ka naya round (04:27:45 UTC) bhi micro-compaction par kaam
+    kar raha tha — usne `HermesAgent.kt` overwrite kar diya: toota
+    hua code (`val tier2Covered = tier2Covered` self-reference,
+    `tier2.covered` scope se bahar), bina import ke dead helpers
+    (`readMicroState`/`writeMicroState`/`MicroCompactionState` +
+    `MICRO_COMPACT_*` constants — doosri key-scheme wali duplicate
+    state, kabhi call nahi hoti), finalize pass + `TurnResult` field
+    gayab. **Sudhar:** meri wiring wapas (nullable nahi — loop ka
+    non-null default rakha, HermesApp hamesha deta hai), tier2Covered
+    capture, marker block theek, finalize pass + 3 branches, dead
+    helpers/constants/imports hataye — ab ek hi micro state hai
+    (`MicroCompaction` class). Braces balanced (70 .kt files), oracle
+    test dobara pass. Loop ne PARITY_LIST me micro ✅ + ginati
+    84/106/15 pehle se kar di thi — sudhar ke baad woh ✅ sahi hai.
+    Loop ne project-repo/PARITY_LIST.md ki working copy HEAD par wapas
+    bhi kar di thi (uske sync step se) — own-app-lab se dobara milayi.
+    Mission loop ka round abhi chal raha hai (PID 2328, 04:27:45 UTC
+    se) — agle run me phir dekho ki usne file dobara chhedi ya nahi.
+  - **Watchdog:** VM 9th baar restart hua (~04:13 UTC) — dono loop
+    mare hue mile; alag-alag setsid/nohup se dobara chalaye aur ALAG
+    exec se pakka kiya (mission bash 1736/claude 1738, ROUND START
+    04:25:12 UTC; 17-loop bash 1875/claude 1877, ROUND START 04:25:16
+    UTC). 17-loop ka round 04:47:16 UTC par khatm hua (uska report:
+    5 minimal/stub + android_display calibration root maangta hai).
+    LOOP-STATUS file me 9th-restart entry likhi.
+  - Agla 🔨: §1 ke order se aage (prompt caching, auxiliary models,
+    background review, learning graph, subagent, MoA, goals, …) —
+    browser/kanban tools mission loop ke round me hain, un files ko
+    haath nahi lagana.
+
 ## Haal (2026-12-09 ~08:15 IST)
 
 - **Is run (2026-12-09 ~08:15 IST) — §1 native compaction ka NATIVE hissa POORA (code):**

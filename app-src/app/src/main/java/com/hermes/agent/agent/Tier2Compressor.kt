@@ -98,7 +98,9 @@ class Tier2Compressor(
         /** Preview/manual ke liye: middle me kitne messages the. */
         val middleCount: Int = 0,
         /** Preview/manual ke liye: middle ke andaza tokens. */
-        val middleTokens: Int = 0
+        val middleTokens: Int = 0,
+        /** Is turn ke baad kul kitne history messages saar me cover hain (micro-compaction ke cursor ke liye). */
+        val covered: Int = 0
     )
 
     /** Manual compress (`/compress` engine) ka natija. */
@@ -210,20 +212,23 @@ class Tier2Compressor(
             return Tier2Result(
                 working, applied = false,
                 skippedReason = "trigger nahi — abhi context seema ke andar hai",
-                middleCount = middle.size, middleTokens = middleTokens
+                middleCount = middle.size, middleTokens = middleTokens,
+                covered = liveState.covered
             )
         }
         if (middle.size < MIN_MIDDLE_MESSAGES || middleTokens < MIN_MIDDLE_TOKENS) {
             return Tier2Result(
                 working, applied = false,
                 skippedReason = "middle chhota hai (${middle.size} messages, ~$middleTokens tokens) — saar banane layak nahi",
-                middleCount = middle.size, middleTokens = middleTokens
+                middleCount = middle.size, middleTokens = middleTokens,
+                covered = liveState.covered
             )
         }
         if (preview) {
             return Tier2Result(
                 working, applied = false,
-                middleCount = middle.size, middleTokens = middleTokens
+                middleCount = middle.size, middleTokens = middleTokens,
+                covered = liveState.covered
             )
         }
 
@@ -235,7 +240,8 @@ class Tier2Compressor(
             return Tier2Result(
                 working, applied = false,
                 skippedReason = "cooldown — pichli fail ke baad ~$mins min aur intezaar",
-                middleCount = middle.size, middleTokens = middleTokens
+                middleCount = middle.size, middleTokens = middleTokens,
+                covered = liveState.covered
             )
         }
 
@@ -307,7 +313,8 @@ class Tier2Compressor(
             summaryInputTokens = inputTokens,
             summaryOutputTokens = outputTokens,
             middleCount = middle.size,
-            middleTokens = middleTokens
+            middleTokens = middleTokens,
+            covered = newCovered
         )
     }
 

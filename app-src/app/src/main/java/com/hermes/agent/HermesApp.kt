@@ -2,6 +2,7 @@ package com.hermes.agent
 
 import android.app.Application
 import com.hermes.agent.agent.HermesAgent
+import com.hermes.agent.agent.MicroCompaction
 import com.hermes.agent.agent.Tier2Compressor
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
@@ -230,6 +231,11 @@ class HermesApp : Application() {
         Tier2Compressor(sessionDb.sessionDao(), openAiClient)
     }
 
+    /** §1 micro-compaction — turn ke baad chhota saar + defrag (default band, asal jaisa). */
+    val microCompaction: MicroCompaction by lazy {
+        MicroCompaction(sessionDb.sessionDao(), openAiClient)
+    }
+
     /** Agent loop (dimag) — FINAL_PLAN Kadam 3 + Kadam 4 memory wiring + Kadam 5 InterruptBus + Kadam 6 skills index + Kadam 7 persona. */
     val hermesAgent: HermesAgent by lazy {
         HermesAgent(
@@ -242,7 +248,8 @@ class HermesApp : Application() {
             memoryManager = memoryManager,
             interruptBus = interruptBus,
             skillManager = skillManager,
-            tier2Compressor = tier2Compressor
+            tier2Compressor = tier2Compressor,
+            microCompaction = microCompaction
         )
     }
 

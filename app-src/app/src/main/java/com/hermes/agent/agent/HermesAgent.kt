@@ -95,6 +95,8 @@ data class TurnResult(
     val compressionApplied: Boolean = false,
     /** Tier 2 (model se saar) chala ho toh true (Tier 1 se alag). */
     val tier2Applied: Boolean = false,
+    /** Micro-compaction (turn ke baad chhota saar) chala ho toh true. */
+    val microCompactionApplied: Boolean = false,
     /** Galti ki kisam (ErrorClassifier ka FailoverReason naam, ya "repetition_loop") — natije ki report ke liye. */
     val errorKind: String? = null,
     val inputTokens: Long = 0,
@@ -169,6 +171,8 @@ class HermesAgent(
     private val skillManager: SkillManager? = null,
     /** §1 Tier 2 compression — na ho toh turn sirf Tier 1 se chalta hai. */
     private val tier2Compressor: Tier2Compressor? = null,
+    /** §1 micro-compaction — turn ke baad chhota saar + defrag (default band). */
+    private val microCompaction: MicroCompaction = MicroCompaction(sessionDao, openAiClient),
     /** §1 native compaction — Responses adapter (§1 Codex Responses
      * wala hissa) aakar isse har request par bulayega; chat-completions
      * raaste par `context_management` kabhi nahi bheja jata. Default
@@ -409,17 +413,35 @@ class HermesAgent(
         var tier2Applied = false
         var tier2InputTokens = 0L
         var tier2OutputTokens = 0L
+        var tier2Covered = 0
         try {
             tier2Compressor?.let { compressor ->
                 val tier2 = compressor.maybeCompress(sessionId, messages.toList(), resolved)
                 messages.clear()
                 messages += tier2.messages
+                tier2Covered = tier2.covered
                 if (tier2.applied) {
                     tier2Applied = true
                     tier2InputTokens = tier2.summaryInputTokens
                     tier2OutputTokens = tier2.summaryOutputTokens
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Fail-open — purani list waisi ki waisi chalti hai.
+        }
+
+        // §1 micro-compaction ka marker — Tier 2 ke baad working list
+        // par lagao: rolling summary (assistant-role marker) absorbed
+        // exchanges ki jagah. Fail-open — marker na lage toh bhi turn
+        // chalega (agle turn me Tier 2 raw history se kaam chala lega).
+        try {
+            val marked = microCompaction.applyMarkerToWorkingList(
+                sessionId, messages.toList(), tier2Covered, history.size
+            )
+            messages.clear()
+            messages += marked
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -608,6 +630,25 @@ class HermesAgent(
             emptyGuard.resetStreak()
         }
 
+        // §1 micro-compaction — turn ke baad ek poora exchange rolling
+        // summary me milao (asal finalize_turn se chalta hai). Taaza DB
+        // history par chalta hai (is turn ke messages samet). Fail-open:
+        // pass ki gadbad turn ke natije ko kabhi nahi badalti.
+        var microApplied = false
+        try {
+            val freshHistory = sessionDao.getMessages(sessionId).map { it.toDto(json) }
+            val pass = microCompaction.maybeMicroCompact(sessionId, freshHistory, resolved, tier2Covered)
+            if (pass.applied) {
+                microApplied = true
+                totalInput += pass.summaryInputTokens
+                totalOutput += pass.summaryOutputTokens
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Fail-open — turn ka natija waisa ka waisa rehta hai.
+        }
+
         // 6) Finalize — usage hisaab + natija.
         sessionDao.recordUsage(
             sessionId = sessionId,
@@ -643,6 +684,7 @@ class HermesAgent(
                 truncated = truncated,
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
+                microCompactionApplied = microApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
@@ -656,6 +698,7 @@ class HermesAgent(
                 truncated = truncated,
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
+                microCompactionApplied = microApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
@@ -669,6 +712,7 @@ class HermesAgent(
                 truncated = truncated,
                 compressionApplied = compressionApplied,
                 tier2Applied = tier2Applied,
+                microCompactionApplied = microApplied,
                 errorKind = lastErrorKind,
                 inputTokens = totalInput,
                 outputTokens = totalOutput
