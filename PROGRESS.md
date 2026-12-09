@@ -5,6 +5,61 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-09 ~19:39 IST)
+
+- **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + Yuanbao ✅ flip (132/205) + security-guidance plugin ka code:**
+  PARITY_LIST ginati ab **✅ 132, 🔨 58, 🚫 15 — KUL 205** (line-ginati se
+  jaancha: grep 133/59/16 minus 3 legend lines; §6 tally 44/8/5 + KUL row
+  132/58/15 + top table + "Baaki 58" sab milaye).
+  - **Watchdog — VM restart NAHI hua** (uptime 4:52, boot ~08:33 UTC —
+    13th restart hi); **mission loop PHIR MARA mila** (aakhri ROUND START
+    13:00:13 UTC, ROUND END nahi, koi process nahi — usse pehle wala
+    round 12:59:58 UTC par FreeLLM 502 se khatm hua tha) — dobara chalaya
+    (bash 71605 / claude 71607, ROUND START 13:25:01 UTC, alag exec se
+    `ps` dekh kar zinda confirm). 17-loop ALL DONE 08:57:18 UTC (by
+    design) — dobara nahi chalaya. Entry
+    `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Loop ka kaam (is run ke beech, uske apne commits — haath nahi lagaya):**
+    §7 Skills Hub ✅ flip → 131 (commit bac9001, code 8acde02, CI
+    48314354307 SUCCESS); naya round 13:39:06 UTC (PID 75582) 14:03:17
+    UTC par khatm, agla round 14:03:32 UTC (PID 80043) chal raha hai —
+    usne 6720d96 push kiya (§7 Skill bundles + skill commands,
+    `skills/SkillCommands.kt` + `skills/SkillBundles.kt`; HermesApp/UI
+    wiring baaki; uski CI 48319496701 in_progress). Loop ki counts par
+    bharosa nahi — uska KUL row ek baar 129/61/15 dikha raha tha, uske
+    naye round ne 130/60/15 theek kiya; hamesha line-ginati se jaancho.
+  - **Yuanbao tools (§6a) ✅ — flip commit 3b26b89:** code commit f3b2e16
+    ki CI run 48315998902 SUCCESS (is run me jaancha). `tools/YuanbaoTools.kt`
+    + `tools/YuanbaoStickers.kt` (59-sticker catalogue + fuzzy search) +
+    `tools/YuanbaoMediaTags.kt` + HermesApp wiring + `notes/yuanbao_test/`
+    (oracle 55/55 CASE MATCH + 8 kt checks). FOLLOW-UP: transport
+    (§9 Yuanbao gateway adapter, WebSocket + protobuf) baaki hai; tools
+    `isAvailable()` se chhupe rehte hain jab tak adapter set na ho.
+  - **Security-guidance plugin (§12) ka CODE — line abhi 🔨 (CI green ke baad ✅ hoga):**
+    commit d67eaed: `plugins/SecurityGuidance.kt` (asal
+    `plugins/security-guidance/` ka port — 25 rules + reminders verbatim,
+    pre_tool_call block + transform_tool_result warn, env flags
+    DISABLE/BLOCK, 256 KB cap; Android roop: warning block JSON field
+    `security_guidance` me — `fileMutationResultLanded` strict-parse
+    karta hai, isliye asal wala string-append yaha JSON tod deta) +
+    FileTools (write_file/patch) aur SkillManageTool me wiring +
+    HermesApp shared init + bundled manifest. Oracle
+    `notes/security_guidance_test/` — **68/68 CASE MATCH + 10 kt checks
+    PASS** (asal Python plugin ke khilaf; har rule ke positive/negative
+    cases, path-filter, error-JSON, block/disabled, 300 KB cap).
+    CI run 48320298233 (flip commit 3b26b89 par) in_progress — **green
+    hote hi line flip karni hai (→ 133/57/15)**; fail hui toh sudhaar
+    commit se theek karo, flip nahi.
+    - Oracle me mili 2 Kotlin seekh: raw string me double-backslash nahi —
+      single backslash likhna hai (double literal backslash dhoondhta hai);
+      raw string ke aakhir me chaar quotes trailing quote ko pattern
+      me daal dete hain — `shelve_open`/`yaml_unsafe_load_variants` isi
+      se 2 case haare the, theek kiye.
+  - **§6a me ab 8 🔨 bache hain:** browser tools (18, loop ke), `manage_connections`,
+    `send_message`, Discord tools, MCP tools (§13). §6 tally ✅ 44, 🔨 8, 🚫 5.
+  - User ko koi update nahi bheji (205 pure hone par hi).
+
+
 ## Haal (2026-12-09 ~18:35 IST)
 
 - **Is run — watchdog (mission loop phir mara mila, dobara chalaya) + tool search ✅ flip (128/205) + react_to_message ✅ flip (130/205):**
@@ -1949,3 +2004,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Curator CI 48310184821 SUCCESS par flip: **129 ✅ / 61 🔨 / 15 🚫 = 205** (line-count jaancha).
 - ⚠️ Copy-sync gadbad mili aur theek ki: own-app-lab wali PARITY copy me ek duplicate item line ("ProviderRegistry.list — 38 profiles register") ghus gayi thi, kul 206 dikh raha tha aur teeno ginatiyaan alag thi. Repo copy (128/62/15, tool-search flip samet) ko sach maan kar dono copies ek ki, saari tables/footers parse-truth se sync kiye.
 - §5 profiles sthiti (dobara jaanchi): HEAD ke bundledProfiles me **9** registered; loop ke working tree me **33** ki list likhi hai par commit nahi hui, aur **25 provider files untracked** hain. Loop ka "38 register" daawa abhi repo me sach nahi hai. "Baaki 38 profiles" ✅ line tabhi pakki hogi jab loop woh registration commit kare aur CI green ho — warna un-flip hoga.
+
+## 2026-12-09 ~19:10 IST — §7 Hub flip (131/205)
+- Skills Hub CI 48313206826 SUCCESS par flip (isi run me HermesApp ke ReactToMessageTool import sudhaar bhi green hua — react_to_message flip ab CI se pakka): **131 ✅ / 59 🔨 / 15 🚫**.
+- Chain: §7 bundles/commands worker chal raha hai. §7 me sirf 4 🔨 bache: bundled 58 seeding (loop ka ilaaka), optional 154, Rin 3,786, bundles/commands.
