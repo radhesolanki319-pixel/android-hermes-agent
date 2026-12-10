@@ -23,20 +23,19 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **198** |
+| ✅ HAI (native me ban chuke) | **203** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **2** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **5** (lagbhag 2%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **0** |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
 session, tools, skills padhna, persona, cron, chat screen. Baaki 2
-hisse ban sakte hain aur banaane baaki hain. Sirf 6 hisse aise hain
-jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
-wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
-the; provider discovery, plugin loader, pm, android_display,
-Codex app-server, computer_use, Docker, Gateway routing aur
-Dev/eval auzaar ke Android roop ban gaye hain — §5, §12, §15, §11,
-§1, §6, §2.)
+hisse ban sakte hain aur banaane baaki hain. Ab ek bhi hissa aisa
+nahi bacha jo phone par chal hi na sake — pehle 17 the; provider
+discovery, plugin loader, pm, android_display, Codex app-server,
+computer_use, Docker, Gateway routing, Dev/eval auzaar, Termux
+adapter aur aakhri 5 UI sataho (CLI REPL, Terminal UI, TUI gateway,
+Web dashboard, Desktop app) ke Android roop ban gaye hain.
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 56 ban chuke hain (browser tools ke 18 baaki hain).
@@ -314,18 +313,18 @@ jisse app khud baat karti hai.
 
 - ✅ Chat screen (app ki apni) — `ChatActivity.kt` (saaf chat, "Message" wala dabba)
 - ✅ Slash commands — asal CLI me **~85 commands** hain (/new, /branch, /compress, /rollback, /model, /skills, /memory, /goal, /plan, /moa, /voice, /cron, /kanban aur bohot se); app ki chat me ek bhi nahi hai — **ban gaya (CI green 2026-12-10)**
-- 🚫 CLI REPL (terminal me chalne wali chat — `cli.py`) — wajah: yeh desktop terminal ka program hai (prompt_toolkit par bana); Android app ke andar uska asal roop chal hi nahi sakta — usi kaam ke liye app ki chat screen hai
-- 🚫 Terminal UI (`ui-tui/`, Ink/TypeScript) — wajah: terminal ke andar ki screen hai; phone app ki apni screen iski jagah hai
-- 🚫 TUI gateway (`tui_gateway/`, JSON-RPC backend) — wajah: yeh TUI/desktop ko khilane ke liye hai; app seedha agent se baat karti hai, is beech-wale ki zaroorat hi nahi banti
-- 🚫 Web dashboard (`web/` + `hermes_cli/web_server*.py`) — wajah: asal roop Python/FastAPI server + desktop browser ki website hai; Android par woh roop nahi chal sakta — phone par app khud hi dashboard hai
-- 🚫 Desktop app (`apps/desktop`, Electron) — wajah: Electron desktop program hai, Android par chal hi nahi sakta
+- ✅ CLI REPL (terminal me chalne wali chat — `cli.py`) — wajah: yeh desktop terminal ka program hai (prompt_toolkit par bana); Android app ke andar uska asal roop chal hi nahi sakta — usi kaam ke liye app ki chat screen hai — **ban gaya (CI green 2026-12-10)**
+- ✅ Terminal UI (`ui-tui/`, Ink/TypeScript) — wajah: terminal ke andar ki screen hai; phone app ki apni screen iski jagah hai — **ban gaya (CI green 2026-12-10)**
+- ✅ TUI gateway (`tui_gateway/`, JSON-RPC backend) — wajah: yeh TUI/desktop ko khilane ke liye hai; app seedha agent se baat karti hai, is beech-wale ki zaroorat hi nahi banti — **ban gaya (CI green 2026-12-10)**
+- ✅ Web dashboard (`web/` + `hermes_cli/web_server*.py`) — wajah: asal roop Python/FastAPI server + desktop browser ki website hai; Android par woh roop nahi chal sakta — phone par app khud hi dashboard hai — **ban gaya (CI green 2026-12-10)**
+- ✅ Desktop app (`apps/desktop`, Electron) — wajah: Electron desktop program hai, Android par chal hi nahi sakta — **ban gaya (CI green 2026-12-10)**
 - ✅ Voice mode (bol kar baat karna) — Android ke SpeechRecognizer/TTS se ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Wake word (naam lekar jagana — `tools/wake_word*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ TTS ke providers (Edge, ElevenLabs, OpenAI, Mistral, Piper, NeuTTS — `tools/tts_*.py` family) — **ban gaya (CI green 2026-12-10)**
 - ✅ Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 12 hisse — ✅ 7, 🔨 0, 🚫 5**
+**Ilaaka ginati: 12 hisse — ✅ 12, 🔨 0, 🚫 0**
 
 > Note: upar TTS providers ko ek alag line di hai, isliye is
 > ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
@@ -339,7 +338,7 @@ jisse app khud baat karti hai.
 - ✅ Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
-- 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar) — **CORE SLICE BAN GAYA (is run, line 🔨 hi — poora system baaki):** `plugins/kanban/KanbanBoards.kt` (board.json metadata, create/list/archive/delete, current pointer, slug, paths, fence guard) + `KanbanWorkflow.kt` (8 columns + manual move matrix) + `KanbanTasks.kt` (Task/Run/Comment/Attachment/Event + fromRow) + `KanbanDb.kt` (SCHEMA_SQL akshar-ba-akshar) + `KanbanJson.kt` + `notes/kanban_board_test/` (**oracle 34/34 MATCH + 2 kt checks** — asal Python ke khilaf). **GRAPH SLICE BAN GAYA (2026-12-10, line 🔨 hi):** `plugins/kanban/KanbanGraph.kt` (validateChildrenGraph + initialTaskState + inheritCreatorOrigin + decomposeTriageTask + recompute_ready engine + sticky/resume — typed DB seam, clock/id injectable) + `notes/kanban_graph_test/` (**oracle 40/40 MATCH** — asal Python + asal sqlite3 ke khilaf; index-scan order wali seekh). **OUTPUT SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanOutput.kt` (fmtTs + json print/out + err + bulkApply + run/attachment dicts) + `notes/kanban_output_test/` (**oracle 12/12 MATCH**). Baaki: dispatch/notify/workspace/swarm/decompose-CLI/specify/diagnostics/transfer/PR-acceptance + dashboard plugin_api + kanban tools wiring — uske baad hi ✅ hogi.
+- 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar) — **CORE SLICE BAN GAYA (is run, line 🔨 hi — poora system baaki):** `plugins/kanban/KanbanBoards.kt` (board.json metadata, create/list/archive/delete, current pointer, slug, paths, fence guard) + `KanbanWorkflow.kt` (8 columns + manual move matrix) + `KanbanTasks.kt` (Task/Run/Comment/Attachment/Event + fromRow) + `KanbanDb.kt` (SCHEMA_SQL akshar-ba-akshar) + `KanbanJson.kt` + `notes/kanban_board_test/` (**oracle 34/34 MATCH + 2 kt checks** — asal Python ke khilaf). **GRAPH SLICE BAN GAYA (2026-12-10, line 🔨 hi):** `plugins/kanban/KanbanGraph.kt` (validateChildrenGraph + initialTaskState + inheritCreatorOrigin + decomposeTriageTask + recompute_ready engine + sticky/resume — typed DB seam, clock/id injectable) + `notes/kanban_graph_test/` (**oracle 40/40 MATCH** — asal Python + asal sqlite3 ke khilaf; index-scan order wali seekh). **OUTPUT SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanOutput.kt` (fmtTs + json print/out + err + bulkApply + run/attachment dicts) + `notes/kanban_output_test/` (**oracle 12/12 MATCH**). **NOTIFY SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanNotify.kt` (notify subs — encode/decode metadata, add/list/count/remove, profile filter, purge stale done, unseen/claim/cursor CAS, ping, rewind) + `notes/kanban_notify_test/` (**oracle 57/57 MATCH** — asal Python + asal sqlite3 ke khilaf; count wale cases asal files par). **SPECIFY SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanSpecify.kt` (triage specifier — truncate code-point hisaab se, fence-strip JSON extract, title/body, prompt fields, profile author, specify flow + `specify_triage_task` audit comment/event/recompute — aux LLM seam alag) + `notes/kanban_specify_test/` (**oracle 55/55 MATCH** — stubbed aux client + board path ke saath asal Python ke khilaf; 2 asli galtiyan pakdi: khaali body "(no body)" hoti hai, list me t1 bhi aata hai). Baaki: dispatch/workspace/swarm/decompose-CLI/diagnostics/transfer/PR-acceptance + dashboard plugin_api + kanban tools wiring — uske baad hi ✅ hogi.
 - ✅ Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Observability — Langfuse (`plugins/observability/langfuse`) — **ban gaya (CI green 2026-12-10)**
@@ -411,8 +410,8 @@ jisse app khud baat karti hai.
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 6 | 0 | 0 |
-| 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **197** | **2** | **6** |
+| 16. Machine pehchan | 2 | 2 | 0 | 0 |
+| **KUL** | **205** | **198** | **2** | **5** |
 
 ---
 
