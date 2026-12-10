@@ -1,0 +1,10 @@
+Failed to close Browser Use session sess-1: HTTP 500 - boom
+Cannot close Browser Use session sess-1 — missing credentials
+Invalid BROWSERBASE_SESSION_TIMEOUT value: abc
+keepAlive may require paid plan (402), retrying without it. Sessions may timeout during long operations.
+keepAlive may require paid plan (402), retrying without it. Sessions may timeout during long operations.
+Proxies unavailable (402), retrying without proxies. Bot detection may be less effective.
+Failed to close session sess-9: HTTP 500 - boom
+Exception closing Firecrawl session sess-3: FIRECRAWL_API_KEY environment variable is required. Get your key at https://firecrawl.dev
+Failed to close Firecrawl session sess-4: HTTP 404 - nope
+Cannot emergency-cleanup Browserbase session sess-9 — missing credentials

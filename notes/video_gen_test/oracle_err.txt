@@ -1,0 +1,21 @@
+Video upscale failed: upscale boom
+Video upscale pass failed — returning native-resolution video
+FAL video gen failed (family=pixverse-v6, endpoint=fal-ai/pixverse/v6/text-to-video): boom
+Traceback (most recent call last):
+  File "/home/hatch/workspace/own-app-lab/sources/hermes/repo/plugins/video_gen/fal/__init__.py", line 407, in generate
+    video, url = _video_url_from_result(handle.get())
+                                        ^^^^^^^^^^^^
+  File "/home/hatch/workspace/own-app-lab/project-repo/notes/video_gen_test/oracle.py", line 380, in get
+    raise self._result
+RuntimeError: boom
+FAL video gen failed (family=pixverse-v6, endpoint=fal-ai/pixverse/v6/text-to-video): submit boom
+Traceback (most recent call last):
+  File "/home/hatch/workspace/own-app-lab/sources/hermes/repo/plugins/video_gen/fal/__init__.py", line 405, in generate
+    handle = _submit_fal_video_request(endpoint, payload)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/own-app-lab/sources/hermes/repo/plugins/video_gen/fal/__init__.py", line 276, in _submit_fal_video_request
+    return client.submit(endpoint, arguments=arguments, headers=headers)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/hatch/workspace/own-app-lab/project-repo/notes/video_gen_test/oracle.py", line 389, in submit
+    raise item
+RuntimeError: submit boom
