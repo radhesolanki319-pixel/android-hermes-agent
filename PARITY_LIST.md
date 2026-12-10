@@ -405,13 +405,13 @@ jisse app khud baat karti hai.
 | 8. Gateway/API server | 14 | 14 | 0 | 0 |
 | 9. Messaging darwaze | 8 | 8 | 0 | 0 |
 | 10. Cron | 8 | 8 | 0 | 0 |
-| 11. CLI/UI/Awaaz | 12 | 7 | 0 | 5 |
+| 11. CLI/UI/Awaaz | 12 | 12 | 0 | 0 |
 | 12. Plugins | 13 | 12 | 1 | 0 |
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 6 | 0 | 0 |
 | 16. Machine pehchan | 2 | 2 | 0 | 0 |
-| **KUL** | **205** | **198** | **2** | **5** |
+| **KUL** | **205** | **203** | **2** | **0** |
 
 ---
 
