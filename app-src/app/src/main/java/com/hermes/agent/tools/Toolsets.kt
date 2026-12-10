@@ -66,12 +66,6 @@ object Toolsets {
     /** Disk safai wale auzaar (`disk_cleanup` — PARITY_LIST §12 disk-cleanup plugin ka Android roop). */
     const val DISK_CLEANUP = "disk_cleanup"
 
-    /** Jude hue accounts wale auzaar (`manage_connections` — PARITY_LIST §6; asal toolset naam bhi `connections` hai). */
-    const val CONNECTIONS = "connections"
-
-    /** Catalog wale auzaar (`manage_catalog` — PARITY_LIST §6; asal toolset naam bhi `catalog` hai). */
-    const val CATALOG = "catalog"
-
     /** Skill manage auzaar (`skill_manage` — PARITY_LIST §6a). */
     const val SKILL_MANAGE = "skill_manage"
 
