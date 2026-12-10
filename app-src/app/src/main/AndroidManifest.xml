@@ -60,9 +60,9 @@
             android:name=".MainActivity"
             android:exported="true" />
 
-        <!-- Kadam 7 — Settings: pehchan (persona) + provider/model/key + camera anumati. -->
+        <!-- Kadam 7 — Settings: provider/model/key + camera anumati. -->
         <activity
-            android:name=".PersonaSettingsActivity"
+            android:name=".SettingsActivity"
             android:exported="false" />
 
         <!-- Kadam 8 — Tay-samay wale kaam (cron jobs) ki screen. -->

@@ -80,7 +80,7 @@ class ChatActivity : Activity(), SlashAgentOps {
             setTextColor(HermesTheme.TEXT_PRIMARY)
             setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener {
-                startActivity(Intent(this@ChatActivity, PersonaSettingsActivity::class.java))
+                startActivity(Intent(this@ChatActivity, SettingsActivity::class.java))
             }
         }
         val engineButton = Button(this).apply {

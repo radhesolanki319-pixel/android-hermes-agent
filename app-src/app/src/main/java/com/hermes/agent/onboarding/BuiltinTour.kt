@@ -18,8 +18,8 @@ import kotlinx.serialization.json.put
  * view se jodta hai.
  *
  * Kadam sirf un screenon/hisson ke hain jo app me asal me
- * hain: chat (ChatActivity), Settings — pehchan + provider /
- * model / key (PersonaSettingsActivity), Engine jaanch
+ * hain: chat (ChatActivity), Settings — provider /
+ * model / key (SettingsActivity), Engine jaanch
  * (MainActivity) aur Scheduled jobs (CronJobsActivity).
  * Provider/model/key ka koi default yaha bhi nahi hai — tour
  * sirf jagah dikhata hai, kuch set nahi karta.

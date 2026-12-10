@@ -2,52 +2,37 @@ package com.hermes.agent
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import com.hermes.agent.persona.LanguageMode
-import com.hermes.agent.persona.Persona
 import com.hermes.agent.ui.HermesTheme
 
 /**
- * Settings screen — FINAL_PLAN Kadam 7 (persona) + Kadam 2 ka bacha hua
- * hissa (provider/model/key entry — key bina iske phone par kabhi nahi
- * bhari ja sakti thi).
+ * Settings screen — provider/model/key entry + camera anumati.
  *
- * - **Pehchan:** agent naam, user naam, tone, bhasha, system_brief,
- *   SOUL.md text, Gemini-3-only niyam (saaf on/off, default band).
- *   `persona.yaml` / `SOUL.md` file se import bhi yahi se hota hai.
+ * Pehchan (persona) wali screen user ke order par hata di gayi hai
+ * (2026-12-10: "App ke ander se yeh hata do faltu hai"). Agent ki
+ * pehchan andar waisi hi chalti hai — sirf use badalne wali screen
+ * gayi hai.
+ *
  * - **Provider:** provider chunav + model + base URL override + API key.
  *   Key sirf Android Keystore me encrypt hokar rakhi jati hai
- *   (FINAL_PLAN §3b) — koi baked key nahi, saved key kabhi reset nahi.
- * - **Camera anumati:** torch/camera tools ke liye runtime permission
- *   (manifest me CAMERA dangerous hai — Kadam 5 ka bacha hua hissa).
+ *   (FINAL_PLAN §3b) — saved key kabhi reset nahi.
+ * - **Camera anumati:** torch/camera tools ke liye runtime permission.
  *
- * Saade Views se bana hai (koi nayi dependency nahi); asli chat screen
- * baad ke kadamo me aayegi.
+ * Saade Views se bana hai (koi nayi dependency nahi).
  */
-class PersonaSettingsActivity : Activity() {
-
-    private lateinit var agentNameField: EditText
-    private lateinit var userNameField: EditText
-    private lateinit var toneField: EditText
-    private lateinit var languageSpinner: Spinner
-    private lateinit var systemBriefField: EditText
-    private lateinit var soulField: EditText
-    private lateinit var geminiRuleBox: CheckBox
+class SettingsActivity : Activity() {
 
     private lateinit var providerSpinner: Spinner
     private lateinit var modelField: EditText
@@ -75,43 +60,11 @@ class PersonaSettingsActivity : Activity() {
             setPadding(48, 48, 48, 48)
         }
 
-        layout.addView(sectionTitle("Pehchan (Persona)"))
-        agentNameField = editField(layout, "Agent ka naam (jaise JARVIS)")
-        userNameField = editField(layout, "User ka naam (jaise Boss)")
-        toneField = editField(layout, "Tone — bolne ka andaaz", multiLine = true)
-        layout.addView(label("Bhasha"))
-        languageSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(
-                this@PersonaSettingsActivity,
-                android.R.layout.simple_spinner_item,
-                LanguageMode.values().map { it.label }
-            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-        }
-        layout.addView(languageSpinner)
-        systemBriefField = editField(layout, "System brief — seedha saaf andaaz", multiLine = true)
-        soulField = editField(layout, "SOUL.md text (ho toh yahi pehchan banega)", multiLine = true)
-        geminiRuleBox = CheckBox(this).apply {
-            text = "Gemini-3-only niyam (Gemini 1.x/2.x model mile toh 3-series me badlo)"
-            setTextColor(HermesTheme.TEXT_PRIMARY)
-        }
-        layout.addView(geminiRuleBox)
-        layout.addView(note("Band rakho toh model jaisa hai waisa hi chalega — user ki pasand par koi zabardasti nahi."))
-
-        layout.addView(button("Pehchan save karo") { savePersona() })
-        layout.addView(button("persona.yaml import karo") { pickFile(REQUEST_IMPORT_PERSONA_YAML) })
-        layout.addView(button("SOUL.md import karo") { pickFile(REQUEST_IMPORT_SOUL_MD) })
-        layout.addView(button("Defaults wapas lao") {
-            val app = HermesApp.from(this)
-            val persona = app.personaManager.resetToDefaults()
-            fillPersonaFields(persona)
-            toast("Pehchan defaults par wapas aa gayi")
-        })
-
         layout.addView(sectionTitle("Provider aur key"))
         layout.addView(label("Provider"))
         providerSpinner = Spinner(this).apply {
             adapter = ArrayAdapter(
-                this@PersonaSettingsActivity,
+                this@SettingsActivity,
                 android.R.layout.simple_spinner_item,
                 providerLabels
             ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
@@ -134,7 +87,7 @@ class PersonaSettingsActivity : Activity() {
         keyStatusView = note("")
         layout.addView(keyStatusView)
         layout.addView(button("Provider save karo") { saveProvider() })
-        layout.addView(note("Key sirf aap denge — code me koi key nahi hai. Saved key update par bhi waisi ki waisi rehti hai."))
+        layout.addView(note("Saved key update par bhi waisi ki waisi rehti hai."))
 
         layout.addView(sectionTitle("Anumati"))
         layout.addView(button("Camera anumati maango (torch/photo tools)") {
@@ -149,38 +102,11 @@ class PersonaSettingsActivity : Activity() {
         setContentView(scroll)
 
         val app = HermesApp.from(this)
-        fillPersonaFields(app.personaManager.load())
         val selectedProvider = app.providerConfigStore.getSelectedProviderId()
             ?: providerIds.first()
         val index = providerIds.indexOf(selectedProvider).takeIf { it >= 0 } ?: 0
         providerSpinner.setSelection(index)
         fillProviderFields(providerIds[index])
-    }
-
-    private fun fillPersonaFields(persona: Persona) {
-        agentNameField.setText(persona.agentName)
-        userNameField.setText(persona.userName)
-        toneField.setText(persona.tone)
-        languageSpinner.setSelection(LanguageMode.values().indexOf(persona.languageMode))
-        systemBriefField.setText(persona.systemBrief)
-        soulField.setText(persona.soulText)
-        geminiRuleBox.isChecked = persona.geminiOnlyRuleEnabled
-    }
-
-    private fun savePersona() {
-        val app = HermesApp.from(this)
-        val persona = Persona(
-            agentName = agentNameField.text.toString().trim().ifBlank { Persona.DEFAULT.agentName },
-            userName = userNameField.text.toString().trim().ifBlank { Persona.DEFAULT.userName },
-            tone = toneField.text.toString().trim().ifBlank { Persona.DEFAULT.tone },
-            languageMode = LanguageMode.values()[languageSpinner.selectedItemPosition],
-            systemBrief = systemBriefField.text.toString().trim()
-                .ifBlank { Persona.DEFAULT.systemBrief },
-            soulText = soulField.text.toString().trim(),
-            geminiOnlyRuleEnabled = geminiRuleBox.isChecked
-        )
-        app.personaManager.save(persona)
-        toast("Pehchan save ho gayi ✅")
     }
 
     private fun fillProviderFields(providerId: String) {
@@ -225,44 +151,6 @@ class PersonaSettingsActivity : Activity() {
         toast("Provider save ho gaya ✅")
     }
 
-    private fun pickFile(requestCode: Int) {
-        val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "text/*" }
-        @Suppress("DEPRECATION")
-        startActivityForResult(
-            Intent.createChooser(intent, "File chuno"),
-            requestCode
-        )
-    }
-
-    @Deprecated("Nayi dependency (androidx.activity) lane se behtar — purana tareeka abhi bhi chalta hai.")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode != RESULT_OK) return
-        val uri: Uri = data?.data ?: return
-        val text = try {
-            contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
-        } catch (e: Exception) {
-            null
-        } ?: run {
-            toast("File padhi nahi gayi")
-            return
-        }
-        val app = HermesApp.from(this)
-        when (requestCode) {
-            REQUEST_IMPORT_PERSONA_YAML -> {
-                val persona = app.personaManager.importPersonaYaml(text)
-                fillPersonaFields(persona)
-                toast("persona.yaml import ho gaya ✅")
-            }
-            REQUEST_IMPORT_SOUL_MD -> {
-                val persona = app.personaManager.importSoulMd(text)
-                fillPersonaFields(persona)
-                toast("SOUL.md import ho gaya ✅")
-            }
-        }
-    }
-
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -300,17 +188,12 @@ class PersonaSettingsActivity : Activity() {
 
     private fun editField(
         layout: LinearLayout,
-        hint: String,
-        multiLine: Boolean = false
+        hint: String
     ): EditText {
         val field = EditText(this).apply {
             this.hint = hint
             setTextColor(HermesTheme.TEXT_PRIMARY)
             setHintTextColor(HermesTheme.TEXT_HINT)
-            if (multiLine) {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                minLines = 3
-            }
         }
         layout.addView(field)
         return field
@@ -327,8 +210,6 @@ class PersonaSettingsActivity : Activity() {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     companion object {
-        private const val REQUEST_IMPORT_PERSONA_YAML = 101
-        private const val REQUEST_IMPORT_SOUL_MD = 102
         private const val REQUEST_CAMERA = 201
     }
 }

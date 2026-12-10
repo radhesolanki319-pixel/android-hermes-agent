@@ -51,13 +51,13 @@ class MainActivity : Activity() {
             setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener { copyServerKey() }
         }
-        // Kadam 7 — Settings: pehchan (persona) + provider/model/key.
+        // Kadam 7 — Settings: provider/model/key.
         val settingsButton = Button(this).apply {
-            text = "Settings kholo (pehchan + provider)"
+            text = "Settings kholo (provider)"
             setTextColor(HermesTheme.TEXT_PRIMARY)
             setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener {
-                startActivity(Intent(this@MainActivity, PersonaSettingsActivity::class.java))
+                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
             }
         }
         // Kadam 8 — Tay-samay wale kaam (cron jobs).
