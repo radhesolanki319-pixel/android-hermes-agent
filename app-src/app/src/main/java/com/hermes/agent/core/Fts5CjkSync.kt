@@ -99,16 +99,34 @@ class Fts5CjkSync(private val db: CjkSyncDb?) {
 
     // ── state_meta helpers ──
 
-    private fun getMeta(key: String): String? = db?.queryString(
-        "SELECT value FROM state_meta WHERE `key` = ?", arrayOf(key)
-    )
+    private fun getMeta(key: String): String? = try {
+        db?.queryString("SELECT value FROM state_meta WHERE `key` = ?", arrayOf(key))
+    } catch (e: Exception) {
+        null
+    }
 
     private fun putMeta(key: String, value: String) {
-        db?.execSql(META_UPSERT, arrayOf(key, value))
+        try {
+            db?.execSql(META_UPSERT, arrayOf(key, value))
+        } catch (e: Exception) {
+            // Purana SQLite UPSERT (ON CONFLICT DO UPDATE) nahi
+            // jaanta — marker na lage toh bhi khoj/turn chalega.
+            try {
+                db?.execSql(
+                    "INSERT OR REPLACE INTO state_meta (`key`, value) VALUES (?, ?)",
+                    arrayOf(key, value)
+                )
+            } catch (ignored: Exception) {
+            }
+        }
     }
 
     private fun deleteMeta(key: String) {
-        db?.execSql(META_DELETE, arrayOf(key))
+        try {
+            db?.execSql(META_DELETE, arrayOf(key))
+        } catch (e: Exception) {
+            // Marker na hate toh bhi koi rukawat nahi.
+        }
     }
 
     private fun highWater(): Long? = getMeta(Fts5Cjk.HIGH_WATER_KEY)?.toLongOrNull()
@@ -135,7 +153,11 @@ class Fts5CjkSync(private val db: CjkSyncDb?) {
         this.enabled = enabled
         val database = db ?: run { available = false; return }
         if (!enabled) {
-            database.execSql("DROP TABLE IF EXISTS ${Fts5Cjk.TABLE}")
+            try {
+                database.execSql("DROP TABLE IF EXISTS ${Fts5Cjk.TABLE}")
+            } catch (e: Exception) {
+                // fts5 module hi nahi — hatane ko kuch hai bhi nahi.
+            }
             putMeta(Fts5Cjk.STALE_KEY, "1")
             available = false
             tableLive = false
@@ -144,8 +166,18 @@ class Fts5CjkSync(private val db: CjkSyncDb?) {
             return
         }
         val present = database.queryLong(TABLE_EXISTS_SQL, arrayOf(Fts5Cjk.TABLE)) != null
-        database.execSql(Fts5Cjk.VIEW_SQL)
-        database.execSql(Fts5Cjk.TABLE_SQL)
+        try {
+            database.execSql(Fts5Cjk.VIEW_SQL)
+            database.execSql(Fts5Cjk.TABLE_SQL)
+        } catch (e: Exception) {
+            // Is phone ke SQLite me fts5 module nahi hai — CJK
+            // index band, khoj LIKE se hogi (SessionManager).
+            // Yeh galti message bhejna kabhi nahi rokegi.
+            available = false
+            tableLive = false
+            schemaEnsured = true
+            return
+        }
         tableLive = true
         if (!present) {
             // Purana stale marker ab bekaar table ki taraf ishara karta hai.

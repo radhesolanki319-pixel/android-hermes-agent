@@ -219,7 +219,14 @@ class SessionManager(
                 likeSearch(nonOperatorTerms(query), sessionId, null, limit)
             } else cjkMatches
         } else {
-            val ftsMatches = ftsSearch(sessionId, query, limit)
+            // fts5 module na ho (kuch OEM SQLite) toh seedha LIKE —
+            // khoj kabhi galti se nahi rukegi.
+            val ftsMatches = if (SessionDB.ftsAvailable == false) {
+                likeSearch(nonOperatorTerms(query), sessionId, null, limit)
+            } else {
+                ftsSearchOrNull(sessionId, query, limit)
+                    ?: likeSearch(nonOperatorTerms(query), sessionId, null, limit)
+            }
             if (ftsMatches.isEmpty() && cjkSync.available) {
                 // Zero-result Latin miss — substring-capable CJK index
                 // retry (asal: "cat" "concatenate" me bhi mile).
@@ -328,6 +335,25 @@ class SessionManager(
             reasoning = if (cursor.isNull(reasoningIdx)) null else cursor.getString(reasoningIdx),
             metadataJson = if (cursor.isNull(metadataIdx)) "{}" else cursor.getString(metadataIdx)
         )
+    }
+
+    /**
+     * FTS khoj — galti (fts5 module gayab, kharab MATCH query) par
+     * null, taaki bulane wala LIKE par gir jaye. Module gayab wali
+     * galti [SessionDB.ftsAvailable] ko false pakka kar deti hai,
+     * phir aage seedha LIKE chalta hai.
+     */
+    private fun ftsSearchOrNull(sessionId: String?, query: String, limit: Int): List<MessageEntity>? {
+        return try {
+            ftsSearch(sessionId, query, limit)
+        } catch (e: Exception) {
+            if (e.message?.contains("no such module", ignoreCase = true) == true ||
+                e.message?.contains("no such table", ignoreCase = true) == true
+            ) {
+                SessionDB.ftsAvailable = false
+            }
+            null
+        }
     }
 
     private fun ftsSearch(sessionId: String?, query: String, limit: Int): List<MessageEntity> {

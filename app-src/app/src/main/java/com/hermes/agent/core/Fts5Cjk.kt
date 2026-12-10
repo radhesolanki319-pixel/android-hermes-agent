@@ -288,11 +288,21 @@ object Fts5Cjk {
      */
     fun ensureSchema(db: CjkFtsDb, enabled: Boolean) {
         if (enabled) {
-            db.execSql(VIEW_SQL)
-            db.execSql(TABLE_SQL)
+            try {
+                db.execSql(VIEW_SQL)
+                db.execSql(TABLE_SQL)
+            } catch (e: Exception) {
+                // fts5 module nahi hai — index band, khoj LIKE se.
+                db.setStateMeta(STALE_KEY, "1")
+                return
+            }
             if (db.queryStateMeta(STALE_KEY) != null) db.setStateMeta(STALE_KEY, "0")
         } else {
-            db.execSql("DROP TABLE IF EXISTS $TABLE")
+            try {
+                db.execSql("DROP TABLE IF EXISTS $TABLE")
+            } catch (e: Exception) {
+                // fts5 module hi nahi — hatane ko kuch hai bhi nahi.
+            }
             db.setStateMeta(STALE_KEY, "1")
         }
     }

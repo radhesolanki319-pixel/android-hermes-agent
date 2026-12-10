@@ -539,15 +539,17 @@ class HermesAgent(
         if (steerText.isBlank()) return
         val content = "\n\n$STEER_MARKER_OPEN\n$steerText\n$STEER_MARKER_CLOSE".trimStart()
         messages += ChatMessageDto(role = "user", content = content)
-        sessionDao.insertMessage(
-            MessageEntity(
-                sessionId = sessionId,
-                role = "user",
-                content = content,
-                timestamp = nowSeconds()
+        persistQuietly {
+            sessionDao.insertMessage(
+                MessageEntity(
+                    sessionId = sessionId,
+                    role = "user",
+                    content = content,
+                    timestamp = nowSeconds()
+                )
             )
-        )
-        sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+            sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+        }
     }
 
     /**
@@ -726,8 +728,23 @@ class HermesAgent(
         val systemPrompt = effectiveSystemPrompt(request.systemPrompt, persona)
 
         // 1) Session — na ho toh banao (system prompt hash ke saath).
-        val isNewSession = sessionDao.getSession(sessionId) == null
-        val session = ensureSession(sessionId, systemPrompt, request.source)
+        // DB fail ho toh yaad-me-bani session se turn chalega —
+        // jawab DB ke peeche kabhi nahi rukega.
+        var isNewSession = false
+        val session = try {
+            isNewSession = sessionDao.getSession(sessionId) == null
+            ensureSession(sessionId, systemPrompt, request.source)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            isNewSession = true
+            SessionEntity(
+                id = sessionId,
+                source = request.source,
+                systemPromptHash = SessionDB.hashSystemPrompt(systemPrompt),
+                startedAt = nowSeconds()
+            )
+        }
 
         // §8 outbound webhooks — naya session bana toh on_session_start
         // (asal session-start wala fire-site; fire kabhi block nahi
@@ -814,15 +831,18 @@ class HermesAgent(
         val effectiveUserText = PlanMode.expand(request.userText) ?: request.userText
 
         // 3) User message turant bachao (incremental persistence).
-        sessionDao.insertMessage(
-            MessageEntity(
-                sessionId = sessionId,
-                role = "user",
-                content = effectiveUserText,
-                timestamp = nowSeconds()
+        // Save fail ho toh bhi turn chalega (persistQuietly).
+        persistQuietly {
+            sessionDao.insertMessage(
+                MessageEntity(
+                    sessionId = sessionId,
+                    role = "user",
+                    content = effectiveUserText,
+                    timestamp = nowSeconds()
+                )
             )
-        )
-        sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+            sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+        }
 
         // 4) Turn context — system prompt + DB wali history.
         // Kadam 4: memory ka chakkar — turn shuru par snapshot taaza
@@ -867,7 +887,15 @@ class HermesAgent(
         } catch (e: Exception) {
             systemPrompt
         }
-        val history = sessionDao.getMessages(sessionId).map { it.toDto(json) }
+        val history = try {
+            sessionDao.getMessages(sessionId).map { it.toDto(json) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // History na mile toh sirf is turn ka message —
+            // jawab phir bhi aayega.
+            listOf(ChatMessageDto(role = "user", content = effectiveUserText))
+        }
         // §1 fast mode — user-turn boundary par window kholo (auto:
         // har turn; cold: sirf pehla turn — pehle se history ho toh
         // mana). Static tier ko window nahi chahiye.
@@ -1268,14 +1296,16 @@ class HermesAgent(
                     preVerifyAttempts++
                     pendingVerificationResponse = assistantMessage
                     messages += ChatMessageDto(role = "user", content = verifyNudge)
-                    sessionDao.insertMessage(
-                        MessageEntity(
-                            sessionId = sessionId,
-                            role = "user",
-                            content = verifyNudge,
-                            timestamp = nowSeconds()
+                    persistQuietly {
+                        sessionDao.insertMessage(
+                            MessageEntity(
+                                sessionId = sessionId,
+                                role = "user",
+                                content = verifyNudge,
+                                timestamp = nowSeconds()
+                            )
                         )
-                    )
+                    }
                     continue
                 }
                 finalMessage = assistantMessage
@@ -1310,18 +1340,22 @@ class HermesAgent(
                     name = call.function.name
                 )
                 messages += toolDto
-                sessionDao.insertMessage(
-                    MessageEntity(
-                        sessionId = sessionId,
-                        role = "tool",
-                        content = result,
-                        toolCallId = call.id,
-                        toolName = call.function.name,
-                        timestamp = nowSeconds()
+                persistQuietly {
+                    sessionDao.insertMessage(
+                        MessageEntity(
+                            sessionId = sessionId,
+                            role = "tool",
+                            content = result,
+                            toolCallId = call.id,
+                            toolName = call.function.name,
+                            timestamp = nowSeconds()
+                        )
                     )
-                )
+                }
             }
-            sessionDao.incrementCounts(sessionId, toolIncrement = toolCallCount)
+            persistQuietly {
+                sessionDao.incrementCounts(sessionId, toolIncrement = toolCallCount)
+            }
             // Tool kamyabi par bhi khaali-jawab streak saaf (guard ka niyam).
             emptyGuard.resetStreak()
             // §8 runs — beech me aaya steer (POST /v1/runs/{id}/steer):
@@ -1377,14 +1411,16 @@ class HermesAgent(
         }
 
         // 6) Finalize — usage hisaab + natija.
-        sessionDao.recordUsage(
-            sessionId = sessionId,
-            input = totalInput,
-            output = totalOutput,
-            cacheRead = 0,
-            cacheWrite = 0,
-            reasoning = 0
-        )
+        persistQuietly {
+            sessionDao.recordUsage(
+                sessionId = sessionId,
+                input = totalInput,
+                output = totalOutput,
+                cacheRead = 0,
+                cacheWrite = 0,
+                reasoning = 0
+            )
+        }
         // §2 session_model_usage — is turn ka kharcha model ke
         // hisaab se bhi (asal `hermes_state_usage._record_model_usage`,
         // task khaali = main loop). Fail-open: hisaab ki gadbad
@@ -2451,20 +2487,39 @@ class HermesAgent(
         }
     }
 
+    /**
+     * DB likhai ka jaal — session save fail ho (disk full, OEM
+     * SQLite ki kami, kuch bhi) toh bhi turn chalega aur jawab
+     * milega. Persistence best-effort hai; jawab kabhi DB ke
+     * peeche nahi rukega.
+     */
+    private suspend fun persistQuietly(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Chup — jawab aage badhega, history is turn ki
+            // shayad na bache.
+        }
+    }
+
     private suspend fun saveAssistantMessage(sessionId: String, reply: ChatMessageDto) {
         val toolCallsJson = reply.toolCalls
             ?.takeIf { it.isNotEmpty() }
             ?.let { json.encodeToString(it) }
-        sessionDao.insertMessage(
-            MessageEntity(
-                sessionId = sessionId,
-                role = "assistant",
-                content = reply.content,
-                toolCalls = toolCallsJson,
-                timestamp = nowSeconds()
+        persistQuietly {
+            sessionDao.insertMessage(
+                MessageEntity(
+                    sessionId = sessionId,
+                    role = "assistant",
+                    content = reply.content,
+                    toolCalls = toolCallsJson,
+                    timestamp = nowSeconds()
+                )
             )
-        )
-        sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+            sessionDao.incrementCounts(sessionId, toolIncrement = 0)
+        }
     }
 
     private fun nowSeconds(): Double = System.currentTimeMillis() / 1000.0

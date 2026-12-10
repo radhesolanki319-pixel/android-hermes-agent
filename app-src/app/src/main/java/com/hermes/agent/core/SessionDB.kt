@@ -681,6 +681,14 @@ abstract class SessionDB : RoomDatabase() {
         /** Default profile ki DB — naam wale profile ke liye [ProfileRegistry] suffix wala naam deta hai (§4). */
         const val DB_NAME = "hermes_sessions.db"
 
+        /**
+         * Is phone ke SQLite me fts5 module hai ya nahi — DB khulte
+         * hi probe se pakka hota hai (callback ka installFts).
+         * null = abhi jaanch nahi hui; false = khoj LIKE se hogi.
+         */
+        @Volatile
+        var ftsAvailable: Boolean? = null
+
         fun create(context: Context, dbName: String = DB_NAME): SessionDB =
             Room.databaseBuilder(context.applicationContext, SessionDB::class.java, dbName)
                 // v1 (2026-12-08 build) me 3 entities thi, ab 5 hain.
@@ -698,32 +706,7 @@ abstract class SessionDB : RoomDatabase() {
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
-                        // Khoj wali FTS5 table — Room entity nahi, seedhi SQL.
-                        db.execSQL(
-                            "CREATE VIRTUAL TABLE IF NOT EXISTS messagesFts USING fts5(content)"
-                        )
-                        db.execSQL(
-                            "CREATE TRIGGER IF NOT EXISTS messages_fts_ai " +
-                                "AFTER INSERT ON messages BEGIN " +
-                                "INSERT INTO messagesFts(rowid, content) VALUES (new.id, new.content); END"
-                        )
-                        db.execSQL(
-                            "CREATE TRIGGER IF NOT EXISTS messages_fts_ad " +
-                                "AFTER DELETE ON messages BEGIN " +
-                                "DELETE FROM messagesFts WHERE rowid = old.id; END"
-                        )
-                        db.execSQL(
-                            "CREATE TRIGGER IF NOT EXISTS messages_fts_au " +
-                                "AFTER UPDATE ON messages BEGIN " +
-                                "UPDATE messagesFts SET content = new.content WHERE rowid = old.id; END"
-                        )
-                        // CJK-bigram index — Fts5Cjk (pre-tokenization, JNI nahi):
-                        // view + table yahi bante hain; live sync Kotlin code se
-                        // hai (Fts5CjkSync — trigger tokenize nahi kar sakta).
-                        // Khaali DB par index turant serve hota hai; bhari DB
-                        // par ensureSchema markers lagakar backfill karta hai.
-                        db.execSQL(Fts5Cjk.VIEW_SQL)
-                        db.execSQL(Fts5Cjk.TABLE_SQL)
+                        installFts(db)
                         // Telegram DM topic mode — v3 schema seedha (fresh DB):
                         // tables + indexes (TelegramSessionStore ke DDL constants).
                         // Purani DB par migration `applyTelegramTopicMigration`
@@ -744,6 +727,60 @@ abstract class SessionDB : RoomDatabase() {
                             "CREATE INDEX IF NOT EXISTS idx_telegram_dm_topic_bindings_user " +
                                 "ON telegram_dm_topic_bindings(profile_name, user_id, chat_id)"
                         )
+                    }
+
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        // Purani DB (FTS banne se pehle wali ya fts5
+                        // bina wale phone par bani) par bhi koshish —
+                        // IF NOT EXISTS hai, isliye har open par sasta.
+                        installFts(db)
+                    }
+
+                    /**
+                     * FTS5 khoj wala hissa — OPTIONAL hai. Kuch phone
+                     * (OriginOS jaise OEM SQLite) me fts5 module hi
+                     * nahi hota: waha CREATE VIRTUAL TABLE
+                     * "no such module: fts5" deta hai. Us haalat me
+                     * FTS table/triggers/CJK index chhod do —
+                     * sessions/messages/history sab aam tables se
+                     * chalte hain aur khoj LIKE se hoti hai
+                     * (SessionManager). FTS ki galti DB khulna ya
+                     * message bhejna kabhi nahi rokegi.
+                     */
+                    private fun installFts(db: SupportSQLiteDatabase) {
+                        try {
+                            // Khoj wali FTS5 table — Room entity nahi, seedhi SQL.
+                            db.execSQL(
+                                "CREATE VIRTUAL TABLE IF NOT EXISTS messagesFts USING fts5(content)"
+                            )
+                            db.execSQL(
+                                "CREATE TRIGGER IF NOT EXISTS messages_fts_ai " +
+                                    "AFTER INSERT ON messages BEGIN " +
+                                    "INSERT INTO messagesFts(rowid, content) VALUES (new.id, new.content); END"
+                            )
+                            db.execSQL(
+                                "CREATE TRIGGER IF NOT EXISTS messages_fts_ad " +
+                                    "AFTER DELETE ON messages BEGIN " +
+                                    "DELETE FROM messagesFts WHERE rowid = old.id; END"
+                            )
+                            db.execSQL(
+                                "CREATE TRIGGER IF NOT EXISTS messages_fts_au " +
+                                    "AFTER UPDATE ON messages BEGIN " +
+                                    "UPDATE messagesFts SET content = new.content WHERE rowid = old.id; END"
+                            )
+                            // CJK-bigram index — Fts5Cjk (pre-tokenization, JNI nahi):
+                            // view + table yahi bante hain; live sync Kotlin code se
+                            // hai (Fts5CjkSync — trigger tokenize nahi kar sakta).
+                            // Khaali DB par index turant serve hota hai; bhari DB
+                            // par ensureSchema markers lagakar backfill karta hai.
+                            db.execSQL(Fts5Cjk.VIEW_SQL)
+                            db.execSQL(Fts5Cjk.TABLE_SQL)
+                            ftsAvailable = true
+                        } catch (e: Exception) {
+                            // fts5 module nahi hai — bina FTS ke chalao.
+                            ftsAvailable = false
+                        }
                     }
                 })
                 .build()

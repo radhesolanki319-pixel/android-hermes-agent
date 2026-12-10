@@ -65,6 +65,9 @@ class HolographicStore(
         val lock = ReentrantLock()
         var refs: Int = 0
         var ready: Boolean = false
+
+        /** Is phone ke SQLite me fts5 module hai ya nahi (initDb probe). */
+        var ftsAvailable: Boolean = false
     }
 
     private val key: String
@@ -118,6 +121,19 @@ class HolographicStore(
     private fun initDb() {
         for (statement in SCHEMA_STATEMENTS) {
             db.execSQL(statement)
+        }
+        // FTS5 hissa OPTIONAL hai — kuch OEM SQLite me fts5
+        // module hi nahi hota. Waha facts/entities/banks aam
+        // tables se chalte hain aur khoj LIKE se hoti hai
+        // (ftsMatchRows). FTS ki galti store khulna kabhi
+        // nahi rokegi.
+        entry.ftsAvailable = try {
+            for (statement in FTS_SCHEMA_STATEMENTS) {
+                db.execSQL(statement)
+            }
+            true
+        } catch (e: Exception) {
+            false
         }
         val columns = HashSet<String>()
         db.rawQuery("PRAGMA table_info(facts)", null).use { cursor ->
@@ -315,6 +331,11 @@ class HolographicStore(
         minTrust: Double,
         limit: Int
     ): List<Pair<FactRecord, Double>> {
+        // fts5 module na ho toh LIKE khoj — wahi shape, rank
+        // sabka -1.0 (retriever use max se normalize karta hai).
+        if (!entry.ftsAvailable) {
+            return likeMatchRows(matchQuery, category, minTrust, limit)
+        }
         val categoryClause = if (category != null) "AND f.category = ? " else ""
         val args = ArrayList<String>()
         args += matchQuery
@@ -331,6 +352,53 @@ class HolographicStore(
                 out += factFromCursor(cursor, includeVector = true) to cursor.getDouble(
                     cursor.getColumnIndexOrThrow("fts_rank_raw")
                 )
+            }
+        }
+        return out
+    }
+
+    /**
+     * LIKE khoj — fts5 module na ho tab ka rasta. MATCH query ke
+     * shabdon (operators/quotes hatakar) me se koi bhi content
+     * ya tags me mile toh fact ummeedvaar hai.
+     */
+    private fun likeMatchRows(
+        matchQuery: String,
+        category: String?,
+        minTrust: Double,
+        limit: Int
+    ): List<Pair<FactRecord, Double>> {
+        val terms = matchQuery.split(Regex("\\s+"))
+            .map { it.trim('"', '*', '(', ')') }
+            .filter { it.isNotEmpty() && it.uppercase() !in setOf("AND", "OR", "NOT") }
+        if (terms.isEmpty() || limit <= 0) return emptyList()
+        val sql = StringBuilder(
+            "SELECT fact_id, content, category, tags, trust_score, " +
+                "retrieval_count, helpful_count, created_at, updated_at, hrr_vector " +
+                "FROM facts WHERE trust_score >= ? "
+        )
+        val args = ArrayList<String>()
+        args += minTrust.toString()
+        if (category != null) {
+            sql.append("AND category = ? ")
+            args += category
+        }
+        sql.append("AND (")
+        terms.forEachIndexed { index, term ->
+            if (index > 0) sql.append(" OR ")
+            val escaped = term
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            sql.append("(content LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\')")
+            args += "%$escaped%"
+            args += "%$escaped%"
+        }
+        sql.append(") ORDER BY trust_score DESC LIMIT ").append(limit)
+        val out = ArrayList<Pair<FactRecord, Double>>()
+        db.rawQuery(sql.toString(), args.toTypedArray()).use { cursor ->
+            while (cursor.moveToNext()) {
+                out += factFromCursor(cursor, includeVector = true) to -1.0
             }
         }
         return out
@@ -609,6 +677,20 @@ class HolographicStore(
             "CREATE INDEX IF NOT EXISTS idx_facts_category ON facts(category)",
             "CREATE INDEX IF NOT EXISTS idx_entities_name  ON entities(name)",
             """
+            CREATE TABLE IF NOT EXISTS memory_banks (
+                bank_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+                bank_name  TEXT NOT NULL UNIQUE,
+                vector     BLOB NOT NULL,
+                dim        INTEGER NOT NULL,
+                fact_count INTEGER DEFAULT 0,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """.trimIndent()
+        )
+
+        /** FTS5 hissa — optional, module na ho toh chhoot jata hai (initDb). */
+        private val FTS_SCHEMA_STATEMENTS = arrayOf(
+            """
             CREATE VIRTUAL TABLE IF NOT EXISTS facts_fts
                 USING fts5(content, tags, content=facts, content_rowid=fact_id)
             """.trimIndent(),
@@ -632,16 +714,6 @@ class HolographicStore(
                     VALUES (new.fact_id, new.content, new.tags);
             END
             """.trimIndent(),
-            """
-            CREATE TABLE IF NOT EXISTS memory_banks (
-                bank_id    INTEGER PRIMARY KEY AUTOINCREMENT,
-                bank_name  TEXT NOT NULL UNIQUE,
-                vector     BLOB NOT NULL,
-                dim        INTEGER NOT NULL,
-                fact_count INTEGER DEFAULT 0,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """.trimIndent()
         )
 
         /** Trust ko [0, 1] me bandho (asal _clamp_trust). */

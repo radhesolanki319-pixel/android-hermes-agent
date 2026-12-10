@@ -90,6 +90,7 @@ import com.hermes.agent.surfaces.HermesTuiBackend
 import com.hermes.agent.surfaces.TuiGatewayDispatcher
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.OpenAiClient
+import com.hermes.agent.providers.OwnerSeed
 import com.hermes.agent.providers.ProviderConfigStore
 import com.hermes.agent.providers.ProviderKeyStore
 import com.hermes.agent.skills.SkillManager
@@ -1570,6 +1571,15 @@ class HermesApp : Application() {
                 previous?.uncaughtException(thread, error)
             }
         } catch (ignored: Throwable) {
+        }
+        // Malik ki personal seed (user order): fresh install par
+        // FreeLLMAPI provider + URL + key + model pehle se lage
+        // milen, taaki pehla chat bina setup chale. Kuch bhi
+        // stored ho toh seed haath nahi lagata (OwnerSeed).
+        try {
+            OwnerSeed.seedIfFresh(providerConfigStore, providerKeyStore)
+        } catch (e: Throwable) {
+            Log.w("HermesApp", "owner seed skipped: ${e.message}")
         }
         // §4 config migration — purani config shaklein naye schema
         // par. Koi gadbad ho toh app rukti NAHI (config apni
