@@ -179,7 +179,7 @@ class ChatActivity : Activity(), SlashAgentOps {
             val crashFile = File(filesDir, "last-crash.txt").takeIf { it.exists() }
                 ?: File(filesDir, "startup-error.txt")
             if (!crashFile.exists()) return
-            val trace = crashFile.readText().take(1200)
+            val trace = crashFile.readText().take(2000)
             crashFile.delete()
             if (trace.isNotBlank()) {
                 addBubble(
@@ -319,8 +319,22 @@ class ChatActivity : Activity(), SlashAgentOps {
                         }
                     }
                 }
-            } catch (e: Exception) {
-                if (finalText == null) finalText = FAIL_LINE
+            } catch (e: Throwable) {
+                // Error bhi yahi rukega — pehle sirf Exception
+                // pakda jata tha, isliye agent bante hi aaya
+                // ExceptionInInitializerError poori app gira gaya.
+                // Wajah bubble me saaf dikhao, app zinda rakho.
+                if (finalText == null) {
+                    finalText = buildString {
+                        append("Jawab nahi aaya — galti: ")
+                        append(e.javaClass.name)
+                        e.message?.let { append(": ").append(it) }
+                        e.cause?.let { cause ->
+                            append("\nCaused by: ").append(cause.javaClass.name)
+                            cause.message?.let { append(": ").append(it) }
+                        }
+                    }
+                }
             }
             val replyText = finalText
                 ?: textSoFar.toString().takeIf { it.isNotBlank() }
@@ -337,12 +351,20 @@ class ChatActivity : Activity(), SlashAgentOps {
     private fun handleSlashCommand(parsed: ParsedSlashCommand) {
         val app = HermesApp.from(this)
         CoroutineScope(Dispatchers.Main).launch {
-            val result = SlashDispatch.dispatch(
-                parsed,
-                this@ChatActivity,
-                agentBusy = sending
-            )
-            addBubble(result.text, fromUser = false)
+            try {
+                val result = SlashDispatch.dispatch(
+                    parsed,
+                    this@ChatActivity,
+                    agentBusy = sending
+                )
+                addBubble(result.text, fromUser = false)
+            } catch (e: Throwable) {
+                addBubble(
+                    "Command nahi chala — galti: ${e.javaClass.name}" +
+                        (e.message?.let { ": $it" } ?: ""),
+                    fromUser = false
+                )
+            }
             scrollToBottom()
         }
     }

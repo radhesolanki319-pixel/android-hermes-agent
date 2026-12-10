@@ -1538,6 +1538,7 @@ class HermesApp : Application() {
                         append(thread.name).append(": ")
                         append(error.javaClass.name).append(": ")
                         append(error.message).append('\n')
+                        appendCauseChain(error)
                         error.stackTrace.take(20).forEach { frame ->
                             append("  at ").append(frame).append('\n')
                         }
@@ -1954,6 +1955,22 @@ class HermesApp : Application() {
          * chat khulte hi wajah bubble me dikhegi, screenshot ke liye.
          * App zinda rehti hai; sirf woh hissa band rehta hai.
          */
+        /**
+         * Galti ki cause chain (5 star tak) — asal wajah aksar
+         * cause me chhupi hoti hai (jaise
+         * ExceptionInInitializerError ke andar ka asal error).
+         */
+        private fun StringBuilder.appendCauseChain(error: Throwable) {
+            var cause = error.cause
+            var depth = 0
+            while (cause != null && depth < 5) {
+                append("Caused by: ").append(cause.javaClass.name)
+                append(": ").append(cause.message).append('\n')
+                cause = cause.cause
+                depth++
+            }
+        }
+
         fun recordStartupError(
             context: android.content.Context,
             where: String,
@@ -1966,6 +1983,7 @@ class HermesApp : Application() {
                     append('[').append(where).append("] ")
                     append(error.javaClass.name).append(": ")
                     append(error.message).append('\n')
+                    appendCauseChain(error)
                     error.stackTrace.take(20).forEach { frame ->
                         append("  at ").append(frame).append('\n')
                     }

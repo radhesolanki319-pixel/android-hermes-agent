@@ -253,34 +253,34 @@ class HermesAgent(
     /** §1 Anthropic-native client — sirf tab chalta hai jab
      * `ResolvedCall.apiMode` anthropic_messages ho; warna har call
      * pehle ki tarah [openAiClient] se hi jati hai. */
-    private val anthropicClient: AnthropicClient = AnthropicClient(),
+    anthropicClientParam: AnthropicClient? = null,
     /** §1 Codex Responses client — sirf tab chalta hai jab
      * `ResolvedCall.apiMode` codex_responses ho; baaki dono
      * raaste pehle jaise hi chalte hain. Native compaction ka
      * per-request gate bhi isi raaste se judta hai
      * ([nativeCompactionSession] — chat-completions par
      * `context_management` kabhi nahi bheja jata). */
-    private val codexResponsesClient: CodexResponsesClient = CodexResponsesClient(),
+    codexResponsesClientParam: CodexResponsesClient? = null,
     /** §1 Gemini native client — sirf tab chalta hai jab
      * `ResolvedCall.apiMode` gemini_native ho (base URL Gemini
      * ki native REST API wala — asal
      * `agent_runtime_helpers._gemini_native_client` ki soch;
      * provider ka api_mode asal me chat_completions hi rehta
      * hai); baaki raaste pehle jaise hi chalte hain. */
-    private val geminiNativeClient: GeminiNativeClient = GeminiNativeClient(),
+    geminiNativeClientParam: GeminiNativeClient? = null,
     /** §1 Bedrock Converse client — sirf tab chalta hai jab
      * `ResolvedCall.apiMode` bedrock_converse ho (provider
      * bedrock ho ya base URL bedrock-runtime host par ho);
      * credentials sirf user ke saved AWS pair / Bedrock API
      * key se, region/guardrail sirf user ke rakhe hue config
      * se — kuch bhi default nahi hota। */
-    private val bedrockClient: BedrockClient = BedrockClient(),
+    bedrockClientParam: BedrockClient? = null,
     /** §1 Vertex client — sirf tab chalta hai jab
      * `ResolvedCall.apiMode` vertex ho; token user ke saved
      * service-account JSON / ready token se call ke samay
      * mint hota hai, project/region sirf user ke config /
      * SA JSON / base URL se। */
-    private val vertexClient: VertexClient = VertexClient(),
+    vertexClientParam: VertexClient? = null,
     /** §1 tool guardrails — `tool_loop_guardrails` config (asal
      * `ToolCallGuardrailConfig.from_mapping` wala roop); na ho toh
      * asal defaults: warnings on, hard stop sirf unattended
@@ -321,6 +321,28 @@ class HermesAgent(
         ignoreUnknownKeys = true
         encodeDefaults = false
         explicitNulls = false
+    }
+
+    // Native clients LAZY hain — agent bante hi NAHI bante.
+    // Pehle yeh constructor defaults the; CodexResponsesClient
+    // ke class init me ExceptionInInitializerError aaya aur
+    // pehla message bhejte hi app gir gayi (chat-completions
+    // raaste ko inki zaroorat hi nahi thi). Ab har client
+    // sirf apne apiMode wale turn par pehli baar banta hai.
+    private val anthropicClient: AnthropicClient by lazy {
+        anthropicClientParam ?: AnthropicClient()
+    }
+    private val codexResponsesClient: CodexResponsesClient by lazy {
+        codexResponsesClientParam ?: CodexResponsesClient()
+    }
+    private val geminiNativeClient: GeminiNativeClient by lazy {
+        geminiNativeClientParam ?: GeminiNativeClient()
+    }
+    private val bedrockClient: BedrockClient by lazy {
+        bedrockClientParam ?: BedrockClient()
+    }
+    private val vertexClient: VertexClient by lazy {
+        vertexClientParam ?: VertexClient()
     }
 
     init {
