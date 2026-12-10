@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- computer_use (§6) ke Android roop ki accessibility config.
+     canRetrieveWindowContent = UI tree padhna, canPerformGestures =
+     tap/swipe/drag, canTakeScreenshot = accessibility screenshot.
+     Yeh file tabhi kaam karegi jab AndroidManifest me
+     HermesAccessibilityService ki ghoshna ke saath is par
+     android.accessibilityservice meta-data judega (wiring baaki). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAllMask"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="100" />
