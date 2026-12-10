@@ -1,0 +1,1 @@
+Nous Portal token missing oauth_contract_version claim (contract says it should be 1); proceeding anyway.
