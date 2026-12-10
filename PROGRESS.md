@@ -5,6 +5,16 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-10 ~14:03 IST)
+
+- **Is run — watchdog RESTART + parity 205/205 dobara verify + dark-mode flip abhi bhi uncommitted (koi flip nahi):**
+  PARITY_LIST ginati ab bhi **✅ 205, 🔨 0, 🚫 0 — KUL 205** (sakht line-ginati se jaancha: `^- ✅/🔨/🚫` = 206/1/1 minus 3 legend lines; section-footer yog 205; final table KUL row 205/205/0/0; dono copies ek jaisi, diff saaf). ⚠️ Saada `grep -c ✅` 224 deta hai — footer lines (`Ilaaka ginati: ... ✅ X, 🔨 0, 🚫 0`) me teeno nishan hote hain; sahi ginati sirf sakht pattern se.
+  - **Watchdog — VM restart NAHI (uptime 9:50, boot ~22:44 UTC — 14th restart hi):** mission loop **MARA mila** — `ps` me koi run-claude/claude process nahi, aakhri ROUND START 08:07:46 UTC ke baad koi ROUND END nahi, log 08:07 UTC par ruka (pichhla round 08:07:31 UTC par khatm hua, agla 08:07:46 UTC se shuru hokar bina ROUND END dam tod gaya — aaj 5th baar yahi pattern). **Dobara chalaya** (`setsid nohup bash run-claude-mission.sh`, bash **121192** / claude **121194**, ROUND START **08:34:51 UTC** — alag exec se `ps` dekh kar zinda confirm). 17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **DARK MODE — flip abhi bhi UNCOMMITTED (loop ke marne se pehle commit nahi hua):** meri read-only jaanch (loop ki files ko haath nahi lagaya): manifest line 44 `android:theme="@style/HermesDark"`; teeno activities me `HermesTheme.applyTo` (ChatActivity:71, MainActivity:32, PersonaSettingsActivity:70); `addBubble` me `bubbleBackground/TextColor` (ChatActivity:455/459); ChatActivity me koi halka rang (`#D6E9FF`/`#ECECEC`) nahi bacha; themes.xml me `HermesDark` + "WIRING HO GAYA" comment. **Dobara chala loop is round me commit karega** — mera commit sirf PROGRESS.md hai; agla run uske commit ki CI green dekh kar confirm karega.
+  - **KADAM 9 — abhi bhi WAITING_USER:** `HERMES_TEST_REPORT.md` maujood hai, saare 6 test PENDING — phone par test + Settings me user ki khud ki key (key kabhi chat me nahi; koi default provider/model/key nahi). Dark-mode wiring commit hote hi baaki hai: aakhri APK (GitHub Actions release build, CI green) + phone par Kadam 9 ke test. Aakhri report + APK tabhi.
+  - **CI:** HEAD 7cfae903 ki run **48502719291 SUCCESS** (`gh run list` se verify). Is run ka PROGRESS-only commit bhi CI se guzrega (markdown-only badlav).
+  - User ko koi update nahi bheji (silence order — sirf 205 + Kadam 9 + APK par aakhri report).
+
 ## Haal (2026-12-10 ~13:33 IST)
 
 - **Is run — watchdog RESTART + dark-mode flip loop ki tree me verify (parity 205/205 pehle se poori, koi flip nahi):**
