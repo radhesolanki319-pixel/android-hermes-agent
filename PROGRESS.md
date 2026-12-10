@@ -5,6 +5,16 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-10 ~14:33 IST)
+
+- **Is run — watchdog RESTART (VM 15th restart ki wajah se loop mara) + parity 205/205 dobara verify + dark-mode flip abhi bhi uncommitted (koi flip nahi):**
+  PARITY_LIST ginati ab bhi **✅ 205, 🔨 0, 🚫 0 — KUL 205** (sakht line-ginati se jaancha: `^- ✅/🔨/🚫` = 206/1/1 minus 3 legend lines; dono copies ek jaisi, diff saaf).
+  - **Watchdog — VM RESTART HUA (15th):** boot **2026-12-10 08:43:14 UTC** (uptime ~21 min) — isiliye 08:34:51 UTC wala round (bash 121192 / claude 121194) bina ROUND END mara; log 08:34 UTC par ruka, `ps` me koi run-claude process nahi tha. **Dobara chalaya** (`setsid nohup bash run-claude-mission.sh`, bash **3879** / claude **3893**, ROUND START **09:04:03 UTC** — alag exec se `ps` dekh kar zinda confirm). 17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **DARK MODE — flip abhi bhi UNCOMMITTED (VM restart se pehle commit nahi hua):** loop ki tree me wahi modified files hain (AndroidManifest.xml, ChatActivity.kt, MainActivity.kt, PersonaSettingsActivity.kt, themes.xml + voice/WakeWord.kt D + providers rewrite untracked). **Meri read-only jaanch — in files ko haath nahi lagaya:** dobara chala loop is round me commit karega — mera commit sirf PROGRESS.md hai; agla run uske commit ki CI green dekh kar confirm karega.
+  - **KADAM 9 — abhi bhi WAITING_USER:** `HERMES_TEST_REPORT.md` maujood hai, saare 6 test PENDING — phone par test + Settings me user ki khud ki key (key kabhi chat me nahi; koi default provider/model/key nahi). Dark-mode wiring commit hote hi baaki hai: aakhri APK (GitHub Actions release build, CI green) + phone par Kadam 9 ke test. Aakhri report + APK tabhi.
+  - **CI:** HEAD 09179062 ki run **48506638072 SUCCESS** (`gh run list` se verify). Is run ka PROGRESS-only commit bhi CI se guzrega (markdown-only badlav).
+  - User ko koi update nahi bheji (silence order — sirf 205 + Kadam 9 + APK par aakhri report).
+
 ## Haal (2026-12-10 ~14:03 IST)
 
 - **Is run — watchdog RESTART + parity 205/205 dobara verify + dark-mode flip abhi bhi uncommitted (koi flip nahi):**
