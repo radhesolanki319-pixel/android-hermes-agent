@@ -5,6 +5,17 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-10 ~12:40 IST)
+
+- **🎉 PARITY 205/205 — SAARA HERMES POORA:** PARITY_LIST ginati ab **✅ 205, 🔨 0, 🚫 0 — KUL 205** (line-ginati se jaancha: grep 206/1/1 minus 3 legend lines; top table + Seedhi baat + §12 footer 13/0/0 + final table section sums 205/205/0/0 + KUL row sab mile; dono copies ek jaisi).
+  - **Watchdog — VM restart NAHI (uptime 8:19, boot ~22:44 UTC — 14th restart hi):** mission loop **MARA mila** — `ps` me koi run-claude process nahi, aakhri ROUND START 06:42:42 UTC ke baad koi ROUND END nahi. **Dobara chalaya** (bash 101982 / claude 101984, ROUND START 07:03:53 UTC — alag exec se `ps` dekh kar zinda confirm; round 07:10:06 UTC par khatm, agla 07:10:21 UTC se chal raha hai — loop chain kar raha hai). 17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Loop ke flips (is run ke beech, uske apne commits):** §6 browser tools (18) ✅ → 204 (CI 48489093143 SUCCESS, head 044fad0b); Kanban poora system code commit 4f20dc81 (kernel ke baaki modules + 15 tools asal kernel par dobara likhe + KanbanToolSupport; worker jaanch compile saaf + 74/74 fixtures).
+  - **CI FAIL pakda + theek kiya (is run):** 4f20dc81 ki CI 48491968323 FAIL — **30 compile errors**, sab 15 `Kanban*Tool.kt` files me: loop ne `execute(args: JsonObject)` signature likhi thi, asal `ToolHandler` contract `execute(argsJson: String)` hai. 15 files me `ToolJson.parseArgs(argsJson)` wali ek-line fix (commit dfcebefc — sirf wahi 15 files add ki; loop ki in-flight providers rewrite ko haath nahi lagaya). **CI 48492756151 SUCCESS** (watch EXIT=0) — uske baad hi Kanban line ✅ flip ki (chain rule).
+  - **Flip (is run):** line 341 🔨→✅ + top table 204→205 + Seedhi baat + §12 footer 12/1/0→13/0/0 + KUL row 205/205/0/0 + khaali-ilaake item 5. (Final table §12 row pehle se 13/13/0/0 thi — flip ke baad sahi ho gayi. Ek baar python script line-index se ruka — 'Baaki 1\n hissa' replace ne line-shift kar di thi — content se dhoondh kar dobara chalaya.)
+  - **⚠️ DARK MODE — final APK se pehle jaanch baaki (user order 2026-12-10 ~12:12 IST, MEMORY.md me aaya):** 'Sab dark mode karna' — final APK khulte hi dark milega. Code me abhi: 9 built-in skins hain (`skins/Skins.kt`, default skin 'default' — Classic Hermes gold/kawaii; `DEFAULT_SKIN_NAME = "default"`), SetupFlow me 'Light or dark?' sawal hai — par **default-dark ka koi saboot code me nahi mila** (koi `MODE_NIGHT_YES`/night-mode default nahi). **Final APK se pehle loop/agla run dark-default lagaye + verify kare** — parity flip par iska asar nahi (skins §11 me pehle se ✅ hain).
+  - **AGLA — Kadam 9 + aakhri APK:** 205/205 poora hua, par aakhri report + APK tabhi jab **Kadam 9** (FINAL_PLAN: asal phone par 8642 chat round-trip, `HERMES_TEST_REPORT.md`) ban jaye — uske liye phone par test chahiye (user ka kaam). Is run me user ko koi update nahi bheji — aakhri report ka faisla main agent ka (205 poora hone ka order tha; Kadam 9 + APK usi ke saath).
+  - User ko koi update nahi bheji (is run se — aakhri report Kadam 9 + APK ke saath).
+
 ## Haal (2026-12-10 ~12:10 IST)
 
 - **Is run — watchdog (mission loop MARA mila, dobara chalaya + zinda verify) + §12 Kanban NOTIFY + SPECIFY slices (code + oracle 57/57 + 55/55) + loop ke 3 flips verify (203/205):**

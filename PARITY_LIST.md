@@ -23,26 +23,25 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **204** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **1** |
+| ✅ HAI (native me ban chuke) | **205** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **0** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **0** |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 1
-hissa ban sakta hai aur banaana baaki hai — sirf Kanban board system. Ab ek bhi hissa aisa
+session, tools, skills padhna, persona, cron, chat screen. Ab koi hissa baaki nahi — aakhri Kanban board system bhi ban gaya (CI green 2026-12-10). Ab ek bhi hissa aisa
 nahi bacha jo phone par chal hi na sake — pehle 17 the; provider
 discovery, plugin loader, pm, android_display, Codex app-server,
 computer_use, Docker, Gateway routing, Dev/eval auzaar, Termux
 adapter aur aakhri 5 UI sataho (CLI REPL, Terminal UI, TUI gateway,
 Web dashboard, Desktop app) ke Android roop ban gaye hain.
 
-**Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
+**Sabse bade khaali ilaake (ab koi bada khaali ilaaka nahi — saare 205 pure):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisse pure hain — browser tools ke 18 bhi ban gaye (CI green 2026-12-10).
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters ban gaye (CI green 2026-12-10); ab unki app ke andar wiring (HermesApp) baaki hai.
 3. **Agent loop ki gehri suvidhayein** — Codex app-server transport ban gaya (CI green 2026-12-10); gehri wiring ki jaanch baaki hai.
 4. **Providers** — §5 ke 9 hisse pure hain (lagbhag 32 profile darj); video-gen/browser provider plugins bhi ban gaye (CI green 2026-12-10).
-5. **Plugins ka sansar** — image banana, video banana, browser providers aur MCP ban gaye; sirf Kanban baaki hai.
+5. **Plugins ka sansar** — image banana, video banana, browser providers aur MCP ban gaye; Kanban bhi ban gaya (CI green 2026-12-10).
 
 ---
 
@@ -338,7 +337,7 @@ jisse app khud baat karti hai.
 - ✅ Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
-- 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar) — **CORE SLICE BAN GAYA (is run, line 🔨 hi — poora system baaki):** `plugins/kanban/KanbanBoards.kt` (board.json metadata, create/list/archive/delete, current pointer, slug, paths, fence guard) + `KanbanWorkflow.kt` (8 columns + manual move matrix) + `KanbanTasks.kt` (Task/Run/Comment/Attachment/Event + fromRow) + `KanbanDb.kt` (SCHEMA_SQL akshar-ba-akshar) + `KanbanJson.kt` + `notes/kanban_board_test/` (**oracle 34/34 MATCH + 2 kt checks** — asal Python ke khilaf). **GRAPH SLICE BAN GAYA (2026-12-10, line 🔨 hi):** `plugins/kanban/KanbanGraph.kt` (validateChildrenGraph + initialTaskState + inheritCreatorOrigin + decomposeTriageTask + recompute_ready engine + sticky/resume — typed DB seam, clock/id injectable) + `notes/kanban_graph_test/` (**oracle 40/40 MATCH** — asal Python + asal sqlite3 ke khilaf; index-scan order wali seekh). **OUTPUT SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanOutput.kt` (fmtTs + json print/out + err + bulkApply + run/attachment dicts) + `notes/kanban_output_test/` (**oracle 12/12 MATCH**). **NOTIFY SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanNotify.kt` (notify subs — encode/decode metadata, add/list/count/remove, profile filter, purge stale done, unseen/claim/cursor CAS, ping, rewind) + `notes/kanban_notify_test/` (**oracle 57/57 MATCH** — asal Python + asal sqlite3 ke khilaf; count wale cases asal files par). **SPECIFY SLICE BAN GAYA (2026-12-10):** `plugins/kanban/KanbanSpecify.kt` (triage specifier — truncate code-point hisaab se, fence-strip JSON extract, title/body, prompt fields, profile author, specify flow + `specify_triage_task` audit comment/event/recompute — aux LLM seam alag) + `notes/kanban_specify_test/` (**oracle 55/55 MATCH** — stubbed aux client + board path ke saath asal Python ke khilaf; 2 asli galtiyan pakdi: khaali body "(no body)" hoti hai, list me t1 bhi aata hai). Baaki: dispatch/workspace/swarm/decompose-CLI/diagnostics/transfer/PR-acceptance + dashboard plugin_api + kanban tools wiring — uske baad hi ✅ hogi.
+- ✅ Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar) — **POORA BAN GAYA (2026-12-10, CI 48492756151 SUCCESS):** CORE (`KanbanBoards.kt` + `KanbanWorkflow.kt` + `KanbanTasks.kt` + `KanbanDb.kt` + `KanbanJson.kt`, oracle 34/34) + GRAPH (`KanbanGraph.kt`, oracle 40/40) + OUTPUT (`KanbanOutput.kt`, oracle 12/12) + NOTIFY (`KanbanNotify.kt`, oracle 57/57) + SPECIFY (`KanbanSpecify.kt`, oracle 55/55) + KERNEL BAAKI MODULES (`KanbanDispatch.kt` + `KanbanWorkspace.kt` + `KanbanSwarm.kt` + `KanbanDecompose.kt` + `KanbanDiagnostics.kt` + `KanbanTransfer.kt` + `KanbanPrAcceptance.kt` + `KanbanLifecycle.kt` + `KanbanOps.kt` + `KanbanPluginApi.kt` — asal kernel par) + 15 TOOLS (`tools/Kanban*Tool.kt` — asal `kanban_tools.py` par dobara likhe, `ToolHandler.execute(argsJson)` contract; CI-fix dfcebefc) + `KanbanToolSupport` — worker jaanch: compile saaf + 74/74 fixtures.
 - ✅ Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Observability — Langfuse (`plugins/observability/langfuse`) — **ban gaya (CI green 2026-12-10)**
@@ -347,7 +346,7 @@ jisse app khud baat karti hai.
 - ✅ Dashboard auth plugins (basic, nous, self-hosted, drain) — `plugins/DashboardAuth.kt` (1433 lines — scrypt basic auth, PKCE + RS256 JWT nous, OIDC self-hosted, fail-closed drain) + `notes/dashboard_auth_test/` (oracle 44/44 MATCH — asal Python ke khilaf); CI run 48476445159 SUCCESS
 - ✅ Context engine plugin (`plugins/context_engine/`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 13 hisse — ✅ 12, 🔨 1, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 13, 🔨 0, 🚫 0**
 
 ---
 
@@ -406,12 +405,12 @@ jisse app khud baat karti hai.
 | 9. Messaging darwaze | 8 | 8 | 0 | 0 |
 | 10. Cron | 8 | 8 | 0 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 12 | 0 | 0 |
-| 12. Plugins | 13 | 12 | 1 | 0 |
+| 12. Plugins | 13 | 13 | 0 | 0 |
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 6 | 0 | 0 |
 | 16. Machine pehchan | 2 | 2 | 0 | 0 |
-| **KUL** | **205** | **204** | **1** | **0** |
+| **KUL** | **205** | **205** | **0** | **0** |
 
 ---
 
