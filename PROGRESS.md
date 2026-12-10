@@ -2594,3 +2594,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **20:03 ke baad ki nayi halat:** SEND CRASH FIX commit cb0ac8db (20:03 IST — 5 native clients by lazy, ChatActivity catch(Throwable) + error bubble, crash recorder cause chain) aur uska APK ~/workspace/hermes-final/HermesAgent-sendfix.apk (43,917,393 bytes, 20:09 IST) taiyaar hai. Kai files me uncommitted badlav chal rahe hain — main agent ka chal raha kaam hai, watchdog ne use nahi chheda.
 - **WAITING_USER (akela bacha kaam):** user sendfix APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
+
+## 2026-12-10 ~21:03 IST — cron watchdog: mission pura, antigravity-fullfix APK taiyaar, phone test WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~5 min — ek aur restart); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi jis par loop kaam kare.
+- **20:33 ke baad ki nayi halat:** ANTIGRAVITY FULL FIX commit ebbd5377 (20:36 IST — Android ICU regex asal wajah: UNICODE_CHARACTER_CLASS + unescaped } patterns static init me ExceptionInInitializerError; sab fix + lazy OkHttpClients + Throwable guards + pakki signing chaabi) aur uska APK ~/workspace/hermes-final/HermesAgent-antigravity-fullfix.apk (43,926,317 bytes, 20:44 IST) taiyaar hai. Koi uncommitted tracked badlav nahi.
+- **WAITING_USER (akela bacha kaam):** user fullfix APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
