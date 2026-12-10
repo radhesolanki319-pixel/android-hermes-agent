@@ -1,5 +1,6 @@
 package com.hermes.agent.tools
 
+import com.hermes.agent.HermesApp
 import com.hermes.agent.memory.EgressRedaction
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -278,6 +279,17 @@ interface MessagingAdapter {
 /** Live adapter lookup — asal `_live_adapter` ka seam (gateway runner se; standalone me null). */
 fun interface LiveAdapterLookup {
     fun adapter(platformName: String): MessagingAdapter?
+}
+
+/** Registry for messaging adapters — wired by HermesApp. */
+class MessagingAdapterRegistry(private val app: HermesApp) {
+    private val adapters = mutableMapOf<String, MessagingAdapter>()
+
+    fun register(platform: String, adapter: MessagingAdapter) {
+        adapters[platform.lowercase()] = adapter
+    }
+
+    fun get(platform: String): MessagingAdapter? = adapters[platform.lowercase()]
 }
 
 /** Plugin standalone sender seam — asal `PlatformEntry.standalone_sender_fn`. */

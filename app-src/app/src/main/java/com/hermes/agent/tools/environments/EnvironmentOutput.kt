@@ -207,7 +207,7 @@ fun newOutputCollector(
         if (home != null) {
             val spillDir = File(home, "cache/terminal-output")
             val pid = try {
-                java.lang.ProcessHandle.current().pid()
+                android.os.Process.myPid().toLong()
             } catch (_: Exception) {
                 0L
             }
@@ -309,7 +309,10 @@ class PopenProcessHandle(
         get() = if (proc.isAlive) null else proc.exitValue()
     override val pid: Long?
         get() = try {
-            proc.pid()
+            // Process.pid() compile-time par Android ke stub me nahi milta,
+            // isliye reflection se — API 26+ runtime par maujood hai
+            // (ProcessRegistry.kt wala established pattern).
+            Process::class.java.getMethod("pid").invoke(proc) as? Long
         } catch (_: Exception) {
             null
         }

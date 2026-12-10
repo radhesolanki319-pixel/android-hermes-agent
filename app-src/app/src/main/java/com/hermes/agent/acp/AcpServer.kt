@@ -309,13 +309,14 @@ class AcpServer(
                 throw AcpRequestError(AcpJsonRpc.INTERNAL_ERROR, e.message ?: "Could not create session")
             }
         }
-        attachSessionMcp(state, mcpServers)
-        replaySessionHistory(state)
+        val session = state ?: throw AcpRequestError(AcpJsonRpc.INTERNAL_ERROR, "Could not create session")
+        attachSessionMcp(session, mcpServers)
+        replaySessionHistory(session)
         return buildJsonObject {
-            put("sessionId", JsonPrimitive(state.sessionId))
-            put("models", buildModelState(state))
-            put("modes", buildModeState(state))
-            sessionProvenanceMeta(state)?.let { put("_meta", it) }
+            put("sessionId", JsonPrimitive(session.sessionId))
+            put("models", buildModelState(session))
+            put("modes", buildModeState(session))
+            sessionProvenanceMeta(session)?.let { put("_meta", it) }
         }
     }
 

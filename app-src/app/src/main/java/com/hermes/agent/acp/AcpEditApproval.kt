@@ -291,9 +291,10 @@ object AcpEditApproval {
         }
 
         suspend fun requestAsync(proposal: EditProposal): Boolean {
-            if (autoApproveGetter != null) {
+            val getter = autoApproveGetter
+            if (getter != null) {
                 try {
-                    val (policy, cwd) = autoApproveGetter()
+                    val (policy, cwd) = getter()
                     if (shouldAutoApproveEdit(proposal, policy, cwd)) return true
                 } catch (e: Exception) {
                     // Policy check fail = poochho, auto-allow nahi.

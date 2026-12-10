@@ -54,7 +54,7 @@ fun syncBackTempPrefix(): String = "$SYNC_BACK_TEMP_PREFIX${currentProcessId()}-
 
 fun currentProcessId(): Long {
     return try {
-        java.lang.ProcessHandle.current().pid()
+        android.os.Process.myPid().toLong()
     } catch (_: Exception) {
         0L
     }
@@ -395,7 +395,7 @@ class FileSyncManager(
 
     private fun push(toUpload: List<Pair<String, String>>, toDelete: List<String>) {
         if (toUpload.isNotEmpty() && bulkUploadFn != null) {
-            bulkUploadFn(toUpload)
+            bulkUploadFn?.invoke(toUpload)
         } else {
             for ((hostPath, remotePath) in toUpload) {
                 uploadFn(hostPath, remotePath)

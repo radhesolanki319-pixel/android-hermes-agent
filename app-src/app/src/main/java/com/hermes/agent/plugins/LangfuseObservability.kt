@@ -280,19 +280,6 @@ private fun firstJsonValueEnd(input: String): Int? {
     return null
 }
 
-/** JsonElement -> plain Kotlin Any? (Map/List/String/Number/Boolean/null). */
-fun jsonToAny(el: JsonElement): Any? = when (el) {
-    is JsonNull -> null
-    is JsonPrimitive -> when {
-        el.isString -> el.content
-        el.content == "true" -> true
-        el.content == "false" -> false
-        else -> el.content.toLongOrNull() ?: el.content.toDoubleOrNull() ?: el.content
-    }
-    is JsonArray -> el.map { jsonToAny(it) }
-    is JsonObject -> el.entries.associate { (k, v) -> k to jsonToAny(v) }
-}
-
 /** Python falsy check (`not value.get("error")`) jaisa. */
 private fun isFalsy(v: Any?): Boolean = when (v) {
     null, false, "", 0, 0L, 0.0 -> true

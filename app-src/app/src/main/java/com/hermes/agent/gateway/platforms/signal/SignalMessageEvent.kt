@@ -358,7 +358,7 @@ fun parseSignalEnvelope(envelope: JsonObject, ctx: SignalParseContext): SignalEn
     val groupInfo = dataMessage["groupInfo"] as? JsonObject
     val groupId = groupInfo?.get("groupId")?.jsonPrimitive?.contentOrNull
     val isGroup = !groupId.isNullOrEmpty()
-    if (isGroup && !isSignalGroupAllowed(groupId, config.groupAllowFrom)) {
+    if (isGroup && !isSignalGroupAllowed(groupId.orEmpty(), config.groupAllowFrom)) {
         return SignalEnvelopeOutcome.Ignored("group not allowed")
     }
     val chatId = if (isGroup) "group:$groupId" else sender

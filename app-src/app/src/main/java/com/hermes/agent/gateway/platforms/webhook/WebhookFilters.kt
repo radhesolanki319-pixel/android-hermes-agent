@@ -50,7 +50,7 @@ fun stringifyFilterValue(value: Any?): String = when (value) {
     WebhookFilterMissing -> ""
     null -> "null"
     is JsonObject, is JsonArray ->
-        PlatformJson.encodeToString(JsonElement.serializer(), value)
+        PlatformJson.encodeToString(JsonElement.serializer(), value as JsonElement)
     is JsonPrimitive -> value.contentOrNull ?: value.toString()
     else -> value.toString()
 }
