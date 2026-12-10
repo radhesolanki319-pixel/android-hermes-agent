@@ -30,19 +30,20 @@ line me) — waha asli ginati line me likhi hai.
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
 session, tools, skills padhna, persona, cron, chat screen. Baaki 2
-hisse ban sakte hain aur banaane baaki hain. Sirf 9 hisse aise hain
+hisse ban sakte hain aur banaane baaki hain. Sirf 6 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
 the; provider discovery, plugin loader, pm, android_display,
-Codex app-server, computer_use, Docker aur Gateway routing ke
-Android roop ban gaye hain — §5, §12, §15, §11, §1, §6, §2.)
+Codex app-server, computer_use, Docker, Gateway routing aur
+Dev/eval auzaar ke Android roop ban gaye hain — §5, §12, §15, §11,
+§1, §6, §2.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 54 ban chuke hain (browser tools ke 18 baaki hain).
+1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 56 ban chuke hain (browser tools ke 18 baaki hain).
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters ban gaye (CI green 2026-12-10); ab unki app ke andar wiring (HermesApp) baaki hai.
 3. **Agent loop ki gehri suvidhayein** — Codex app-server transport ban gaya (CI green 2026-12-10); gehri wiring ki jaanch baaki hai.
-4. **Providers** — §5 ke 9 hisse pure hain (lagbhag 32 profile darj); video-gen/browser provider plugins abhi 🔨 me hain.
-5. **Plugins ka sansar** — image banana aur MCP ban gaye; video banana, Kanban, browser providers baaki hain.
+4. **Providers** — §5 ke 9 hisse pure hain (lagbhag 32 profile darj); video-gen/browser provider plugins bhi ban gaye (CI green 2026-12-10).
+5. **Plugins ka sansar** — image banana, video banana, browser providers aur MCP ban gaye; Kanban aur browser tools baaki hain.
 
 ---
 
@@ -231,7 +232,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 53, 🔨 2, 🚫 2**
+**Ilaaka ginati: 57 hisse — ✅ 56, 🔨 1, 🚫 0**
 
 ---
 
@@ -324,7 +325,7 @@ jisse app khud baat karti hai.
 - ✅ Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 12 hisse — ✅ 8, 🔨 0, 🚫 4**
+**Ilaaka ginati: 12 hisse — ✅ 7, 🔨 0, 🚫 5**
 
 > Note: upar TTS providers ko ek alag line di hai, isliye is
 > ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
@@ -400,18 +401,18 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 54 | 1 | 2 |
+| 6. Tools | 57 | 56 | 1 | 0 |
 | 7. Skills | 12 | 12 | 0 | 0 |
 | 8. Gateway/API server | 14 | 14 | 0 | 0 |
 | 9. Messaging darwaze | 8 | 8 | 0 | 0 |
 | 10. Cron | 8 | 8 | 0 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 7 | 0 | 5 |
-| 12. Plugins | 13 | 10 | 3 | 0 |
+| 12. Plugins | 13 | 12 | 1 | 0 |
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
-| 15. Dev/sahayak | 6 | 5 | 0 | 1 |
+| 15. Dev/sahayak | 6 | 6 | 0 | 0 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **192** | **4** | **9** |
+| **KUL** | **205** | **197** | **2** | **6** |
 
 ---
 
