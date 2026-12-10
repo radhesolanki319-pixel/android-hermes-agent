@@ -33,16 +33,22 @@ import java.io.File
  * - File sirf sandbox ke andar (`agent-files/...` — jaise TTS se
  *   bani audio, ya camera/recording se aayi file); 25 MB cap
  *   (OpenAI upload seema; asal me bhi provider-scoped cap hai).
- * - `provider="local"` par saaf galti — local whisper /
- *   whisper.cpp Android app me nahi hain (koi native binary nahi).
- *   Streaming transcription bhi is tool me nahi hai — poori file ek
- *   baar me bheji jati hai, jawab ek saath aata hai.
+ *   Local raaste par upload cap nahi lagta (asal me bhi local
+ *   provider cap se mukt hai).
+ * - `provider="local"`: [LocalSttEngine] seam laga ho aur
+ *   uplabdh ho (whisper.cpp binary + model rakhe hon) to file
+ *   on-device transcribe hoti hai; warna saaf galti — binary
+ *   app ke saath bundled nahi hai, aur chup chaap cloud par
+ *   nahi gira jata. Live streaming is file tool me nahi hai —
+ *   woh `TranscriptionStreaming.kt` me hai (voice surfaces ke
+ *   liye); yahan poori file ek baar me jati hai.
  */
 class TranscribeAudioTool(
     private val openAiClient: OpenAiClient,
     private val providerKeyStore: ProviderKeyStore,
     private val providerConfigStore: ProviderConfigStore,
-    private val fileRoot: File
+    private val fileRoot: File,
+    private val localEngine: LocalSttEngine? = null
 ) : ToolHandler {
 
     override val name: String = "transcribe_audio"
@@ -53,8 +59,9 @@ class TranscribeAudioTool(
         "Transcribe an audio file to text using the selected provider's speech-to-text " +
             "model (OpenAI-compatible /audio/transcriptions). The audio file must be inside " +
             "the agent-files sandbox (max 25 MB). 'model' is required (e.g. 'whisper-1') — " +
-            "there is no default model. Local transcription (whisper.cpp / faster-whisper) " +
-            "is NOT available on Android; provider='local' is refused with a clear error."
+            "there is no default model. provider='local' transcribes on-device only when a " +
+            "whisper.cpp binary + model have been placed in the app files; no binary is " +
+            "bundled, so 'local' otherwise fails with a clear unavailable error."
 
     override val schemaJson: String = """
         {
@@ -104,11 +111,44 @@ class TranscribeAudioTool(
         val providerArg = with(ToolJson) { args.string("provider") }
             ?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
         if (providerArg == "local") {
-            return@withContext ToolJson.error(
-                "transcribe_audio: local transcription Android par nahi hai — faster-whisper / " +
-                    "whisper.cpp ke liye koi on-device binary nahi hai. Cloud model do " +
-                    "(provider + model, jaise whisper-1)"
-            )
+            val engine = localEngine
+            if (engine == null || !engine.isAvailable()) {
+                val reason = (engine as? WhisperCppSttEngine)?.unavailableReason()
+                    ?: "faster-whisper / whisper.cpp ke liye koi on-device binary nahi hai"
+                return@withContext ToolJson.error(
+                    "transcribe_audio: local transcription uplabdh nahi hai — $reason. " +
+                        "Cloud model do (provider + model, jaise whisper-1)"
+                )
+            }
+            val localFile = FileSandbox.resolve(fileRoot, filePath)
+                ?: return@withContext ToolJson.error(
+                    "transcribe_audio: file sandbox ke bahar hai — sirf agent-files ke andar ki file chalegi"
+                )
+            if (!localFile.exists() || !localFile.isFile) {
+                return@withContext ToolJson.error(
+                    "transcribe_audio: file '$filePath' nahi mili"
+                )
+            }
+            val localStartedMs = System.currentTimeMillis()
+            val localResult = engine.transcribe(localFile, model, language, prompt = null)
+            if (!localResult.success) {
+                return@withContext ToolJson.error(
+                    "transcribe_audio fail (local): ${localResult.error ?: "anjaan galti"}"
+                )
+            }
+            val localText = localResult.transcript.trim()
+            if (localText.isBlank()) {
+                return@withContext ToolJson.error(
+                    "transcribe_audio: local engine ne khaali text diya"
+                )
+            }
+            return@withContext ToolJson.ok {
+                put("text", localText)
+                put("model", normalizeLocalSttModel(model))
+                put("provider", localResult.provider)
+                put("file", filePath)
+                put("latency_ms", System.currentTimeMillis() - localStartedMs)
+            }
         }
         val providerId = providerArg ?: providerConfigStore.getSelectedProviderId()
             ?: return@withContext ToolJson.error(
