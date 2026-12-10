@@ -23,9 +23,9 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **194** |
+| ✅ HAI (native me ban chuke) | **195** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **2** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **9** (lagbhag 4%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **8** (lagbhag 4%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -198,7 +198,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - ✅ Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker — `tools/YuanbaoTools.kt` + `tools/YuanbaoStickers.kt` (59-sticker catalogue + fuzzy search, asal `gateway/platforms/yuanbao_sticker.py` jaisa) + `tools/YuanbaoMediaTags.kt` (media-tag extract/filter/validate, asal `gateway/platforms/base.py` jaisa) + HermesApp wiring + `notes/yuanbao_test/` (oracle 55/55 CASE MATCH + 8 kt checks — MATCH); CI 48315998902 SUCCESS — ⚠️ FOLLOW-UP: transport (§9 Yuanbao gateway adapter, WebSocket + protobuf) baaki hai; tools `isAvailable()` se chhupe rehte hain jab tak adapter set na ho
 - ✅ `x_search` (X/Twitter khoj, xAI se) — `tools/XSearchTool.kt` (asal `x_search_tool.py` ka port — X Responses API, filters/citations/degraded, retries; oracle 45/45 + 11 kt checks, is run me dobara chalaya — MATCH; HermesApp wiring; CI run 48299539621 SUCCESS)
 - ✅ MCP tools (bahari MCP servers ke auzaar — §13) — **ban gaya (CI green 2026-12-10)**
-- 🚫 `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi
+- ✅ `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi — **ban gaya (CI green 2026-12-10)**
 - 🚫 Setup/tour/tip wale GUI tools (setup_choose, start_chat, show_tip) — wajah: desktop GUI ke onboarding auzaar hain; phone app me yeh kaam app ke apne UI se hoga, tool ke roop me inka astitva nahi banta
 - ✅ Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`) — `tools/ToolSearch.kt` + `tools/EnglishStemmer.kt` (Snowball Porter2 stemmer, asal jaisa; catalog + BM25 ranking + listing budget + deferrable dispatch + tool_call bridge; oracle `notes/tool_search_test/` 396/396 CASE + 3 kt checks — MATCH)
 - ✅ Checkpoint manager (file badlav ke checkpoint, galti par undo — `tools/checkpoint_*.py`) — `tools/CheckpointManager.kt` (file-copy snapshot store, safe-restore ledger, CheckpointTool + FileTools/HermesAgent/HermesApp wiring) + `notes/checkpoint_blueprint_test/` (42/42 checks, is run me dobara chalaya — ALL-CHECKS-PASSED); CI run 48301203834 SUCCESS
@@ -324,7 +324,7 @@ jisse app khud baat karti hai.
 - ✅ Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 12 hisse — ✅ 7, 🔨 0, 🚫 5**
+**Ilaaka ginati: 12 hisse — ✅ 8, 🔨 0, 🚫 4**
 
 > Note: upar TTS providers ko ek alag line di hai, isliye is
 > ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
