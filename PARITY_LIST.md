@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **179** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **11** |
+| ✅ HAI (native me ban chuke) | **180** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **10** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 11
+session, tools, skills padhna, persona, cron, chat screen. Baaki 10
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -192,7 +192,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - 🔨 `manage_connections` (judе hue accounts ki haalat/anumati)
 - 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
 - ✅ `react_to_message` tool — `tools/ReactToMessageTool.kt` + `tools/SessionDaoReactionStore.kt` (asal `tools/react_to_message_tool.py` ka port: reactions message ke `display_metadata` me `"reactions"` key ke neeche — tapback: ek author = ek reaction, wahi emoji dobara = clear, khaali = clear; default = sabse taaza user message, `messages_back` peeche; `latestMessageRowId`/`getMessageRole`/metadata update DAO me — entity change nahi, Room bump nahi; `needsSessionId` — dispatch args me `session_id` jodta hai, `tool_call` bridge se bhi aage badhta hai; `DESKTOP_UI` toolset — API_SERVER me; opt-in `appearance.message_reactions` default off) + `core/SessionDB.kt` (3 DAO methods) + `tools/ToolRegistry.kt` (`needsSessionId` + injection) + `tools/Toolsets.kt` + `HermesApp` wiring + `notes/react_to_message_test/` (oracle 18/18 CASE + 6 kt checks — MATCH; tool_search oracle dobara 396/396 MATCH) — ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi nahi bana (persist + JSON return hi core hai; asal ka `message.reaction` emit bhi optional hai)
-- 🔨 Discord tools (`discord`, `discord_admin` toolsets)
+- ✅ Discord tools (`discord`, `discord_admin` toolsets) — **ban gaya (CI green 2026-12-10)**
 - ✅ Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); CI 48303832633 SUCCESS
 - ✅ Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker — `tools/YuanbaoTools.kt` + `tools/YuanbaoStickers.kt` (59-sticker catalogue + fuzzy search, asal `gateway/platforms/yuanbao_sticker.py` jaisa) + `tools/YuanbaoMediaTags.kt` (media-tag extract/filter/validate, asal `gateway/platforms/base.py` jaisa) + HermesApp wiring + `notes/yuanbao_test/` (oracle 55/55 CASE MATCH + 8 kt checks — MATCH); CI 48315998902 SUCCESS — ⚠️ FOLLOW-UP: transport (§9 Yuanbao gateway adapter, WebSocket + protobuf) baaki hai; tools `isAvailable()` se chhupe rehte hain jab tak adapter set na ho
 - ✅ `x_search` (X/Twitter khoj, xAI se) — `tools/XSearchTool.kt` (asal `x_search_tool.py` ka port — X Responses API, filters/citations/degraded, retries; oracle 45/45 + 11 kt checks, is run me dobara chalaya — MATCH; HermesApp wiring; CI run 48299539621 SUCCESS)
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 47, 🔨 5, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 48, 🔨 4, 🚫 5**
 
 ---
 
