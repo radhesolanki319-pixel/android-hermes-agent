@@ -23,9 +23,9 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **185** |
+| ✅ HAI (native me ban chuke) | **186** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **5** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **14** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -222,7 +222,7 @@ register hain.** Neeche poori list hai.
 - ✅ `android_system_status` (phone ki haalat) — `tools/AndroidTools2.kt`
 - ✅ `android_volume` (awaaz badalna) — `tools/AndroidTools2.kt`
 - ✅ `freellm_ai_query` (FreeLLM se seedha sawal) — `tools/FreellmQueryTool.kt` (asal file me key hardcode thi — yaha key sirf Settings se, Keystore me)
-- 🚫 `android_display` — wajah: yeh ek `screen-boost` script par tika hai jo Termux ka poora path hardcode karti hai, aur Android aam app ko display calibration badalne ki anumati hi nahi deta
+- ✅ `android_display` — wajah: yeh ek `screen-boost` script par tika hai jo Termux ka poora path hardcode karti hai, aur Android aam app ko display calibration badalne ki anumati hi nahi deta — **ban gaya (CI green 2026-12-10)**
 
 ### 6c. Terminal ke peeche ke maahaul (`tools/environments/`)
 
@@ -323,7 +323,7 @@ jisse app khud baat karti hai.
 - ✅ Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 12 hisse — ✅ 7, 🔨 0, 🚫 5**
+**Ilaaka ginati: 12 hisse — ✅ 8, 🔨 0, 🚫 4**
 
 > Note: upar TTS providers ko ek alag line di hai, isliye is
 > ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
