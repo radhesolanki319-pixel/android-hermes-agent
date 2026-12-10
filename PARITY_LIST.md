@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **180** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **10** |
+| ✅ HAI (native me ban chuke) | **181** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **9** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 10
+session, tools, skills padhna, persona, cron, chat screen. Baaki 9
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -189,7 +189,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
 - 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
 - ✅ Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
-- 🔨 `manage_connections` (judе hue accounts ki haalat/anumati)
+- ✅ `manage_connections` (judе hue accounts ki haalat/anumati) — **ban gaya (CI green 2026-12-10)**
 - 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
 - ✅ `react_to_message` tool — `tools/ReactToMessageTool.kt` + `tools/SessionDaoReactionStore.kt` (asal `tools/react_to_message_tool.py` ka port: reactions message ke `display_metadata` me `"reactions"` key ke neeche — tapback: ek author = ek reaction, wahi emoji dobara = clear, khaali = clear; default = sabse taaza user message, `messages_back` peeche; `latestMessageRowId`/`getMessageRole`/metadata update DAO me — entity change nahi, Room bump nahi; `needsSessionId` — dispatch args me `session_id` jodta hai, `tool_call` bridge se bhi aage badhta hai; `DESKTOP_UI` toolset — API_SERVER me; opt-in `appearance.message_reactions` default off) + `core/SessionDB.kt` (3 DAO methods) + `tools/ToolRegistry.kt` (`needsSessionId` + injection) + `tools/Toolsets.kt` + `HermesApp` wiring + `notes/react_to_message_test/` (oracle 18/18 CASE + 6 kt checks — MATCH; tool_search oracle dobara 396/396 MATCH) — ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi nahi bana (persist + JSON return hi core hai; asal ka `message.reaction` emit bhi optional hai)
 - ✅ Discord tools (`discord`, `discord_admin` toolsets) — **ban gaya (CI green 2026-12-10)**
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 48, 🔨 4, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 49, 🔨 3, 🚫 5**
 
 ---
 
