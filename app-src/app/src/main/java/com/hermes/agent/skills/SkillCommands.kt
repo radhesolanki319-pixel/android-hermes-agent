@@ -79,6 +79,8 @@ object SkillCommandMarkers {
     const val BUNDLE_FIRST_SKILL_BLOCK = "\n\n[Loaded as part of the "
     const val AUTO_LOAD_PREFIX = "[IMPORTANT: The \""
     const val SKILL_DIR_NOTE_END = "then run them with the terminal tool using the absolute path."
+    /** `/initiate-setup` scaffold ka header (asal `INITIATE_SETUP_HEADER`). */
+    const val INITIATE_SETUP_HEADER = "[/initiate-setup]"
     const val SKILL_SCAFFOLD_SQL_LIKE = INVOCATION_PREFIX + "%"
     const val AUTO_LOAD_SCAFFOLD_SQL_LIKE = AUTO_LOAD_PREFIX + "%"
 
@@ -267,6 +269,9 @@ private fun describeAutoLoadedSkillTurn(content: String): String? {
  * khaali invocation par `"/work"`, scaffolding na ho toh null.
  */
 fun describeSkillInvocation(content: String, separator: String = " — "): String? {
+    if (content.startsWith(SkillCommandMarkers.INITIATE_SETUP_HEADER)) {
+        return "/initiate-setup"
+    }
     if (content.startsWith(SkillCommandMarkers.AUTO_LOAD_PREFIX)) {
         return describeAutoLoadedSkillTurn(content)
     }

@@ -83,7 +83,13 @@ data class SessionEntity(
     val reasoningTokens: Long = 0,
     val metadataJson: String = "{}",
     /** Rewind kitni baar hua (asal `sessions.rewind_count`). */
-    val rewindCount: Int = 0
+    val rewindCount: Int = 0,
+    /** Telegram/DM user id (asal `sessions.user_id`) — topic mode ke liye. */
+    val userId: String? = null,
+    /** Multiplex profile (asal `sessions.profile_name`) — topic mode ke liye. */
+    val profileName: String? = null,
+    /** Aakhri activity (asal `sessions.last_activity_at`) — topic listing ki recency. */
+    val lastActivityAt: Double? = null
 )
 
 @Entity(
@@ -96,7 +102,7 @@ data class SessionEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["sessionId", "timestamp"])]
+    indices = [Index(value = ["sessionId", "timestamp"], name = "idx_messages_session")]
 )
 data class MessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -116,7 +122,9 @@ data class MessageEntity(
      * 0 = rewind se hataya gaya. Row rehti hai (undo/export ke liye),
      * par `getMessages` / khoj / fork me nahi aati.
      */
-    val active: Int = 1
+    val active: Int = 1,
+    /** Display kind (asal `messages.display_kind`) — preview eligibility. */
+    val displayKind: String? = null
 )
 
 // ---------------------------------------------------------------------------
@@ -491,6 +499,85 @@ abstract class SessionDB : RoomDatabase() {
             }
     }
 
+    /**
+     * Telegram DM topic mode ke liye DB seam ([TelegramTopicDb]) —
+     * [TelegramSessionStore] isse padhta/likhta hai (CjkSyncDb jaisa
+     * pattern; store khud Android-import-free hai).
+     */
+    fun telegramTopicDb(): TelegramTopicDb = object : TelegramTopicDb {
+        private fun writable() = openHelper.writableDatabase
+
+        private fun bindArgs(args: Array<out Any?>): Array<Any?> = args.map { it }.toTypedArray()
+
+        override fun execSql(sql: String, args: Array<out Any?>) {
+            writable().execSQL(sql, bindArgs(args))
+        }
+
+        override fun execUpdate(sql: String, args: Array<out Any?>): Int {
+            val db = writable()
+            db.execSQL(sql, bindArgs(args))
+            return db.query("SELECT changes()").use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getInt(0) else 0
+            }
+        }
+
+        private fun rowToMap(cursor: Cursor): Map<String, Any?> {
+            val out = LinkedHashMap<String, Any?>()
+            for (i in 0 until cursor.columnCount) {
+                val name = cursor.getColumnName(i)
+                out[name] = when {
+                    cursor.isNull(i) -> null
+                    cursor.getType(i) == Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
+                    cursor.getType(i) == Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i)
+                    cursor.getType(i) == Cursor.FIELD_TYPE_BLOB -> cursor.getBlob(i)
+                    else -> cursor.getString(i)
+                }
+            }
+            return out
+        }
+
+        override fun queryOne(sql: String, args: Array<out Any?>): Map<String, Any?>? =
+            writable().query(sql, bindArgs(args)).use { cursor ->
+                if (cursor.moveToFirst()) rowToMap(cursor) else null
+            }
+
+        override fun queryAll(sql: String, args: Array<out Any?>): List<Map<String, Any?>> =
+            writable().query(sql, bindArgs(args)).use { cursor ->
+                val out = mutableListOf<Map<String, Any?>>()
+                while (cursor.moveToNext()) out.add(rowToMap(cursor))
+                out
+            }
+
+        override fun <T> write(block: (TelegramTopicDb) -> T): T {
+            val db = writable()
+            if (db.inTransaction()) return block(this)
+            db.beginTransaction()
+            return try {
+                val result = block(this)
+                db.setTransactionSuccessful()
+                result
+            } finally {
+                db.endTransaction()
+            }
+        }
+
+        override fun tableColumns(table: String): Set<String> =
+            writable().query("PRAGMA table_info('$table')").use { cursor ->
+                val nameIdx = cursor.getColumnIndex("name")
+                val out = mutableSetOf<String>()
+                while (cursor.moveToNext()) out.add(cursor.getString(nameIdx))
+                out
+            }
+
+        override fun rebuildTable(table: String, legacyName: String, ddl: String, copySql: String) {
+            val db = writable()
+            db.execSQL("ALTER TABLE $table RENAME TO $legacyName")
+            db.execSQL(ddl)
+            db.execSQL(copySql)
+            db.execSQL("DROP TABLE $legacyName")
+        }
+    }
+
     companion object {
         /** Default profile ki DB — naam wale profile ke liye [ProfileRegistry] suffix wala naam deta hai (§4). */
         const val DB_NAME = "hermes_sessions.db"
@@ -533,6 +620,26 @@ abstract class SessionDB : RoomDatabase() {
                         // par ensureSchema markers lagakar backfill karta hai.
                         db.execSQL(Fts5Cjk.VIEW_SQL)
                         db.execSQL(Fts5Cjk.TABLE_SQL)
+                        // Telegram DM topic mode — v3 schema seedha (fresh DB):
+                        // tables + indexes (TelegramSessionStore ke DDL constants).
+                        // Purani DB par migration `applyTelegramTopicMigration`
+                        // se hoti hai (explicit /topic opt-in par, asal jaisa).
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS telegram_dm_topic_mode " +
+                                "(${TelegramSessionStore.TOPIC_MODE_DDL})"
+                        )
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS telegram_dm_topic_bindings " +
+                                "(${TelegramSessionStore.TOPIC_BINDINGS_DDL})"
+                        )
+                        db.execSQL(
+                            "CREATE UNIQUE INDEX IF NOT EXISTS idx_telegram_dm_topic_bindings_session " +
+                                "ON telegram_dm_topic_bindings(session_id)"
+                        )
+                        db.execSQL(
+                            "CREATE INDEX IF NOT EXISTS idx_telegram_dm_topic_bindings_user " +
+                                "ON telegram_dm_topic_bindings(profile_name, user_id, chat_id)"
+                        )
                     }
                 })
                 .build()
