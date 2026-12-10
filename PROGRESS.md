@@ -2608,3 +2608,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **21:03 ke baad ki nayi halat:** FTS5 OPTIONAL + OWNER SEED commit 83d16908 (21:15 IST — phone SQLite me FTS5 na ho toh LIKE khoj, DB fail ho toh bhi jawab; malik ke order par fresh install par FreeLLMAPI URL/key/model seed, stored choice kabhi override nahi) aur uska APK ~/workspace/hermes-final/HermesAgent-fts5-seed.apk (43,931,569 bytes, 21:21 IST) taiyaar/bheja ja chuka. Koi uncommitted tracked badlav nahi.
 - **WAITING_USER (akela bacha kaam):** user fts5-seed APK install karke ek chat message bheje aur asal jawab aaya ya nahi, yeh bataye. Pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
+
+## 2026-12-10 ~22:03 IST — cron watchdog: mission pura, phone par pehla asal chat jawab aa gaya, tool-jaanch WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~0 min — ek aur restart); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi jis par loop kaam kare.
+- **21:33 ke baad ki nayi halat (main agent ki report se):** fts5-seed APK phone par khula, message gaya aur agent ka pehla asal chat jawab aaya (~21:39 IST, JARVIS ke roop me). Koi naya commit nahi (HEAD 713be87f wahi watchdog entry).
+- **WAITING_USER (bacha kaam):** phone par tool-jaanch — memory recall, web search, file banana, cron, skills. Inke pass hone tak "sab chalta hai" ka dawa NAHI; pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order).
