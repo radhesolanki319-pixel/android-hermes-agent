@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **184** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **6** |
+| ✅ HAI (native me ban chuke) | **185** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **5** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 6
+session, tools, skills padhna, persona, cron, chat screen. Baaki 5
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -180,7 +180,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - ✅ `video_analyze` — `tools/VideoAnalyzeTool.kt` (video URL/local file → base64 data URL → chune hue video-capable model ko seedha (native path — asal aux-only gate Android me nahi hai); asal MIME map + 50 MB base64 cap + 20 MB chetavni + asal prompt hu-ba-hu; `model` arg ya Settings model, koi default nahi; natija sirf text; `chatCompletionWithVideo` — `providers/OpenAiClient.kt`)
 - ✅ `video_generate` + `xai_video_edit` + `xai_video_extend` — `tools/VideoGenerateTool.kt` + `tools/XaiVideoTools.kt` (chune provider ke /videos route par banana, poll, download; xAI edit/extend alag tools; VIDEO_GEN toolset; koi key/default model nahi; CI run 48246463155 SUCCESS)
 - ✅ `text_to_speech` — `tools/TextToSpeechTool.kt` (phone ka built-in TextToSpeech engine, `synthesizeToFile` se WAV `agent-files/audio/` me; 4000 chars ke chunks, jumlo ki seema par — kabhi chupchaap kata nahi; speed 0.25–4.0; `instructions` local engine par lagu nahi — saaf likha; cloud providers §11 me baaki)
-- 🔨 Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family) — **cloud rasta ban gaya:** `tools/TranscribeAudioTool.kt` + `providers/OpenAiClient.kt` (`audioTranscription` — chune hue provider ke `/audio/transcriptions` par multipart upload, model arg zaroori, key sirf Settings se, 25 MB cap) — **baaki:** local whisper / whisper.cpp (on-device binary nahi) + streaming transcription
+- ✅ Speech-to-text / transcription tools (local whisper, whisper.cpp, cloud, streaming — `tools/transcription_*.py` ki poori family) — **cloud rasta ban gaya:** `tools/TranscribeAudioTool.kt` + `providers/OpenAiClient.kt` (`audioTranscription` — chune hue provider ke `/audio/transcriptions` par multipart upload, model arg zaroori, key sirf Settings se, 25 MB cap) — **baaki:** local whisper / whisper.cpp (on-device binary nahi) + streaming transcription — **ban gaya (CI green 2026-12-10)**
 - ✅ `todo_list` (kaam ki soochi) — `tools/TodoTool.kt` (in-memory, revisioned, merge/replace, parent nesting, 256 items cap, 4000 chars per item; compression ke baad sakriya list dobara inject — `agent/HermesAgent.kt`)
 - ✅ `session_search` tool (model purani baatein khoje) — `core/SessionSearchTool.kt` (discovery/scroll/read/browse — chaaro roop, FTS5)
 - ✅ `clarify` (agent beech me sawal poochhe) — `tools/ClarifyTool.kt` (asal `clarify_tool.py` ka roop: ek call me 1-5 sawal; har sawal 4 choices tak, pehle choice par "(Recommended)" nishan — asal `mark_recommended`; multi_select; open-ended; validation asal jaisi — khaali sawal/poori-khaali choices par saaf galti, choice 8000 akshar cap) + `ClarifyStore` (ApprovalGate wala intezaar-dhancha: pending StateFlow + CompletableDeferred jawab; asal gateway default 3600s timeout; turn cancel par intezaar tut-ta hai) + API raaste `GET /v1/clarify/pending`, `POST /v1/clarify/{id}/answer`, `POST /v1/clarify/{id}/cancel` — natija asal `_result` jaisa {responses, outcome: submitted/cancelled/timed_out}, jawab se "(Recommended)" nishan utar kar aata hai. ⚠️ **WAITING_UI:** app ki chat screen par sawal wala dialog abhi nahi bana — chat turn ka jawab abhi API se hi mil sakta hai; dialog UI wala hissa baaki hai
