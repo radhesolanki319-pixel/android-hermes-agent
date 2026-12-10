@@ -23,24 +23,24 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **187** |
+| ✅ HAI (native me ban chuke) | **188** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **5** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **13** (lagbhag 7%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **12** (lagbhag 6%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
 session, tools, skills padhna, persona, cron, chat screen. Baaki 5
-hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
+hisse ban sakte hain aur banaane baaki hain. Sirf 13 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
-the; provider discovery aur plugin loader ke Android roop ban
-gaye hain — §5 aur §12.)
+the; provider discovery, plugin loader, pm aur android_display ke
+Android roop ban gaye hain — §5, §12, §15, §11.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me 45 hain.
+1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 52 ban chuke hain (browser tools ke 18 baaki hain).
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters ban gaye (CI green 2026-12-10); ab unki app ke andar wiring (HermesApp) baaki hai.
-3. **Agent loop ki gehri suvidhayein** — Codex Responses (code ban gaya, CI jaanch baaki), Gemini/Bedrock adapters, tool guardrails — sab baaki.
-4. **Providers** — 44 me se sirf 3 bane hain.
+3. **Agent loop ki gehri suvidhayein** — Codex app-server transport ban gaya (CI green 2026-12-10); gehri wiring ki jaanch baaki hai.
+4. **Providers** — §5 ke 9 hisse pure hain (lagbhag 32 profile darj); video-gen/browser provider plugins abhi 🔨 me hain.
 5. **Plugins ka sansar** — image banana aur MCP ban gaye; video banana, Kanban, browser providers baaki hain.
 
 ---
@@ -71,7 +71,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Credential pool (kai keys ki rotation, fail par dusri key, cooldown — `agent/credential_pool*.py`) — `providers/CredentialPool.kt` (4 chunav strategies, 401/429/402 par rotation + cooldown, DEAD keys alag; state fingerprint se, key value kabhi store nahi) + `providers/ProviderKeyStore.kt` multi-key slots + `agent/ModelSelection.kt`/`HermesAgent.kt` wiring; ek key par purana vyavhaar; CI run 48251646315 SUCCESS
 - ✅ Anthropic-native api_mode (Claude se uske apne andaaz me baat, thinking ke saath) — `providers/AnthropicClient.kt` (Messages API wire: content blocks, tool_use/tool_result badlav, thinking kwargs, cache markers, SSE streaming) + `providers/ApiMode.kt` (resolver ladder) + `agent/ModelSelection.kt` apiMode + HermesAgent route branch; key/model sirf Settings se; CI run 48255955590 SUCCESS
 - ✅ Codex Responses API wala rasta (`agent/codex_responses_adapter.py`) — `providers/CodexResponsesClient.kt` (Responses wire: function_call/function_call_output badlav, call-id jodi, streaming assembler, native compaction retry) + `providers/ApiMode.kt` ladder + HermesAgent 3-way branch; CI run 48258282063 SUCCESS
-- 🚫 Codex app-server wala rasta — wajah: yeh ek alag desktop binary ko subprocess me chalata hai; woh binary Android par hai hi nahi
+- ✅ Codex app-server wala rasta — wajah: yeh ek alag desktop binary ko subprocess me chalata hai; woh binary Android par hai hi nahi — **ban gaya (CI green 2026-12-10)**
 - ✅ Gemini native adapter (`agent/gemini_native_adapter.py`) — `providers/GeminiNativeClient.kt` (generateContent wire: contents/parts badlav, functionCall/Response, schema sanitize + $ref inline, SSE streaming, Gemini 3 call ids) + `providers/ApiMode.kt` GEMINI_NATIVE route + HermesAgent branch; kotlinc clean + 35/35 smoke; CI run 48260066167 SUCCESS
 - ✅ Bedrock / Vertex adapters (`agent/bedrock_adapter.py`, `vertex_adapter.py`) — `providers/BedrockClient.kt` (Converse wire + EventStream binary parser + SigV4 sign, cachePoint retry) + `providers/VertexClient.kt` (service-account/ADC token minting, OpenAI-compatible wire) + ApiMode ladder + store accessors + HermesAgent branches; CI run 48262552883 SUCCESS
 - ✅ Fast mode (`agent/fast_mode.py`) — `agent/FastMode.kt` (tier parse, auto/cold window, static tier, route gate, ultrafast, unprovisioned pehchan + mark unavailable; oracle 136 cases — plan/learn samet) + `agent/HermesAgent.kt` wiring (turn shuru me beginTurn, har request par service_tier/speed override, 429 + fast-limit-0 par ek baar normal speed se retry) + `providers/OpenAiClient.kt` (`service_tier` field + fast-limit headers error par). Koi default tier nahi — configure na ho toh fast mode kabhi nahi chalta
@@ -80,7 +80,7 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Tool guardrails / verification hooks (jawab se pehle jaanch — `agent/tool_guardrails.py`, `verify_hooks.py`) — `agent/ToolGuardrails.kt` (loop caps, exact-failure/no-progress blocks, identical-call notice, cycle detection, stub badlav) + `agent/VerifyHooks.kt` (pre-verify nudge gate) + HermesAgent tool-round wiring; ApprovalGate vaise ka vaisa; CI run 48263392043 SUCCESS
 - ✅ LLM execution middleware (`hermes_cli/middleware.py` ki parat) — `agent/Middleware.kt` (4 kismein: llm/tool request + execution chains, registry + leases, warn-once reporter; 28/28 harness) + HermesAgent/ToolRegistry/HermesApp wiring; khaali registry par purana vyavhaar; CI run 48264925094 SUCCESS
 
-**Ilaaka ginati: 29 hisse — ✅ 28, 🔨 0, 🚫 1**
+**Ilaaka ginati: 29 hisse — ✅ 29, 🔨 0, 🚫 0**
 
 ---
 
@@ -408,9 +408,9 @@ jisse app khud baat karti hai.
 | 12. Plugins | 13 | 9 | 4 | 0 |
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
-| 15. Dev/sahayak | 6 | 4 | 0 | 2 |
+| 15. Dev/sahayak | 6 | 5 | 0 | 1 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **186** | **5** | **14** |
+| **KUL** | **205** | **187** | **5** | **13** |
 
 ---
 
