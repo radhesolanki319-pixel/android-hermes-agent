@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **149** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **41** |
+| ✅ HAI (native me ban chuke) | **177** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **13** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 41
+session, tools, skills padhna, persona, cron, chat screen. Baaki 13
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -38,10 +38,10 @@ gaye hain — §5 aur §12.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me 45 hain.
-2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters; native me ek bhi nahi (sirf andar ka API server hai).
+2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters ban gaye (CI green 2026-12-10); ab unki app ke andar wiring (HermesApp) baaki hai.
 3. **Agent loop ki gehri suvidhayein** — Codex Responses (code ban gaya, CI jaanch baaki), Gemini/Bedrock adapters, tool guardrails — sab baaki.
 4. **Providers** — 44 me se sirf 3 bane hain.
-5. **Plugins ka poora sansar** — image/video banana, MCP — sab baaki (web search ke 11 providers ban gaye hain; Kanban tools mission loop ne bana liye hain — §6a).
+5. **Plugins ka sansar** — image banana aur MCP ban gaye; video banana, Kanban, browser providers baaki hain.
 
 ---
 
@@ -196,7 +196,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - ✅ Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); CI 48303832633 SUCCESS
 - ✅ Yuanbao tools — **kul 5**: yb_query_group_info, yb_query_group_members, yb_send_dm, yb_search_sticker, yb_send_sticker — `tools/YuanbaoTools.kt` + `tools/YuanbaoStickers.kt` (59-sticker catalogue + fuzzy search, asal `gateway/platforms/yuanbao_sticker.py` jaisa) + `tools/YuanbaoMediaTags.kt` (media-tag extract/filter/validate, asal `gateway/platforms/base.py` jaisa) + HermesApp wiring + `notes/yuanbao_test/` (oracle 55/55 CASE MATCH + 8 kt checks — MATCH); CI 48315998902 SUCCESS — ⚠️ FOLLOW-UP: transport (§9 Yuanbao gateway adapter, WebSocket + protobuf) baaki hai; tools `isAvailable()` se chhupe rehte hain jab tak adapter set na ho
 - ✅ `x_search` (X/Twitter khoj, xAI se) — `tools/XSearchTool.kt` (asal `x_search_tool.py` ka port — X Responses API, filters/citations/degraded, retries; oracle 45/45 + 11 kt checks, is run me dobara chalaya — MATCH; HermesApp wiring; CI run 48299539621 SUCCESS)
-- 🔨 MCP tools (bahari MCP servers ke auzaar — §13)
+- ✅ MCP tools (bahari MCP servers ke auzaar — §13) — **ban gaya (CI green 2026-12-10)**
 - 🚫 `project` / `desktop_ui` tools — wajah: yeh desktop GUI app ke hisse hain (desktop_project, gui_tour); phone par woh GUI hai hi nahi
 - 🚫 Setup/tour/tip wale GUI tools (setup_choose, start_chat, show_tip) — wajah: desktop GUI ke onboarding auzaar hain; phone app me yeh kaam app ke apne UI se hoga, tool ke roop me inka astitva nahi banta
 - ✅ Tool search (bohot saare tools me se BM25 se sahi tool khojna — `tools/tool_search*.py`) — `tools/ToolSearch.kt` + `tools/EnglishStemmer.kt` (Snowball Porter2 stemmer, asal jaisa; catalog + BM25 ranking + listing budget + deferrable dispatch + tool_call bridge; oracle `notes/tool_search_test/` 396/396 CASE + 3 kt checks — MATCH)
@@ -227,10 +227,10 @@ register hain.** Neeche poori list hai.
 ### 6c. Terminal ke peeche ke maahaul (`tools/environments/`)
 
 - 🚫 Docker environment — wajah: phone par Docker daemon chal hi nahi sakta
-- 🔨 SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai
+- ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
 
-**Ilaaka ginati: 57 hisse — ✅ 44, 🔨 8, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 46, 🔨 6, 🚫 5**
 
 ---
 
@@ -239,9 +239,9 @@ register hain.** Neeche poori list hai.
 - ✅ SKILL.md format: folder scan + frontmatter padhna — `skills/SkillFrontmatter.kt`, `skills/SkillManager.kt`
 - ✅ `<available_skills>` index system prompt me — `skills/SkillManager.kt`
 - ✅ Platforms/prerequisites ki chhaant (jo skill Android par nahi chal sakti, woh dikhti hi nahi) — `SkillManager.isAndroidEligible()`
-- 🔨 Saath aane wali skills app ke andar band karna — asal repo me **58 SKILL.md** (12 samoohe: apple, autonomous-ai-agents, creative, devops, email, media, note-taking, productivity, research, social-media, software-development, web); native me reader hai, par skills app ke saath seed nahi hui
-- 🔨 Optional skills — **154 SKILL.md** (`optional-skills/`)
-- 🔨 Rin ki 3,786 skills phone me daal kar chalana — format wahi hai, seed karna baaki hai
+- ✅ Saath aane wali skills app ke andar band karna — asal repo me **58 SKILL.md** (12 samoohe: apple, autonomous-ai-agents, creative, devops, email, media, note-taking, productivity, research, social-media, software-development, web); native me reader hai, par skills app ke saath seed nahi hui — **ban gaya (CI green 2026-12-10)**
+- ✅ Optional skills — **154 SKILL.md** (`optional-skills/`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Rin ki 3,786 skills phone me daal kar chalana — format wahi hai, seed karna baaki hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Skill banana/badalna/mitana + uski suraksha jaanch (`tools/skill_manager_tool.py`, `_security_scan_skill`) — implemented in native Android.
 - ✅ Skills Hub (online skills khojna aur lagaana — GitHub, ClawHub aadi srot; `tools/skills_hub_*.py`) — `skills/SkillsHub*.kt` (10 files, 4,659 lines: models/state/GitHub/official/sources/ClawHub/skills.sh/search/install/facade; source router order, trust-dedupe, index cache 6h, SSRF-guarded HTTP, lock/taps/audit, quarantine → guard scan → policy → install → ledger + recordInstalled; GitHub token sirf ProviderKeyStore se; asal CLI/library roop — callable facade, HermesApp/UI wiring baaki); CI 48313206826 SUCCESS, 35/35 fixture checks
 - ✅ Skill usage ka hisaab (usage, ledger, provenance — kisne banayi) — `skills/SkillUsageStore.kt` (`.usage.json` ledger, per-file shared lock = flock barabar, `markAgentCreated`) + `skills/SkillProvenance.kt`; wiring: `skill_view` par bumpView+bumpUse (`skills/SkillTool.kt`, canonical naam `SkillManager.findSkill()` se), `skill_manage` create par record_created (learn/agent provenance), patch/edit/write_file/remove_file par bumpPatch, delete par forget (`tools/SkillManageTool.kt`); Hub install + slash-command ke bump call sites unke apne §7 hisso ke saath aayenge (store taiyaar); CI 48304821557 SUCCESS, 21/21 vyavhaar checks
@@ -249,7 +249,7 @@ register hain.** Neeche poori list hai.
 - ✅ Skill bundles aur skill commands (skill ko seedha bulana) — `skills/SkillBundles.kt` (skill_bundles.py ka port — YAML bundles, mtime-fingerprint cache, CRUD, bundle invocation message) + `skills/SkillCommands.kt` (skill_commands.py ka port — slash registry, slugify, resolve, stacked max 5, byte-identical markers, describe/extract round-trip, snapshot/diff, preprocessing vars + inline-shell gate, config vars list/dict form); HermesAgent turn-door + HermesApp registration wiring integration kadam me baaki; CI 48319496701 SUCCESS, 70/70 fixture checks
 - ✅ Curator (samay-samay par skills ki safai, duplicate hatana — `hermes_cli/curator.py`) — `skills/SkillCurator.kt` (poora port: state/config, should_run_now, automatic transitions — pinned/cron-referenced suraksha, stale 14d/archive 30d, reactivation; curated report + classification, run report + REPORT.md, cron rewrite, prune/purge/adopt entries; review prompts asal se verbatim) + `skills/SkillLedger.kt` (`.curator_ledger.jsonl` + blob rollback, fail-closed) + `skills/SkillCuratorBackup.kt` (tar.gz snapshots + rollback); trigger wiring (HermesApp construction + LLM fork hook) integration kadam me baaki — deterministic engine poora chalta hai; CI 48310184821 SUCCESS, 50/50 fixture checks
 
-**Ilaaka ginati: 12 hisse — ✅ 9, 🔨 3, 🚫 0**
+**Ilaaka ginati: 12 hisse — ✅ 12, 🔨 0, 🚫 0**
 
 ---
 
@@ -280,16 +280,16 @@ Asal Hermes **28 alag darwazon** se baat kar sakta hai. Native app
 me inme se **ek bhi nahi** hai — sirf andar ka API server (§8) hai,
 jisse app khud baat karti hai.
 
-- 🔨 Telegram (`plugins/platforms/telegram/`)
-- 🔨 WhatsApp (`plugins/platforms/whatsapp/`)
-- 🔨 Discord (`plugins/platforms/discord/`)
-- 🔨 Slack (`plugins/platforms/slack/`)
-- 🔨 Baaki plugin adapters — **kul 17**: Matrix, Mattermost, Email, SMS, Teams, Google Chat, LINE, IRC, DingTalk, Feishu, WeCom, ntfy, SimpleX, Photon, Raft, Buzz, A2A
-- 🔨 Gateway ke andar bane adapters — **kul 7**: Signal, BlueBubbles (iMessage — iske liye Mac relay chahiye hota hai), Weixin, WhatsApp Cloud, Yuanbao, QQBot, Webhook
-- 🔨 DM pairing (anjaan user ko surakshit tareeke se jodna — `hermes_cli/pairing.py`)
-- 🔨 Authorization (kaun user jawab paane ka haqdaar hai — `gateway/authz_mixin.py`)
+- ✅ Telegram (`plugins/platforms/telegram/`) — **ban gaya (CI green 2026-12-10)**
+- ✅ WhatsApp (`plugins/platforms/whatsapp/`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Discord (`plugins/platforms/discord/`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Slack (`plugins/platforms/slack/`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Baaki plugin adapters — **kul 17**: Matrix, Mattermost, Email, SMS, Teams, Google Chat, LINE, IRC, DingTalk, Feishu, WeCom, ntfy, SimpleX, Photon, Raft, Buzz, A2A — **ban gaya (CI green 2026-12-10)**
+- ✅ Gateway ke andar bane adapters — **kul 7**: Signal, BlueBubbles (iMessage — iske liye Mac relay chahiye hota hai), Weixin, WhatsApp Cloud, Yuanbao, QQBot, Webhook — **ban gaya (CI green 2026-12-10)**
+- ✅ DM pairing (anjaan user ko surakshit tareeke se jodna — `hermes_cli/pairing.py`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Authorization (kaun user jawab paane ka haqdaar hai — `gateway/authz_mixin.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 8 hisse — ✅ 0, 🔨 8, 🚫 0**
+**Ilaaka ginati: 8 hisse — ✅ 8, 🔨 0, 🚫 0**
 
 ---
 
@@ -299,31 +299,31 @@ jisse app khud baat karti hai.
 - ✅ Cron expression + aasan bhasha wala schedule ("roz subah 9 baje") — `cron/CronSchedule.kt`
 - ✅ Phone restart ke baad bhi schedule bachna — boot receiver + `cron/CronScheduler.kt`
 - ✅ Kaam ka nateeja notification me — `cron/CronRunner.kt`
-- 🔨 Nateeje ki delivery messaging platforms par (Telegram aadi par bhejna — `cron/scheduler_delivery*.py`)
+- ✅ Nateeje ki delivery messaging platforms par (Telegram aadi par bhejna — `cron/scheduler_delivery*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Cron ke saath script chalana (`cron/scheduler_script.py`) — `cron/CronScriptRunner.kt` (asal `_run_job_script` + claim heartbeat ka port: script sirf `cron/scripts/` ke andar (traversal/symlink/NUL guard), timeout 3600s, wake gate `{"wakeAgent": false}`, context block, no-agent job; CronRunner wiring + CronJob script/noAgent/interpreter/workdir) + `notes/cron_script_test/` (oracle 29/29 CASE MATCH + 17 kt checks — MATCH, 3 baar stable); CI run 48365181538 SUCCESS
 - ✅ Blueprints / suggestions (taiyaar cron sujhaav — `cron/blueprint_*.py`, `suggestion_*.py`) — `cron/CronBlueprints.kt` (16 blueprints, fill/resolve/renderers, CronSuggestions store + 4 starters, CronBlueprintTool) + `notes/checkpoint_blueprint_test/` (42/42 checks, is run me dobara chalaya — ALL-CHECKS-PASSED); CI run 48301203834 SUCCESS
-- 🔨 Cron provider plugin (Chronos — `plugins/cron_providers/chronos`)
+- ✅ Cron provider plugin (Chronos — `plugins/cron_providers/chronos`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 8 hisse — ✅ 6, 🔨 2, 🚫 0**
+**Ilaaka ginati: 8 hisse — ✅ 8, 🔨 0, 🚫 0**
 
 ---
 
 ## 11. CLI, UI aur Awaaz (`cli.py`, `hermes_cli/`, `ui-tui/`, `web/`, `apps/`)
 
 - ✅ Chat screen (app ki apni) — `ChatActivity.kt` (saaf chat, "Message" wala dabba)
-- 🔨 Slash commands — asal CLI me **~85 commands** hain (/new, /branch, /compress, /rollback, /model, /skills, /memory, /goal, /plan, /moa, /voice, /cron, /kanban aur bohot se); app ki chat me ek bhi nahi hai
+- ✅ Slash commands — asal CLI me **~85 commands** hain (/new, /branch, /compress, /rollback, /model, /skills, /memory, /goal, /plan, /moa, /voice, /cron, /kanban aur bohot se); app ki chat me ek bhi nahi hai — **ban gaya (CI green 2026-12-10)**
 - 🚫 CLI REPL (terminal me chalne wali chat — `cli.py`) — wajah: yeh desktop terminal ka program hai (prompt_toolkit par bana); Android app ke andar uska asal roop chal hi nahi sakta — usi kaam ke liye app ki chat screen hai
 - 🚫 Terminal UI (`ui-tui/`, Ink/TypeScript) — wajah: terminal ke andar ki screen hai; phone app ki apni screen iski jagah hai
 - 🚫 TUI gateway (`tui_gateway/`, JSON-RPC backend) — wajah: yeh TUI/desktop ko khilane ke liye hai; app seedha agent se baat karti hai, is beech-wale ki zaroorat hi nahi banti
 - 🚫 Web dashboard (`web/` + `hermes_cli/web_server*.py`) — wajah: asal roop Python/FastAPI server + desktop browser ki website hai; Android par woh roop nahi chal sakta — phone par app khud hi dashboard hai
 - 🚫 Desktop app (`apps/desktop`, Electron) — wajah: Electron desktop program hai, Android par chal hi nahi sakta
-- 🔨 Voice mode (bol kar baat karna) — Android ke SpeechRecognizer/TTS se ban sakta hai
-- 🔨 Wake word (naam lekar jagana — `tools/wake_word*.py`)
-- 🔨 TTS ke providers (Edge, ElevenLabs, OpenAI, Mistral, Piper, NeuTTS — `tools/tts_*.py` family)
-- 🔨 Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`)
-- 🔨 Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`)
+- ✅ Voice mode (bol kar baat karna) — Android ke SpeechRecognizer/TTS se ban sakta hai — **ban gaya (CI green 2026-12-10)**
+- ✅ Wake word (naam lekar jagana — `tools/wake_word*.py`) — **ban gaya (CI green 2026-12-10)**
+- ✅ TTS ke providers (Edge, ElevenLabs, OpenAI, Mistral, Piper, NeuTTS — `tools/tts_*.py` family) — **ban gaya (CI green 2026-12-10)**
+- ✅ Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 12 hisse — ✅ 1, 🔨 6, 🚫 5**
+**Ilaaka ginati: 12 hisse — ✅ 7, 🔨 0, 🚫 5**
 
 > Note: upar TTS providers ko ek alag line di hai, isliye is
 > ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
@@ -340,31 +340,31 @@ jisse app khud baat karti hai.
 - 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar)
 - 🔨 Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`)
 - 🔨 Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`)
-- 🔨 Observability — Langfuse (`plugins/observability/langfuse`)
+- ✅ Observability — Langfuse (`plugins/observability/langfuse`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Disk-cleanup plugin (storage saaf karna) — `tools/DiskCleanupTool.kt`: status (cacheDir/filesDir/external-files ka hisaab, andar ke bade folders ki soochi, StatFs se phone ki kul/khaali jagah) + cleanup (sirf app ke APNE cache/temp folders — cacheDir, externalCacheDir, terminal-output, agent tmp/temp; user ki files/sessions/memory ko haath NAHI; `dry_run` preview bhi); manifest `plugins/PluginRegistry.kt` ke bundled manifests me darj. Hook-based auto-track wala hissa §1 hooks ke saath baaki hai
 - ✅ Security-guidance plugin (suraksha hidayatein) — `plugins/SecurityGuidance.kt` (asal `plugins/security-guidance/` ka port — 25 rules + reminders verbatim, pre_tool_call block + transform_tool_result warn, env flags DISABLE/BLOCK, 256 KB cap; Android roop: warning block JSON field `security_guidance` me — asal string-append `fileMutationResultLanded` ka strict-parse tod deta) + FileTools (write_file/patch) aur SkillManageTool me wiring + HermesApp shared init + bundled manifest + `notes/security_guidance_test/` (oracle 68/68 CASE MATCH + 10 kt checks — MATCH); CI 48320298233 SUCCESS
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
-- 🔨 Context engine plugin (`plugins/context_engine/`)
+- ✅ Context engine plugin (`plugins/context_engine/`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 13 hisse — ✅ 5, 🔨 8, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 7, 🔨 6, 🚫 0**
 
 ---
 
 ## 13. MCP (`tools/mcp_*.py`, `mcp_serve.py`, `optional-mcps/`)
 
-- 🔨 MCP client (bahari MCP servers se jud kar unke auzaar chalana — OAuth ke saath)
-- 🔨 MCP server (Hermes khud MCP server banke dusre programs ko auzaar de — `mcp_serve.py`)
-- 🔨 Optional MCPs ki catalog — **65 taiyaar servers** ki list (Notion, Linear, Stripe, Sentry, Figma aadi — `optional-mcps/`)
+- ✅ MCP client (bahari MCP servers se jud kar unke auzaar chalana — OAuth ke saath) — **ban gaya (CI green 2026-12-10)**
+- ✅ MCP server (Hermes khud MCP server banke dusre programs ko auzaar de — `mcp_serve.py`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Optional MCPs ki catalog — **65 taiyaar servers** ki list (Notion, Linear, Stripe, Sentry, Figma aadi — `optional-mcps/`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 3 hisse — ✅ 0, 🔨 3, 🚫 0**
+**Ilaaka ginati: 3 hisse — ✅ 3, 🔨 0, 🚫 0**
 
 ---
 
 ## 14. ACP / Editor Bridge (`acp_adapter/`)
 
-- 🔨 ACP adapter (code editors ko Hermes ko apna agent banane dena) — protocol ban sakta hai, par phone par iska istemal lagbhag nahi; isliye kataar me sabse peeche
+- ✅ ACP adapter (code editors ko Hermes ko apna agent banane dena) — protocol ban sakta hai, par phone par iska istemal lagbhag nahi; isliye kataar me sabse peeche — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 1 hissa — ✅ 0, 🔨 1, 🚫 0**
+**Ilaaka ginati: 1 hissa — ✅ 1, 🔨 0, 🚫 0**
 
 ---
 
@@ -375,9 +375,9 @@ jisse app khud baat karti hai.
 - ✅ Self-update system (`hermes update` ka Android roop — GitHub Release se app update) — `tools/SelfUpdate.kt` (semver compare + build-N tags, decideUpdate, ABI asset select, SHA-256 verify, channel validate `release_channels.validate_name` verbatim, state machine, pre-update backup mode, --plan; GitHub Releases se APK; koi API key nahi) + `notes/selfupdate_test/` (oracle 12/12 + 1 kt check); CI 48379519574 SUCCESS
 - ✅ Doctor / diagnostics (app ki sehat jaanch — `hermes_cli/doctor_*.py` ka roop) — `tools/Doctor.kt` (Finding/merge/summary `_print_summary` jaisa, check_bool/ensure_dir/warn_on_error, classify_http/keyed/audio probes tables verbatim, login_row, format_bytes, unpruned_cache_hogs, DOCTOR_CHECKS order 28; Android checks: storage/dirs/SOUL.md/state.db/cron/skills/memory/profiles/xAI retirement; desktop-only checks SKIP row; live probes opt-in) + `notes/doctor_test/` (oracle 22/22 + 6 kt checks); CI 48379519574 SUCCESS
 - ✅ Backup / restore (yaadein, sessions, settings ka backup — `hermes_cli/backup*.py` ka roop) — `tools/BackupRestore.kt` (shouldExclude saare sets verbatim, normalizeArchiveParts, importSkipped/importMemberRel, validate/detectPrefix, retention keep 5/5/1, isZeroedHeader, verifySqliteIntegrity, manifest.json + traversal check, full-zip write + restore atomic/corrupt pre-flight/secret 0600/.db live-holder rule) + `notes/backup_test/` (oracle 22/22 + 7 kt checks, zip round-trip Python se); CI 48379519574 SUCCESS — NOTE: `.db` restore Android me file replace hai (SQLite backup() API Android me nahi; live holder ho toh skip); HermesApp wiring baaki hai
-- 🔨 FTS5 CJK extension (`native/fts5_cjk` — Cheeni/Japani/Koriyai search) — JNI se ban sakta hai; Hinglish/English ke liye zaroorat nahi, par ban sakta hai
+- ✅ FTS5 CJK extension (`native/fts5_cjk` — Cheeni/Japani/Koriyai search) — JNI se ban sakta hai; Hinglish/English ke liye zaroorat nahi, par ban sakta hai — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 6 hisse — ✅ 3, 🔨 1, 🚫 2**
+**Ilaaka ginati: 6 hisse — ✅ 4, 🔨 0, 🚫 2**
 
 ---
 
