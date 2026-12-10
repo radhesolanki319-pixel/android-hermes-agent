@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import com.hermes.agent.HermesApp
 
 /**
@@ -29,16 +30,21 @@ class HermesService : Service() {
         // DB IO main thread par nahi). Galti par server
         // phir bhi chalta hai — heartbeat best-effort hai.
         Thread {
-            val app = HermesApp.from(this)
-            app.gatewayRunning = true
             try {
+                val app = HermesApp.from(this)
+                app.gatewayRunning = true
                 app.gatewayHeartbeatWriter.start()
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Log.w("HermesService", "heartbeat skip: ${e.message}")
             }
         }.start()
         // Server ko main thread se hat kar chalao.
         Thread {
-            HermesApp.from(this).apiServer.start()
+            try {
+                HermesApp.from(this).apiServer.start()
+            } catch (e: Exception) {
+                Log.w("HermesService", "api server fail: ${e.message}")
+            }
         }.start()
         // §9 messaging adapters — polling/connection ka jeevan
         // isi foreground service se bandha hai (Telegram
@@ -46,7 +52,11 @@ class HermesService : Service() {
         // se nahi chalta). Configured adapters hi connect
         // hote hain; baaki dormant rehte hain.
         Thread {
-            HermesApp.from(this).startMessagingAdapters()
+            try {
+                HermesApp.from(this).startMessagingAdapters()
+            } catch (e: Exception) {
+                Log.w("HermesService", "adapters skip: ${e.message}")
+            }
         }.start()
     }
 

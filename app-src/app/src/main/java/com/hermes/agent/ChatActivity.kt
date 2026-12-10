@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.hermes.agent.agent.TurnRequest
+import java.io.File
 import com.hermes.agent.agent.TurnStatus
 import com.hermes.agent.agent.TurnStreamEvent
 import com.hermes.agent.commands.ParsedSlashCommand
@@ -154,9 +155,35 @@ class ChatActivity : Activity(), SlashAgentOps {
         setContentView(root)
 
         // Server bhi zinda rakho (purani MainActivity wali aadat).
-        HermesService.start(this)
+        try {
+            HermesService.start(this)
+        } catch (ignored: Exception) {
+        }
 
-        loadHistory()
+        showLastCrashIfAny()
+        try {
+            loadHistory()
+        } catch (ignored: Exception) {
+        }
+    }
+
+    // Pichli baar app giri thi toh wajah chat me dikhao —
+    // user screenshot bhej sake. Dikhane ke baad file hata do.
+    private fun showLastCrashIfAny() {
+        try {
+            val crashFile = File(filesDir, "last-crash.txt")
+            if (!crashFile.exists()) return
+            val trace = crashFile.readText().take(1200)
+            crashFile.delete()
+            if (trace.isNotBlank()) {
+                addBubble(
+                    "Pichli baar app band ho gayi thi. Wajah yeh likhi mili " +
+                        "(iska screenshot bhej dena):\n\n$trace",
+                    fromUser = false
+                )
+            }
+        } catch (ignored: Exception) {
+        }
     }
 
     // ------------------------------------------------------------------

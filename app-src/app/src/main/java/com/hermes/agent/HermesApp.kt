@@ -239,6 +239,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -407,7 +408,14 @@ class HermesApp : Application() {
 
     /** App bhar ke background kaam (jaise cronjob `run`) ke liye scope. */
     val appScope: CoroutineScope by lazy {
-        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        // Handler zaroori hai: bina iske kisi bhi launch ki
+        // galti poori app gira deti hai (2026-12-10 ka crash).
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Default +
+                CoroutineExceptionHandler { _, e ->
+                    Log.w("HermesApp", "background kaam me galti (app zinda): ${e.message}")
+                }
+        )
     }
 
     /**
@@ -876,13 +884,21 @@ class HermesApp : Application() {
      * ke liye imaandar "adapter nahi" par girti hai.
      */
     val messagingAdapterRegistry: MessagingAdapterRegistry by lazy {
+        // Har adapter alag se surakshit: ek ke banne me galti
+        // (Keystore/config) poori app NAHI girayegi.
         MessagingAdapterRegistry(this).also { registry ->
-            telegramAdapter?.let { registry.register("telegram", TelegramMessagingAdapter(it)) }
-            discordAdapter?.let { registry.register("discord", DiscordMessagingAdapter(it)) }
-            slackAdapter?.let { registry.register("slack", SlackMessagingAdapter(it)) }
-            whatsAppCloudAdapter?.let { registry.register("whatsapp_cloud", WhatsAppMessagingAdapter(it)) }
-            signalAdapter?.let { registry.register("signal", SignalMessagingAdapter(it)) }
-            ntfyAdapter?.let { registry.register("ntfy", it) }
+            runCatching { telegramAdapter?.let { registry.register("telegram", TelegramMessagingAdapter(it)) } }
+                .onFailure { Log.w("HermesApp", "telegram adapter skip: ${it.message}") }
+            runCatching { discordAdapter?.let { registry.register("discord", DiscordMessagingAdapter(it)) } }
+                .onFailure { Log.w("HermesApp", "discord adapter skip: ${it.message}") }
+            runCatching { slackAdapter?.let { registry.register("slack", SlackMessagingAdapter(it)) } }
+                .onFailure { Log.w("HermesApp", "slack adapter skip: ${it.message}") }
+            runCatching { whatsAppCloudAdapter?.let { registry.register("whatsapp_cloud", WhatsAppMessagingAdapter(it)) } }
+                .onFailure { Log.w("HermesApp", "whatsapp adapter skip: ${it.message}") }
+            runCatching { signalAdapter?.let { registry.register("signal", SignalMessagingAdapter(it)) } }
+                .onFailure { Log.w("HermesApp", "signal adapter skip: ${it.message}") }
+            runCatching { ntfyAdapter?.let { registry.register("ntfy", it) } }
+                .onFailure { Log.w("HermesApp", "ntfy adapter skip: ${it.message}") }
         }
     }
 
@@ -1132,39 +1148,41 @@ class HermesApp : Application() {
      */
     fun startMessagingAdapters() {
         // Registry chhuo taaki bane hue adapters register ho jayein.
-        messagingAdapterRegistry
+        // Poora hissa surakshit: adapter ki galti app NAHI girayegi.
+        runCatching { messagingAdapterRegistry }
+            .onFailure { Log.w("HermesApp", "adapter registry skip: ${it.message}") }
         appScope.launch {
-            telegramAdapter?.let { adapter ->
+            runCatching { telegramAdapter }.getOrNull()?.let { adapter ->
                 launch {
                     runCatching { adapter.connect() }
                         .onFailure { Log.w("HermesApp", "telegram connect fail: ${it.message}") }
                 }
             }
-            discordAdapter?.let { adapter ->
+            runCatching { discordAdapter }.getOrNull()?.let { adapter ->
                 launch {
                     runCatching { adapter.connect() }
                         .onFailure { Log.w("HermesApp", "discord connect fail: ${it.message}") }
                 }
             }
-            slackAdapter?.let { adapter ->
+            runCatching { slackAdapter }.getOrNull()?.let { adapter ->
                 launch {
                     runCatching { adapter.connect() }
                         .onFailure { Log.w("HermesApp", "slack connect fail: ${it.message}") }
                 }
             }
-            whatsAppCloudAdapter?.let { adapter ->
+            runCatching { whatsAppCloudAdapter }.getOrNull()?.let { adapter ->
                 launch {
                     runCatching { adapter.connect() }
                         .onFailure { Log.w("HermesApp", "whatsapp connect fail: ${it.message}") }
                 }
             }
-            signalAdapter?.let { adapter ->
+            runCatching { signalAdapter }.getOrNull()?.let { adapter ->
                 launch {
                     runCatching { adapter.connect() }
                         .onFailure { Log.w("HermesApp", "signal connect fail: ${it.message}") }
                 }
             }
-            ntfyAdapter?.let { adapter ->
+            runCatching { ntfyAdapter }.getOrNull()?.let { adapter ->
                 runCatching { adapter.connect() }
                     .onFailure { Log.w("HermesApp", "ntfy connect fail: ${it.message}") }
             }
@@ -1507,6 +1525,20 @@ class HermesApp : Application() {
     /** App shuru hote hi cron ka tick zinda rakho (FINAL_PLAN Kadam 8). */
     override fun onCreate() {
         super.onCreate()
+        // Crash recorder: app gire toh wajah file me likh jaye;
+        // agli baar khulte hi chat me dikhegi (screenshot ke liye).
+        try {
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    val trace = error.stackTraceToString().take(3000)
+                    File(filesDir, "last-crash.txt").writeText(trace)
+                } catch (ignored: Exception) {
+                }
+                previous?.uncaughtException(thread, error)
+            }
+        } catch (ignored: Exception) {
+        }
         // §4 config migration — purani config shaklein naye schema
         // par. Koi gadbad ho toh app rukti NAHI (config apni
         // aakhri achhi haalat me chalti rehti hai).
@@ -1559,7 +1591,11 @@ class HermesApp : Application() {
         }
         // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
         // rehta hai taaki naya job turant schedule ho sake.
-        CronScheduler.ensureScheduled(this)
+        try {
+            CronScheduler.ensureScheduled(this)
+        } catch (e: Exception) {
+            Log.w("HermesApp", "cron schedule skipped: ${e.message}")
+        }
     }
 
     /** Built-in memory store — file-backed MEMORY.md/USER.md (Kadam 4). Folder profile-wise (§4). */
