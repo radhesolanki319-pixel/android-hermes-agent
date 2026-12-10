@@ -205,7 +205,7 @@ data class SlackAdapterConfig(
     val markdownBlocks: Boolean = false,
     /** Per-attachment byte cap — 0 = unlimited; default 32 MiB. */
     val maxAttachmentBytes: Long = 32L * 1024 * 1024,
-    /** Channel skill bindings — `{channel_id: [skill...]}` (config se). */
+    /** Channel skill bindings — channel_id se skill list (config se). */
     val channelSkillBindings: Map<String, List<String>> = emptyMap(),
     /** Per-channel prompts — `{channel_id: prompt}` (config se). */
     val channelPrompts: Map<String, String> = emptyMap(),

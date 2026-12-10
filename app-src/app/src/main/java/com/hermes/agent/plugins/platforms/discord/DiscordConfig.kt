@@ -193,7 +193,7 @@ data class DiscordAdapterConfig(
     val missedMessageBackfillLimit: Int = 100,
     val missedMessageBackfillMaxDispatches: Int = 25,
     val missedMessageBackfillMaxAttempts: Int = 3,
-    /** Channel skill bindings — `{channel_id: [skill...]}` (config se). */
+    /** Channel skill bindings — channel_id se skill list (config se). */
     val channelSkillBindings: Map<String, List<String>> = emptyMap(),
     /** Per-channel prompts — `{channel_id: prompt}` (config se). */
     val channelPrompts: Map<String, String> = emptyMap(),
