@@ -30,11 +30,12 @@ line me) — waha asli ginati line me likhi hai.
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
 session, tools, skills padhna, persona, cron, chat screen. Baaki 5
-hisse ban sakte hain aur banaane baaki hain. Sirf 13 hisse aise hain
+hisse ban sakte hain aur banaane baaki hain. Sirf 12 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
-the; provider discovery, plugin loader, pm aur android_display ke
-Android roop ban gaye hain — §5, §12, §15, §11.)
+the; provider discovery, plugin loader, pm, android_display aur
+Codex app-server ke Android roop ban gaye hain — §5, §12, §15,
+§11, §1.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
 1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 52 ban chuke hain (browser tools ke 18 baaki hain).
@@ -394,7 +395,7 @@ jisse app khud baat karti hai.
 
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
-| 1. Agent loop | 29 | 28 | 0 | 1 |
+| 1. Agent loop | 29 | 29 | 0 | 0 |
 | 2. Session/State | 13 | 12 | 0 | 1 |
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
@@ -410,7 +411,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 5 | 0 | 1 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **187** | **5** | **13** |
+| **KUL** | **205** | **188** | **5** | **12** |
 
 ---
 

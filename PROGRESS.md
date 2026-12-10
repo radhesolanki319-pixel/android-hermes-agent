@@ -2393,3 +2393,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **Tree note:** 127 uncommitted entries (108 untracked) — provider-client sweep (~20 naye clients), 18 browser tools (Dec 9 08:40 se untracked), Kanban tools, plugins. Junk `gateway/HermesApiServer.kt.bak` hatayi (asal `.kt` maujood hai).
 - **Ginati: ✅ 187, 🔨 5, 🚫 13 = 205.** Baaki 🔨 5: §6 browser tools (18), §12 video-gen (4), §12 browser providers (3), §12 Kanban (core slice done, baaki system), §12 dashboard auth. 200 ke liye in 5 + kuch 🚫 Android roop chahiye — aaj shaam ka user target abhi bhi khula hai.
 - User ko koi update nahi (silence order — sirf 205 par aakhri report).
+
+## 2026-12-10 ~10:12 IST — sudhaar: parallel Codex flip (188) + computer_use flip CI par atka
+- Isi run ke beech parallel kaam ne 2 commits push kiye: f0d62ac5 (§6 computer_use Android roop — tools/computeruse/, 2422 lines, 69/69 fixtures) aur b52a5a8a (§1 Codex app-server flip — CI run 48472015447 green ke baad). Isse **ginati 187 → 188 (✅ 188, 🔨 5, 🚫 12 = 205)** ho gayi.
+- ⚠️ Mera commit 0255c594 ka message ("186/5/14 -> 187/5/13") uske land hote-hote purana ho gaya tha — Codex flip beech me aa gaya. Is run ne footer dobara milaya: §1 row 29/0/0, KUL row **188/5/12**, prose "Sirf 12 hisse" + Codex §1 parenthetical me. Section footer §1 (line 83) pehle se 29/0/0 tha. Ab header, footer, section footers aur line-ginati — sab ek jaise hain.
+- **computer_use flip ABHI NAHI:** line 190 abhi 🚫 hi hai — uske code commit f0d62ac5 ki CI run 48473582962 abhi in_progress hai. Green hote hi flip hoga (→189). Isko flip karne wala wahi actor hoga ya agla run — is run ne haath nahi lagaya.
+- Meri pehli PROGRESS entry (~10:05) ki "Ginati: 187/5/13" wali line bhi isi wajah se purani ho gayi — sahi ginati yahi hai: **188/5/12**.
+- Workers A/B abhi bhi verification me hain (video-gen/browser-providers/dashboard-auth); unke results aane par flip centrally hoga.
