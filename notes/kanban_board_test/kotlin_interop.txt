@@ -1,0 +1,2 @@
+CASE|read_board_interop|{"slug":"t-board","name":"T Board","description":"changed","icon":"📌","color":"","default_workdir":null,"project_id":null,"created_at":"<ts>","archived":false,"db_path":"$ROOT/kanban/boards/t-board/kanban.db"}
+CASE|paths_interop|{"db_board":"$ROOT/kanban/boards/t-board/kanban.db"}

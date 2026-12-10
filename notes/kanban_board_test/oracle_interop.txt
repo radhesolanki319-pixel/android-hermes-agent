@@ -1,0 +1,2 @@
+CASE|read_board_interop|{"archived": false, "color": "", "created_at": "<ts>", "db_path": "$ROOT/kanban/boards/t-board/kanban.db", "default_workdir": null, "description": "changed", "icon": "📌", "name": "T Board", "project_id": null, "slug": "t-board"}
+CASE|paths_interop|{"db_board": "$ROOT/kanban/boards/t-board/kanban.db"}

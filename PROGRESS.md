@@ -5,6 +5,18 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-10 ~09:55 IST)
+
+- **Is run — watchdog (loop zinda, restart NAHI) + §12 Kanban board system CORE SLICE (code + oracle 34/34) + loop ke 4 flips verify + stale ginati sudhaar:**
+  PARITY_LIST ginati ab **✅ 186, 🔨 5, 🚫 14 — KUL 205** (line-ginati se jaancha: grep 187/6/15 minus 3 legend lines; top table + "Baaki 5" + KUL row + §6/§11/§12 footers + final table sab milaye).
+  - **Watchdog — VM restart NAHI (uptime ~5:01, boot ~23:19 UTC — 14th restart hi):** mission loop ZINDA + ACTIVE (bash 6190 / claude 41487, ROUND START 02:59:27 UTC; log 04:22:49 UTC par likha gaya; CPU 1:07; is run ke beech TranscriptionStreaming.kt 03:48 UTC par edit hui — loop abhi kaam kar raha hai). Aakhri log lines me 429 rate-limit dikha (free models daily limit) — process zinda hai, script agla round khud chalayega; **dobara NAHI chalaya.** 17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **Loop ke flips (is run ke beech, uske apne commits — verify kiye):** Meet bot ✅ → 183 (8742cc74, CI 48466184559 SUCCESS), Teams pipeline ✅ → 184 (2127026a, CI 48466977265 SUCCESS), STT poora ✅ → 185 (587e8312, CI 48468264373 SUCCESS — TranscriptionStreaming 793 + TranscriptionLocal 385 lines, 74/74 fixtures; whisper binary bundle nahi — imaandar unavailable), android_display 🚫→✅ → 186 (3586ecef, CI 48469051710 SUCCESS — Settings.Secure night display + extra dim; cinema imaandar unavailable). **CI ZINDA hai** (repo public hone ke baad billing block khatm).
+  - **§12 Kanban board system — CORE SLICE (code + oracle, line 🔨 hi — poora system baaki):** `plugins/kanban/` — `KanbanBoards.kt` (board.json metadata read/write, create/list/archive/delete, current pointer, slug normalize, kanban_db_path/workspaces/attachments/logs, `_board_path` resolver + env pins, fence guard `HERMES_DELEGATED_CHILD_CONTEXT` marker rule) + `KanbanWorkflow.kt` (8 columns + manual move matrix + validate/toDict) + `KanbanTasks.kt` (Task/Run/Comment/Attachment/Event + fromRow — required/optional/empty-is-null, legacy spawn_failures fallback, skills JSON, goal_mode) + `KanbanDb.kt` (SCHEMA_SQL akshar-ba-akshar — generator se copy, hash milaya) + `KanbanJson.kt` (Python json.dumps indent=2 jaisa). **ORACLE `notes/kanban_board_test/` — 34/34 CASE MATCH + 2 kt checks PASS** (asal `hermes_cli/kanban_db.py` + `kanban_db_boards.py` + `kanban_workflow.py` + `kanban_output.py` ke khilaf; ruamel.yaml stub sirf oracle me — asal code ko haath nahi). **Baaki (§12 line tabhi ✅):** tasks/dispatch/graph/notify/workspace/swarm/decompose/specify/diagnostics/transfer/workflow/PR-acceptance + dashboard plugin_api (1847 lines).
+  - **Stale ginati sudhaari (loop ke flip commits ne tables nahi milayi thi):** §6 footer 50/2/5 → **52/1/4**, §11 footer 8/0/4 → **7/0/5**, final table §6 row 50/2/5 → 52/1/4, §12 row 7/6/0 → **9/4/0**, KUL row 182/8/15 → **186/5/14** — sab line-ginati se mile. (Loop ke commit message ka "footer mila diya" daava galat tha.)
+  - **Loop se takraav nahi:** uski in-flight files (providers rewrite — 25+ naye clients, browser tools 18 untracked, video-gen/browser-providers/dashboard-auth plugins, TranscriptionStreaming — ab committed) ko haath nahi lagaya. Meri files sirf nayi hain (`plugins/kanban/` 5 files + `notes/kanban_board_test/`).
+  - **Baaki 🔨 5:** §6 browser tools (loop ka kaam — 18 files untracked), §12 video-gen providers + browser providers + dashboard auth (loop ke untracked + test dirs), §12 Kanban board system (baaki hissa — dispatch/graph/notify/...). **🚫 14:** pm ka Android roop code ban gaya hai (175413a4, PackageManagerTool 892 lines) par line abhi 🚫 hi hai — flip loop karega (CI green ke baad).
+  - User ko koi update nahi bheji (205 pure hone par hi).
+
 ## Haal (2026-12-10 ~06:08 IST)
 
 - **Is run — watchdog (loop zinda, restart NAHI) + §15 FTS5 CJK WIRING poora (code + oracle) + §11 wake word core poora (code + oracle) + loop ke bina-CI §9 flips dobara wapas:**
@@ -2340,3 +2352,34 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~07:52 IST — REPO PUBLIC ho gaya (user ka faisla) — CI ke liye
 - User ne khud chuna: "Repo public kar do". Public karne se pehle poore repo ki secret-scan ki (9,082 files): koi asli key nahi mili — sirf 2 docs me "Bearer <redacted>" placeholder the. Phir repo PUBLIC kiya (gh se verify: visibility PUBLIC).
 - Public repo par GitHub Actions free hota hai — billing block khatm hona chahiye. Ab CI run karke pakka karna hai ki runner milta hai aur build chalta hai; uske baad saare pending flips (26) ek-ek karke honge.
+
+## 2026-12-10 ~08:15 IST — cron run a634eccc TIMEOUT (3600s); 5 cloud-env files uncommitted
+- Cron ne 5 cloud sandbox files banayi (untracked, commit NAHI hui): ModalEnvironment.kt, DaytonaEnvironment.kt, SingularityEnvironment.kt, ManagedModalEnvironment.kt, VercelSandboxEnvironment.kt (tools/environments/). Oracle harness notes/cloud_sandbox_test/ me NAHI mila — cron ka "oracle exited 0" verify nahi hua.
+- ⚠️ In files me pehle se compile errors mili thi (fix-worker report): SingularityEnvironment + VercelSandboxEnvironment me contentOrNull use hai par kotlinx.serialization.json import NAHI — commit karne se pehle theek karna hoga, warna agli CI run tootegi. Isiliye commit nahi ki.
+- Cron ki "CI dead" wali baat PURANI hai: CI zinda hai — repo public hone ke baad 2 real runs chal chuki hain (48455366058 fail 2 KDoc errors; 48456188295 fail 60 errors; fix commit ke baad run 48458719545 chal rahi hai).
+- Dono Claude Code loop watchdog check me ALIVE the. User ko koi update nahi (silence order — sirf 205 par aakhri report).
+
+## 2026-12-10 ~08:21 IST — USER TARGET: aaj shaam tak 200
+- User: "Sab kuch karo aaj sham Tak 200 toh jho jayenge" / "Ho jayenge na?"
+- Muse ka jawab (jhootha wada NAHI): ~176 tak ka raasta saaf hai (149 pakke + ~27 code-taiyaar flips, CI green hote hi). 200 ke liye bache hue 🔨 (§6 ×8, §12 ×8, §2 ×1, §15 FTS5 CJK flip) + kuch 🚫 Android roop aaj hi pure hone padenge — kathin target, poori taakat laga di.
+- Kadam: CI rerun 48458719545 chal rahi hai (watch proc_25a06eb4f13d); worker A = 5 cloud-env files ke compile errors fix (§6 cloud sandboxes); worker B = §2 Telegram session store. Loop + cron apne hisse par lage hain.
+
+## 2026-12-10 ~08:30 IST — ✅ CI GREEN + GINATI 177
+- Run 48458719545 (rerun) SUCCESS — head d1feac6c (60-error fix commit). Pehli green CI 2026-12-09 shaam ke baad. Pehla rerun KSP plugin download ki network dikkat se fail hua tha (code ki galti nahi), rerun pass.
+- 28 flips kiye gaye (dono PARITY copies sync, footers jaanche gaye, kul 205): §9 ×8, §13 ×3 + §6 MCP-tools line, §10 Chronos + cron delivery, §12 Langfuse + Context engine, §6 SSH, §14 ACP, §11 ×6, §7 ×3, §15 FTS5 CJK. **Ginati: ✅ 177, 🔨 13, 🚫 15.**
+- Cloud-env 5 files fix hokar commit+push (package compile 0 errors local). Unki CI jaanch chalegi — pass par §6 cloud line flip (→178).
+- Baaki 🔨 13: §2 TG session store (worker chal raha), §6 STT, §6 browser tools, §6 manage_connections, §6 send_message, §6 Discord tools, §6 cloud (CI baaki), §12 video-gen, §12 browser providers, §12 Kanban, §12 Meet, §12 Teams, §12 dashboard auth. 200 ke liye inme se + 🚫 Android roopo se 23 aur chahiye.
+
+## 2026-12-10 ~08:35 IST — §5 '38 profiles' jaanch (Muse)
+- Purani chinta (HEAD par sirf 9 registered) ab purani ho gayi: HEAD ke ModelProvider.kt me bundledProfiles list me ~32 profile darj hain (Anthropic, Azure, Bedrock, Cohere, Copilot, Custom, DeepInfra, Deepseek, Fireworks, FreeLlmApi, GoogleAI, Groq, HuggingFace, JinaAI, KimiCoding, LmStudio, Minimax, Mistral, Novita, Ollama, OpenAiCodex, OpenRouter, Qwen, QwenOAuth, Replicate, Solar, StabilityAI, Together, Vertex, XAI, XaiOAuth, ZAI) + LocalServerProfiles/OAuthProfiles alag. Client files (35) HEAD me maujood hain.
+- Line ki asal baat (saare naam wale providers Kotlin me bane) ab HEAD se sabit hoti hai — un-flip ki zaroorat nahi. Pakki '38' ginati asal Hermes ki profile list se aakhri audit me milani hai.
+
+## 2026-12-10 ~08:41 IST — GINATI 179
+- Run 48461641531 SUCCESS (head 5b5bc9e — EnvironmentBase open fix). Isse pehle ke 2 runs ek-ek galti par fail hue the (ManagedModal encodeToString overload; phir execute final) — dono theek hue.
+- 2 flips: §2 Telegram session store + §6 Cloud sandboxes → **✅ 179, 🔨 11, 🚫 15 = 205**.
+- §6 Discord tools commit ho gaya (DiscordTools.kt 1078 lines, 114/114 fixtures) — uski CI run 48461995164 chal rahi hai; pass par flip (→180).
+- manage_connections worker chal raha hai. Baaki 🔨 11: STT, browser tools, manage_connections, send_message, Discord tools (CI baaki), video-gen, browser providers, Kanban, Meet, Teams, dashboard auth.
+
+## 2026-12-10 ~09:15 IST — cron run 8ff16035 TIMEOUT; JourneyInsights repair
+- Cron ne §11 Journey/Insights fidelity oracle try kiya (11 fixes), par compile fail hua (missing deps) — test chala hi nahi. Uske JourneyInsights.kt wale changes (59+/34-) commit NAHI hue the; **Muse ne unhe wapas HEAD wali jaanch-pass copy par lauta diya** taaki agle CI run ko koi khatra na ho. Oracle notes project-repo/notes/journey_insights_test/ me pada hai (untracked) — baad me poori dependency ke saath dobara try karna hai.
+- Loop watchdog: mission loop ALIVE. Ginati 182/8/15 (cron ne bhi grep se verify ki).

@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 50, 🔨 2, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 52, 🔨 1, 🚫 4**
 
 ---
 
@@ -323,7 +323,7 @@ jisse app khud baat karti hai.
 - ✅ Pets / skins / themes (CLI ki sajavat aur saathi — `hermes_cli/pets.py`, `skin_*.py`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Journey / Insights (istemal ki report aur seekh — `hermes_cli/journey.py`, `agent/insights.py`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 12 hisse — ✅ 8, 🔨 0, 🚫 4**
+**Ilaaka ginati: 12 hisse — ✅ 7, 🔨 0, 🚫 5**
 
 > Note: upar TTS providers ko ek alag line di hai, isliye is
 > ilaake ki kul ginati 12 hai (saransh table me yahi ginati milegi).
@@ -337,7 +337,7 @@ jisse app khud baat karti hai.
 - 🔨 Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`)
 - 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
 - ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
-- 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar)
+- 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar) — **CORE SLICE BAN GAYA (is run, line 🔨 hi — poora system baaki):** `plugins/kanban/KanbanBoards.kt` (board.json metadata, create/list/archive/delete, current pointer, slug, paths, fence guard) + `KanbanWorkflow.kt` (8 columns + manual move matrix) + `KanbanTasks.kt` (Task/Run/Comment/Attachment/Event + fromRow) + `KanbanDb.kt` (SCHEMA_SQL akshar-ba-akshar) + `KanbanJson.kt` + `notes/kanban_board_test/` (**oracle 34/34 MATCH + 2 kt checks** — asal Python ke khilaf). Baaki: tasks/dispatch/graph/notify/workspace/swarm/decompose/specify/diagnostics/transfer/workflow/PR-acceptance + dashboard plugin_api — uske baad hi ✅ hogi.
 - ✅ Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Observability — Langfuse (`plugins/observability/langfuse`) — **ban gaya (CI green 2026-12-10)**
@@ -399,18 +399,18 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 50 | 2 | 5 |
+| 6. Tools | 57 | 52 | 1 | 4 |
 | 7. Skills | 12 | 12 | 0 | 0 |
 | 8. Gateway/API server | 14 | 14 | 0 | 0 |
 | 9. Messaging darwaze | 8 | 8 | 0 | 0 |
 | 10. Cron | 8 | 8 | 0 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 7 | 0 | 5 |
-| 12. Plugins | 13 | 7 | 6 | 0 |
+| 12. Plugins | 13 | 9 | 4 | 0 |
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 4 | 0 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **182** | **8** | **15** |
+| **KUL** | **205** | **186** | **5** | **14** |
 
 ---
 
