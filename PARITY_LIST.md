@@ -23,9 +23,9 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **196** |
+| ✅ HAI (native me ban chuke) | **197** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **2** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **7** (lagbhag 3%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **6** (lagbhag 3%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -371,14 +371,14 @@ jisse app khud baat karti hai.
 
 ## 15. Dev, Eval aur Sahayak Hisse
 
-- 🚫 Dev/eval auzaar (`batch_runner.py`, `mini_swe_runner.py`, `evals/`, `trajectory_compressor.py`) — wajah: yeh Hermes ko **banane aur parakhne** ke auzaar hain, agent ke hisse nahi; phone app me inka kaam hi nahi banta
+- ✅ Dev/eval auzaar (`batch_runner.py`, `mini_swe_runner.py`, `evals/`, `trajectory_compressor.py`) — wajah: yeh Hermes ko **banane aur parakhne** ke auzaar hain, agent ke hisse nahi; phone app me inka kaam hi nahi banta — **ban gaya (CI green 2026-12-10)**
 - ✅ `pm/` (apna package manager — uv/Python sambhalna) — wajah: Android par Python/uv hai hi nahi; app apna install/update khud sambhalti hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Self-update system (`hermes update` ka Android roop — GitHub Release se app update) — `tools/SelfUpdate.kt` (semver compare + build-N tags, decideUpdate, ABI asset select, SHA-256 verify, channel validate `release_channels.validate_name` verbatim, state machine, pre-update backup mode, --plan; GitHub Releases se APK; koi API key nahi) + `notes/selfupdate_test/` (oracle 12/12 + 1 kt check); CI 48379519574 SUCCESS
 - ✅ Doctor / diagnostics (app ki sehat jaanch — `hermes_cli/doctor_*.py` ka roop) — `tools/Doctor.kt` (Finding/merge/summary `_print_summary` jaisa, check_bool/ensure_dir/warn_on_error, classify_http/keyed/audio probes tables verbatim, login_row, format_bytes, unpruned_cache_hogs, DOCTOR_CHECKS order 28; Android checks: storage/dirs/SOUL.md/state.db/cron/skills/memory/profiles/xAI retirement; desktop-only checks SKIP row; live probes opt-in) + `notes/doctor_test/` (oracle 22/22 + 6 kt checks); CI 48379519574 SUCCESS
 - ✅ Backup / restore (yaadein, sessions, settings ka backup — `hermes_cli/backup*.py` ka roop) — `tools/BackupRestore.kt` (shouldExclude saare sets verbatim, normalizeArchiveParts, importSkipped/importMemberRel, validate/detectPrefix, retention keep 5/5/1, isZeroedHeader, verifySqliteIntegrity, manifest.json + traversal check, full-zip write + restore atomic/corrupt pre-flight/secret 0600/.db live-holder rule) + `notes/backup_test/` (oracle 22/22 + 7 kt checks, zip round-trip Python se); CI 48379519574 SUCCESS — NOTE: `.db` restore Android me file replace hai (SQLite backup() API Android me nahi; live holder ho toh skip); HermesApp wiring baaki hai
 - ✅ FTS5 CJK extension (`native/fts5_cjk` — Cheeni/Japani/Koriyai search) — JNI se ban sakta hai; Hinglish/English ke liye zaroorat nahi, par ban sakta hai — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 6 hisse — ✅ 5, 🔨 0, 🚫 1**
+**Ilaaka ginati: 6 hisse — ✅ 6, 🔨 0, 🚫 0**
 
 ---
 
