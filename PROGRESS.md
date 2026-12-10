@@ -5,6 +5,17 @@ Repo: `radhesolanki319-pixel/android-hermes-agent` — code `project-repo/app-sr
 Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 (meel — GitHub par bhi dikhe) dono jagah ek jaisi rakhi jati hai.*
 
+## Haal (2026-12-10 ~15:03 IST)
+
+- **Is run — watchdog RESTART (VM 16th restart) + dark-mode wiring COMMITTED + CI SUCCESS + final APK verify (parity 205/205, koi flip nahi):**
+  PARITY_LIST ginati ab bhi **✅ 205, 🔨 0, 🚫 0 — KUL 205** (sakht line-ginati se jaancha: `^- ✅/🔨/🚫` = 206/1/1 minus 3 legend lines; dono copies ek jaisi, diff saaf).
+  - **Watchdog — VM RESTART HUA (16th):** uptime 1 min at 09:33:43 UTC (boot ~09:32 UTC) — isiliye 09:04:03 UTC wala round (bash 3879 / claude 3893) bina ROUND END mara; log 09:04 UTC par ruka, `ps` me koi run-claude process nahi tha. **Dobara chalaya** (`setsid nohup bash run-claude-mission.sh`, bash **1722** / claude **1724**, ROUND START **09:33:49 UTC** — alag exec se `ps` dekh kar zinda confirm). 17-loop ALL DONE 08:57:18 UTC (by design) — dobara nahi chalaya. Entry `claude-code-reports/LOOP-STATUS-2026-12-08-night.md` me hai.
+  - **DARK MODE — wiring COMMITTED (eabb98c4, main agent ke direct workers ka kaam — loop ka nahi):** committed code se verify — manifest line 44 `android:theme="@style/HermesDark"`, teeno activities me `HermesTheme.applyTo` (ChatActivity:71, MainActivity:32, PersonaSettingsActivity:70), ChatActivity me koi halka rang (`#D6E9FF`/`#ECECEC`) nahi bacha, themes.xml me `HermesDark`. 47 files, 5725 insertions (wiring: gateway heartbeat, cron delivery, Kanban SQLite DB, browser 18 tools, §9 adapters, send_message, §5 profiles 54, wake-word merge — voice/WakeWord.kt delete). **CI 48511486384 SUCCESS** (`gh run list` se verify).
+  - **FINAL APK build-277 — main agent ne bhej diya (is run se pehle, ~14:45 IST entry):** file `~/workspace/hermes-final/HermesAgent-final.apk` maujood, **43,910,961 bytes** — entry wale size se milta hai. Is run ne sirf file + size verify kiye; APK download/send main agent ka kaam tha.
+  - **KADAM 9 — abhi bhi WAITING_USER:** `HERMES_TEST_REPORT.md` maujood hai, saare 6 test PENDING — phone par test + Settings me user ki khud ki key (key kabhi chat me nahi; koi default provider/model/key nahi). User shaam ko install karke test karega — uske baad hi "sab chalta hai" ka aakhri dawa hoga.
+  - **CI:** HEAD eabb98c4 ki run **48511486384 SUCCESS**. Is run ka PROGRESS-only commit bhi CI se guzrega (markdown-only badlav).
+  - User ko koi update nahi bheji (silence order — sirf 205 + Kadam 9 + APK par aakhri report; APK wali report main agent de chuka hai).
+
 ## Haal (2026-12-10 ~14:33 IST)
 
 - **Is run — watchdog RESTART (VM 15th restart ki wajah se loop mara) + parity 205/205 dobara verify + dark-mode flip abhi bhi uncommitted (koi flip nahi):**
@@ -2501,3 +2512,12 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - App ke HEAD me ProviderProfile objects sirf **10** hain (Custom, FreeLlmApi, OpenRouter, LmStudio, Ollama, CodexOAuth, Copilot, QwenOAuth, XaiOAuth, XAI) aur *Client.kt sirf **7**.
 - Parity line jin clients ka naam leti hai (NvidiaClient, GroqClient, MistralClient, OpenAiCodexClient, DeepInfraClient, DeepseekClient, FireworksClient, GeminiClient, MinimaxClient, NovitaClient, KimiCodingClient, ZAIClient) — woh HEAD me NAHI hain; woh sirf working tree me untracked loop files hain (tree me kul 32 Client files). VertexClient HEAD me hai.
 - FAISLA: un-flip NAHI (files asal me maujood hain, loop wiring round me unhi par kaam kar raha hai) — par FINAL AUDIT/WIRING PASS me har untracked provider client ki jaanch + commit + CI-green + profile registration zaroori hai, taaki ginati asal 44 se mile. Bina iske §5 line ka dawa aadha hi sabit hota hai.
+
+## FINAL APK TAIYAAR (2026-12-10 ~14:45 IST, main agent verify)
+- Wiring commit **eabb98c4** push; CI run **48511486384 SUCCESS** (asal Gradle build green).
+- Release **build-277** ka APK download karke khud jaancha: size 43,910,961 bytes; dex me KanbanAndroidDb/HermesTuiBackend classes maujood; aapt se manifest verify — application theme = HermesDark resource, HermesAccessibilityService ghoshit.
+- Dark mode: manifest theme + ChatActivity/MainActivity/PersonaSettingsActivity par HermesTheme (Part A, 19/19 wake-word fixtures ke saath).
+- Wiring (Part B + D): GatewayStateStore+heartbeat, cron delivery, Kanban SQLite DB, browser 18 tools, §9 adapters + PairingStore + MessagingAuthorizer, send_message registered, dashboard/TUI backends, Meet/Teams construction, manage_connections.
+- §5 profiles: 54 registered (asal 44 dirs me se 42 cover; copilot-acp + solstice jaan-boojh kar bahar — wajah PROGRESS audit entry me).
+- APK file: ~/workspace/hermes-final/HermesAgent-final.apk — user ko bhej diya gaya.
+- BACHA: sirf Kadam 9 phone test — user shaam ko install karke Settings me apni key daalega aur ek chat message test karega (WAITING_USER). Uske baad hi "sab chalta hai" ka aakhri dawa hoga.
