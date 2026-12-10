@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **182** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **8** |
+| ✅ HAI (native me ban chuke) | **183** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **7** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 8
+session, tools, skills padhna, persona, cron, chat screen. Baaki 7
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -338,7 +338,7 @@ jisse app khud baat karti hai.
 - 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
 - ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
 - 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar)
-- 🔨 Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`)
+- ✅ Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`) — **ban gaya (CI green 2026-12-10)**
 - 🔨 Teams pipeline (meeting ki pipeline — `plugins/teams_pipeline/`)
 - ✅ Observability — Langfuse (`plugins/observability/langfuse`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Disk-cleanup plugin (storage saaf karna) — `tools/DiskCleanupTool.kt`: status (cacheDir/filesDir/external-files ka hisaab, andar ke bade folders ki soochi, StatFs se phone ki kul/khaali jagah) + cleanup (sirf app ke APNE cache/temp folders — cacheDir, externalCacheDir, terminal-output, agent tmp/temp; user ki files/sessions/memory ko haath NAHI; `dry_run` preview bhi); manifest `plugins/PluginRegistry.kt` ke bundled manifests me darj. Hook-based auto-track wala hissa §1 hooks ke saath baaki hai
@@ -346,7 +346,7 @@ jisse app khud baat karti hai.
 - 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
 - ✅ Context engine plugin (`plugins/context_engine/`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 13 hisse — ✅ 7, 🔨 6, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 8, 🔨 5, 🚫 0**
 
 ---
 
