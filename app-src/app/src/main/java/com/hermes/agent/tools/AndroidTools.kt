@@ -30,7 +30,8 @@ import kotlinx.serialization.json.put
  * ⭐ FINAL_PLAN §3a: torch `CameraManager.setTorchMode` se chalta hai —
  * PowerManager se NAHI (Claude Code ke plan ki galti sudhaari gayi).
  *
- * 7va tool (android_display) NAHI banega — FINAL_PLAN §3d.
+ * 7va tool (android_display) yaha NAHI hai — woh alag file
+ * `AndroidDisplayTool.kt` me hai (uska imaandaar Android roop).
  */
 class AndroidTools(private val context: Context) {
 
