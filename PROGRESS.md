@@ -2327,3 +2327,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - ⚠️ PARITY sudhaar: optional MCPs catalog **67 nahi, 65** hai — optional-mcps/ me 65 dirs gin kar pakka kiya; parity line 65 kar di (flip nahi, sirf ginati sudhaar).
 - Uska CI run 48444095612 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 17 lagatar dead runs. §13 ke 3 flips bhi CI recovery par atke hain.
 - Chain: §7 skills seeding (58 bundled + 154 optional + Rin 3,786) ka worker chal raha hai. Loop ke assets (optional-skills/, rin-skills/) tree me pehle se hain — worker ko verify karke aage badhane ko kaha gaya hai.
+
+## 2026-12-10 ~07:11 IST — §7 skills seeding committed; CI abhi bhi band (18 dead runs)
+- §7 seeding commit ho gaya (AssetSkillSeeder rewrite 431 lines + SkillManager + SkillFrontmatter + assets: 58 bundled + 154 optional + Rin 3,786 — byte-identical verify, ~77 MB; worker jaanch: harness compile saaf, 25/25 fixture checks). Loop ki tooti seeder (9 compile errors) ki jagah sahi rewrite hai; HermesApp call waisa ka waisa kaam karta hai.
+- Uska CI run 48449991307 bhi wahi infra fail (3s, runner nahi mila, 0 steps) — kul 18 lagatar dead runs. §7 ke 3 flips bhi CI recovery par atke hain.
+- Chain: §10 cron delivery (messaging platforms par nateeja bhejna) ka worker chal raha hai.
