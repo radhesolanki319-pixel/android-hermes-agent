@@ -140,6 +140,8 @@ class CronAlarmReceiver : BroadcastReceiver() {
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             try {
                 CronScheduler.runTickAndRearm(context.applicationContext)
+            } catch (ignored: Throwable) {
+                // Alarm tick ki galti app NAHI girayegi.
             } finally {
                 pending.finish()
             }
@@ -151,6 +153,9 @@ class CronAlarmReceiver : BroadcastReceiver() {
 class CronBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action != Intent.ACTION_BOOT_COMPLETED) return
-        CronScheduler.ensureScheduled(context.applicationContext)
+        try {
+            CronScheduler.ensureScheduled(context.applicationContext)
+        } catch (ignored: Throwable) {
+        }
     }
 }

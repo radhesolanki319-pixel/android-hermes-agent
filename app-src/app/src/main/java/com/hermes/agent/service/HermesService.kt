@@ -29,10 +29,15 @@ class HermesService : Service() {
         // main thread par banta tha — app khulte hi girti thi.)
         try {
             createNotificationChannel()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w("HermesService", "channel skip: ${e.message}")
         }
-        startForeground(NOTIFICATION_ID, buildNotification())
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (e: Throwable) {
+            Log.w("HermesService", "startForeground fail: ${e.message}")
+            HermesApp.recordStartupError(this, "startForeground", e)
+        }
         // §2 gateway heartbeat — is process ki maujudgi
         // gateway state me darj karo (background thread par;
         // DB IO main thread par nahi). Galti par server
@@ -42,7 +47,7 @@ class HermesService : Service() {
                 val app = HermesApp.from(this)
                 app.gatewayRunning = true
                 app.gatewayHeartbeatWriter.start()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w("HermesService", "heartbeat skip: ${e.message}")
             }
         }.start()
@@ -50,8 +55,9 @@ class HermesService : Service() {
         Thread {
             try {
                 HermesApp.from(this).apiServer.start()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w("HermesService", "api server fail: ${e.message}")
+                HermesApp.recordStartupError(this, "apiServer", e)
             }
         }.start()
         // §9 messaging adapters — polling/connection ka jeevan
@@ -62,7 +68,7 @@ class HermesService : Service() {
         Thread {
             try {
                 HermesApp.from(this).startMessagingAdapters()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w("HermesService", "adapters skip: ${e.message}")
             }
         }.start()

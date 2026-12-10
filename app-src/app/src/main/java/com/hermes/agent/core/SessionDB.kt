@@ -448,7 +448,7 @@ interface SessionDao {
         SystemPromptEntity::class, SessionEntity::class, MessageEntity::class,
         SessionModelUsageEntity::class, StateMetaEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class SessionDB : RoomDatabase() {
@@ -683,6 +683,11 @@ abstract class SessionDB : RoomDatabase() {
 
         fun create(context: Context, dbName: String = DB_NAME): SessionDB =
             Room.databaseBuilder(context.applicationContext, SessionDB::class.java, dbName)
+                // v1 (2026-12-08 build) me 3 entities thi, ab 5 hain.
+                // Migration na mile toh DB naye sire se bane — purani
+                // test-chat ja sakti hai, par app zombie nahi hogi
+                // (identity-hash mismatch par har query marti thi).
+                .fallbackToDestructiveMigration()
                 // WAL mode — asal Python roop (hermes_core/persistence/wal.py)
                 // ki tarah; ek-process app me bhi reader/writer takraar
                 // kam hoti hai.

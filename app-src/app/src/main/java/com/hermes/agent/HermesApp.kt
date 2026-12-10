@@ -1549,7 +1549,7 @@ class HermesApp : Application() {
         // aakhri achhi haalat me chalti rehti hai).
         try {
             hermesConfig.ensureMigrated()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w("HermesApp", "config migration skipped: ${e.message}")
         }
         // §4 i18n bandhan: display.language badle (ya poora
@@ -1564,7 +1564,7 @@ class HermesApp : Application() {
                 }
             }
             I18nLayers.facadeResetHook = { i18n.resetLanguageCache() }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w("HermesApp", "i18n wiring skipped: ${e.message}")
         }
         // §12 Kanban tools ka context — board slug se asal
@@ -1579,7 +1579,7 @@ class HermesApp : Application() {
                     attachmentsRoot = kanbanBoards.attachmentsRoot(board),
                     fetchUrl = { url -> kanbanFetchUrl(url) }
                 )
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w("HermesApp", "kanban context unavailable: ${e.message}")
                 null
             }
@@ -1590,7 +1590,7 @@ class HermesApp : Application() {
         appScope.launch {
             try {
                 gatewayStateStore.pruneStaleHeartbeats(120.0)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Log.w("HermesApp", "gateway heartbeat prune skipped: ${e.message}")
             }
         }
@@ -1598,7 +1598,7 @@ class HermesApp : Application() {
         // rehta hai taaki naya job turant schedule ho sake.
         try {
             CronScheduler.ensureScheduled(this)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w("HermesApp", "cron schedule skipped: ${e.message}")
         }
     }
@@ -1935,6 +1935,26 @@ class HermesApp : Application() {
 
         fun from(context: android.content.Context): HermesApp =
             context.applicationContext as HermesApp
+
+        /**
+         * Startup par pakdi gayi galti (Error samet) file me likho —
+         * chat khulte hi wajah bubble me dikhegi, screenshot ke liye.
+         * App zinda rehti hai; sirf woh hissa band rehta hai.
+         */
+        fun recordStartupError(
+            context: android.content.Context,
+            where: String,
+            error: Throwable
+        ) {
+            try {
+                val text = "[$where] " + error.stackTraceToString().take(3000)
+                File(context.filesDir, "startup-error.txt").writeText(text)
+                context.getExternalFilesDir(null)?.let { dir ->
+                    File(dir, "startup-error.txt").writeText(text)
+                }
+            } catch (ignored: Throwable) {
+            }
+        }
     }
 }
 

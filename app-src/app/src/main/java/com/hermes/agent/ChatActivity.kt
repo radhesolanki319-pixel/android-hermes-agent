@@ -157,13 +157,15 @@ class ChatActivity : Activity(), SlashAgentOps {
         }
         setContentView(root)
 
+        // Crash/startup galti ki wajah sabse pehle dikhao —
+        // service baad me, taaki wajah screen par aa hi jaye.
+        showLastCrashIfAny()
+
         // Server bhi zinda rakho (purani MainActivity wali aadat).
         try {
             HermesService.start(this)
-        } catch (ignored: Exception) {
+        } catch (ignored: Throwable) {
         }
-
-        showLastCrashIfAny()
         try {
             loadHistory()
         } catch (ignored: Exception) {
@@ -174,7 +176,8 @@ class ChatActivity : Activity(), SlashAgentOps {
     // user screenshot bhej sake. Dikhane ke baad file hata do.
     private fun showLastCrashIfAny() {
         try {
-            val crashFile = File(filesDir, "last-crash.txt")
+            val crashFile = File(filesDir, "last-crash.txt").takeIf { it.exists() }
+                ?: File(filesDir, "startup-error.txt")
             if (!crashFile.exists()) return
             val trace = crashFile.readText().take(1200)
             crashFile.delete()
@@ -212,7 +215,7 @@ class ChatActivity : Activity(), SlashAgentOps {
         Thread {
             val rows = try {
                 runBlocking { app.sessionDb.sessionDao().getMessages(sessionId) }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 emptyList()
             }
             // Sirf user/assistant ke asal jawab — tool wali andruni
