@@ -2601,3 +2601,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **20:33 ke baad ki nayi halat:** ANTIGRAVITY FULL FIX commit ebbd5377 (20:36 IST — Android ICU regex asal wajah: UNICODE_CHARACTER_CLASS + unescaped } patterns static init me ExceptionInInitializerError; sab fix + lazy OkHttpClients + Throwable guards + pakki signing chaabi) aur uska APK ~/workspace/hermes-final/HermesAgent-antigravity-fullfix.apk (43,926,317 bytes, 20:44 IST) taiyaar hai. Koi uncommitted tracked badlav nahi.
 - **WAITING_USER (akela bacha kaam):** user fullfix APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
+
+## 2026-12-10 ~21:33 IST — cron watchdog: mission pura, fts5-seed APK taiyaar, phone chat-reply test WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~15 min — ek aur restart); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi jis par loop kaam kare.
+- **21:03 ke baad ki nayi halat:** FTS5 OPTIONAL + OWNER SEED commit 83d16908 (21:15 IST — phone SQLite me FTS5 na ho toh LIKE khoj, DB fail ho toh bhi jawab; malik ke order par fresh install par FreeLLMAPI URL/key/model seed, stored choice kabhi override nahi) aur uska APK ~/workspace/hermes-final/HermesAgent-fts5-seed.apk (43,931,569 bytes, 21:21 IST) taiyaar/bheja ja chuka. Koi uncommitted tracked badlav nahi.
+- **WAITING_USER (akela bacha kaam):** user fts5-seed APK install karke ek chat message bheje aur asal jawab aaya ya nahi, yeh bataye. Pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
