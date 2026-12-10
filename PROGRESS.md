@@ -2299,3 +2299,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - ACP commit ho gaya (14 files, 5,483 lines; worker jaanch: harness compile saaf, 185/185 fixture checks). Loop ne same package me apni tooti AcpAdapter.kt (2,264 lines, syntax error + duplicate names) likh di thi — worker ke verified set ko rakha, loop wali file hatayi (dono ek saath commit hote toh CI duplicate-declaration se fail hota).
 - Uska CI run 48432421379 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 15 lagatar dead runs. §14 flip bhi CI recovery par atka hai.
 - Chain: §11 ke 6 baaki hisse (slash commands, voice mode, wake word, TTS providers, pets/skins/themes, journey/insights) ka worker chal raha hai.
+
+## 2026-12-10 ~05:54 IST — §11 committed; CI abhi bhi band (16 dead runs)
+- §11 commit ho gaya (10 files, 3,793 lines — slash 103-command registry + dispatch, voice mode + wake word, TTS providers + normalize, 9 skins + pets, journey/insights; worker jaanch: harness compile saaf, 88/88 fixture checks).
+- Uska CI run 48438518716 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 16 lagatar dead runs. §11 ke 6 flips bhi CI recovery par atke hain.
+- Chain: §13 MCP (client, server, 67-server catalog) ka worker chal raha hai. Cron ka McpCatalog pehle se hai — worker ko verify karke extend karne ko kaha gaya hai, duplicate nahi.
