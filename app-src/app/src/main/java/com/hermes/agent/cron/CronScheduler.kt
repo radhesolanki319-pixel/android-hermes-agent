@@ -53,7 +53,7 @@ object CronScheduler {
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
             try {
                 armNextAlarm(context.applicationContext)
-            } catch (ignored: Exception) {
+            } catch (ignored: Throwable) {
             }
         }
     }
@@ -62,7 +62,11 @@ object CronScheduler {
     fun ensureTickWork(context: Context) {
         val request = PeriodicWorkRequestBuilder<CronTickWorker>(
             TICK_INTERVAL_MINUTES, TimeUnit.MINUTES
-        ).build()
+        )
+            // Pehla tick turant nahi — app khulte hi cron tick
+            // startup ke saath takrata tha (crash ki ek wajah).
+            .setInitialDelay(TICK_INTERVAL_MINUTES, TimeUnit.MINUTES)
+            .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
             TICK_WORK_NAME,
             ExistingPeriodicWorkPolicy.KEEP,
@@ -109,7 +113,7 @@ object CronScheduler {
         } finally {
             try {
                 armNextAlarm(context.applicationContext)
-            } catch (ignored: Exception) {
+            } catch (ignored: Throwable) {
             }
         }
     }
@@ -126,7 +130,7 @@ class CronTickWorker(
         try {
             CronScheduler.runTickAndRearm(applicationContext)
             Result.success()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Agli baar dobara koshish — tick kabhi terminal fail nahi hota.
             Result.retry()
         }

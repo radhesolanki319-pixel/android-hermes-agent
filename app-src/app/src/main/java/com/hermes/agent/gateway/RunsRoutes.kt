@@ -499,11 +499,14 @@ class RunsHandler(
      * toh runs aaj jaise chalte hain; HermesApp `RoomMemberRoutes`
      * se normalizer de (pending wiring).
      */
-    private val roomDispatch: RoomDispatchNormalizer? = null
+    private val roomDispatch: RoomDispatchNormalizer? = null,
+    /** Agent der se bane — sirf asal turn par bulaya jata hai. */
+    private val agentProvider: () -> HermesAgent? = { agent }
 ) {
-    private val store: ResponseStore = responseStore ?: ResponseStore.inMemory()
-    private val idempotency: RunIdempotencyStore =
+    private val store: ResponseStore by lazy { responseStore ?: ResponseStore.inMemory() }
+    private val idempotency: RunIdempotencyStore by lazy {
         idempotencyStore ?: RunIdempotencyStore.inMemory()
+    }
 
     /** Background runs ki scope — request scope se aazad (run admit ke baad bhi chalta hai). */
     private val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -687,7 +690,7 @@ class RunsHandler(
 
     /** POST /v1/runs — run admit karo, 202 + run_id turant (asal `_handle_runs`). */
     suspend fun handleCreate(call: ApplicationCall) {
-        val agentRef = agent
+        val agentRef = agentProvider()
         if (agentRef == null) {
             call.respond(
                 HttpStatusCode.NotImplemented,
@@ -909,7 +912,7 @@ class RunsHandler(
         request: RunsRequest,
         instructions: String?
     ) {
-        val agentRef = agent ?: return
+        val agentRef = agentProvider() ?: return
         val runId = record.runId
         val sessionId = record.sessionId
         // Watcher handler-scope me chalta hai (executeRun ka child
@@ -1039,7 +1042,7 @@ class RunsHandler(
 
     /** Cancelled terminal (asal `_finish("cancelled", ...)`). */
     private fun finishRunCancelled(record: RunRecord) {
-        val pendingSteer = agent?.pendingSteer(record.sessionId)
+        val pendingSteer = agentProvider()?.pendingSteer(record.sessionId)
         finishRun(
             record, "cancelled",
             buildJsonObject {
@@ -1361,7 +1364,7 @@ class RunsHandler(
 
     /** POST /v1/runs/{run_id}/steer — chal rahe turn me guidance daalo (asal `_handle_steer_run`). */
     suspend fun handleSteer(call: ApplicationCall) {
-        val agentRef = agent
+        val agentRef = agentProvider()
         if (agentRef == null) {
             call.respond(
                 HttpStatusCode.NotImplemented,
@@ -1451,7 +1454,7 @@ class RunsHandler(
 
     /** POST /v1/runs/{run_id}/stop — chal raha turn roko (asal `_handle_stop_run`). */
     suspend fun handleStop(call: ApplicationCall) {
-        val agentRef = agent
+        val agentRef = agentProvider()
         if (agentRef == null) {
             call.respond(
                 HttpStatusCode.NotImplemented,

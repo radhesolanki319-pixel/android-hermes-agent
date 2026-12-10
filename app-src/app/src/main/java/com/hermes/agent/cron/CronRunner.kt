@@ -52,7 +52,15 @@ import java.util.UUID
 class CronRunner(
     private val context: Context,
     private val store: CronStore,
-    private val agent: HermesAgent,
+    private val agent: HermesAgent? = null,
+    /**
+     * Agent der se bane — CronRunner bante hi poora agent graph
+     * NAHI banna chahiye (startup crash ki wajah); sirf asal job
+     * turn par provider bulaya jata hai.
+     */
+    private val agentProvider: () -> HermesAgent = {
+        requireNotNull(agent) { "CronRunner: agent ya agentProvider chahiye" }
+    },
     private val sessionManager: SessionManager,
     /** Cron ka home — default profile par filesDir hi hai; naam wale profile par uska home (§4 profiles). */
     cronHomeDir: File = context.filesDir,
@@ -233,7 +241,7 @@ class CronRunner(
             var turn: com.hermes.agent.agent.TurnResult? = null
             var runError: String? = null
             try {
-                turn = agent.runConversation(
+                turn = agentProvider().runConversation(
                     TurnRequest(
                         sessionId = sessionId,
                         userText = userText,

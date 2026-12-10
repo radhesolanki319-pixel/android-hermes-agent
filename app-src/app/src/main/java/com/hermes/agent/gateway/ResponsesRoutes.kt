@@ -876,15 +876,17 @@ private class ResponsesStreamState(
  */
 class ResponsesHandler(
     private val agent: HermesAgent?,
-    responseStore: ResponseStore?
+    responseStore: ResponseStore?,
+    /** Agent der se bane — sirf asal turn par bulaya jata hai. */
+    private val agentProvider: () -> HermesAgent? = { agent }
 ) {
-    private val store: ResponseStore = responseStore ?: ResponseStore.inMemory()
+    private val store: ResponseStore by lazy { responseStore ?: ResponseStore.inMemory() }
 
     /** POST /v1/responses — turn chalao, stream ya ek JSON jawab. */
     suspend fun handleCreate(call: ApplicationCall) {
         // Local val me pakdo — member property ka smart cast
         // suspend call ke paar nahi tikta.
-        val agentRef = agent
+        val agentRef = agentProvider()
         if (agentRef == null) {
             call.respond(
                 HttpStatusCode.NotImplemented,

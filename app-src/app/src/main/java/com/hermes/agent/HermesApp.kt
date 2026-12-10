@@ -1531,18 +1531,28 @@ class HermesApp : Application() {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, error ->
                 try {
-                    val trace = error.stackTraceToString().take(3000)
+                    // Header pehle, phir 20 frames — stackTraceToString
+                    // khud Error par fail ho sakta hai, isliye seedha
+                    // frames likho taaki wajah hamesha bache.
+                    val trace = buildString {
+                        append(thread.name).append(": ")
+                        append(error.javaClass.name).append(": ")
+                        append(error.message).append('\n')
+                        error.stackTrace.take(20).forEach { frame ->
+                            append("  at ").append(frame).append('\n')
+                        }
+                    }
                     File(filesDir, "last-crash.txt").writeText(trace)
                     // File manager me dikhne wali jagah bhi —
                     // Android/data/com.hermes.agent/files/
                     getExternalFilesDir(null)?.let { dir ->
                         File(dir, "last-crash.txt").writeText(trace)
                     }
-                } catch (ignored: Exception) {
+                } catch (ignored: Throwable) {
                 }
                 previous?.uncaughtException(thread, error)
             }
-        } catch (ignored: Exception) {
+        } catch (ignored: Throwable) {
         }
         // §4 config migration — purani config shaklein naye schema
         // par. Koi gadbad ho toh app rukti NAHI (config apni
@@ -1826,7 +1836,9 @@ class HermesApp : Application() {
             providerKeyStore = providerKeyStore,
             providerConfigStore = providerConfigStore,
             openAiClient = openAiClient,
-            agent = hermesAgent,
+            // Agent der se bane — server start par poora graph
+            // NAHI banna chahiye (startup crash ki wajah).
+            agentProvider = { hermesAgent },
             clarifyStore = clarifyStore,
             approvalGate = approvalGate
         )
@@ -1852,7 +1864,8 @@ class HermesApp : Application() {
         CronRunner(
             context = this,
             store = cronStore,
-            agent = hermesAgent,
+            // Agent der se bane — sirf asal job turn par.
+            agentProvider = { hermesAgent },
             sessionManager = sessionManager,
             cronHomeDir = profileHome,
             messagingAdapters = messagingAdapterRegistry,
@@ -1947,7 +1960,16 @@ class HermesApp : Application() {
             error: Throwable
         ) {
             try {
-                val text = "[$where] " + error.stackTraceToString().take(3000)
+                // Header pehle, phir 20 frames — stackTraceToString
+                // khud Error par fail ho sakta hai.
+                val text = buildString {
+                    append('[').append(where).append("] ")
+                    append(error.javaClass.name).append(": ")
+                    append(error.message).append('\n')
+                    error.stackTrace.take(20).forEach { frame ->
+                        append("  at ").append(frame).append('\n')
+                    }
+                }
                 File(context.filesDir, "startup-error.txt").writeText(text)
                 context.getExternalFilesDir(null)?.let { dir ->
                     File(dir, "startup-error.txt").writeText(text)

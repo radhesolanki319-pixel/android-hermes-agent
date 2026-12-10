@@ -84,6 +84,13 @@ class HermesApiServer(
     private val openAiClient: OpenAiClient? = null,
     /** Kadam 3 — /v1/chat/completions ke liye (na ho toh 501). */
     private val agent: HermesAgent? = null,
+    /**
+     * Agent der se bane — server start par poora agent/toolRegistry
+     * graph NAHI banna chahiye (startup crash ki wajah). Pehle asal
+     * turn par hi provider bulaya jata hai; /health bina agent ke
+     * chalta hai.
+     */
+    private val agentProvider: () -> HermesAgent? = { agent },
     /** §6a clarify — pending sawal padhna/jawab dena (na ho toh 501). */
     private val clarifyStore: ClarifyStore? = null,
     /** §6a approval — pending anumati padhna/jawab dena (na ho toh 501). */
@@ -147,7 +154,8 @@ class HermesApiServer(
             // tabhi do jab room routes jude hon (warna null = aaj jaisa).
             runsHandler = RunsHandler(
                 agent, responseStore, approvalGate, runIdempotencyStore,
-                roomDispatch = roomMemberRoutes
+                roomDispatch = roomMemberRoutes,
+                agentProvider = agentProvider
             )
         }
         if (sessionsHandler == null) {
@@ -157,7 +165,7 @@ class HermesApiServer(
             skillsJobsHandler = SkillsJobsHandler(skillManager, cronStore)
         }
         engine = embeddedServer(CIO, port = port, host = host) {
-            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore, multiplex, roomMemberRoutes)
+            hermesModule(keyVerifier, providerKeyStore, providerConfigStore, openAiClient, agent, clarifyStore, approvalGate, responseStore, runsHandler, sessionsHandler, sessionDao, skillsJobsHandler, skillManager, cronStore, multiplex, roomMemberRoutes, agentProvider = agentProvider)
         }.start(wait = false)
     }
 
@@ -340,7 +348,9 @@ fun Application.hermesModule(
     skillManager: SkillManager? = null,
     cronStore: CronStore? = null,
     multiplex: MultiplexProfiles? = null,
-    roomMemberRoutes: RoomMemberRoutes? = null
+    roomMemberRoutes: RoomMemberRoutes? = null,
+    /** Agent der se bane — sirf asal turn par bulaya jata hai. */
+    agentProvider: () -> HermesAgent? = { agent }
 ) {
     install(ContentNegotiation) { json() }
 
@@ -567,7 +577,7 @@ fun Application.hermesModule(
          * JSON jawab — §1 + §8 streaming).
          */
         post("/v1/chat/completions") {
-            handleChatCompletions(call, agent)
+            handleChatCompletions(call, agentProvider())
         }
 
         /**
@@ -579,7 +589,7 @@ fun Application.hermesModule(
          * agent loop chalata hai jo chat route chalata hai.
          * Handler `gateway/ResponsesRoutes.kt` me hai.
          */
-        val responsesHandler = ResponsesHandler(agent, responseStore)
+        val responsesHandler = ResponsesHandler(agent, responseStore, agentProvider = agentProvider)
         post("/v1/responses") {
             responsesHandler.handleCreate(call)
         }
@@ -602,7 +612,7 @@ fun Application.hermesModule(
          * concurrency cap. 202 + run_id turant; turn background me.
          * Handler `gateway/RunsRoutes.kt` me hai.
          */
-        val runsHandlerRef = runsHandler ?: RunsHandler(agent, responseStore, approvalGate, null)
+        val runsHandlerRef = runsHandler ?: RunsHandler(agent, responseStore, approvalGate, null, agentProvider = agentProvider)
         post("/v1/runs") {
             runsHandlerRef.handleCreate(call)
         }
@@ -877,7 +887,7 @@ fun Application.hermesModule(
                     get("/v1/approvals/sse") {
                         approvalsSseHandlerRef.handleApprovalsSse(call)
                     }
-                    post("/v1/chat/completions") { handleChatCompletions(call, agent) }
+                    post("/v1/chat/completions") { handleChatCompletions(call, agentProvider()) }
                     post("/v1/responses") { responsesHandler.handleCreate(call) }
                     get("/v1/responses/{id}") { responsesHandler.handleGet(call) }
                     delete("/v1/responses/{id}") { responsesHandler.handleDelete(call) }
