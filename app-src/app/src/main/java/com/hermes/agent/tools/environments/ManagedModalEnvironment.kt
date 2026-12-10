@@ -106,7 +106,7 @@ fun anyToJsonElement(v: Any?): JsonElement = when (v) {
     else -> JsonPrimitive(v.toString())
 }
 
-fun managedJsonDump(v: Any?): String = Json.encodeToString(anyToJsonElement(v))
+fun managedJsonDump(v: Any?): String = Json.encodeToString(JsonElement.serializer(), anyToJsonElement(v))
 
 /** Asal `_coerce_number()`: null/invalid → default (bool 1.0/0.0 hota hai). */
 fun coerceManagedNumberOrNull(value: Any?): Double? {
