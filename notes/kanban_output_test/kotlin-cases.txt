@@ -1,0 +1,12 @@
+CASE|fmt_ts|{"epoch_day": "1970-01-02 05:30", "neg": "1970-01-01 05:29", "null": "", "t": "2026-05-29 01:56", "zero": ""}
+CASE|dumps_ascii_false|{"v": "{\n  \"a\": [\n    1,\n    \"x\\ny\\t\\\"\\\\\",\n    true,\n    null,\n    2.5,\n    -3\n  ],\n  \"b\": \"héllo→😀\",\n  \"c\": {\n    \"d\": {},\n    \"e\": []\n  }\n}"}
+CASE|dumps_ascii_true|{"v": "{\n  \"a\": [\n    1,\n    \"x\\ny\\t\\\"\\\\\",\n    true,\n    null,\n    2.5,\n    -3\n  ],\n  \"b\": \"h\\u00e9llo\\u2192\\ud83d\\ude00\",\n  \"c\": {\n    \"d\": {},\n    \"e\": []\n  }\n}"}
+CASE|dumps_empty|{"arr": "[]", "obj": "{}", "str": "\"plain\""}
+CASE|quote_ascii|{"controls": "\"a\\nb\\tc\\\"d\\\\e\\u0001f\"", "plain": "\"abc\"", "unicode": "\"h\\u00e9llo\\u2192\\ud83d\\ude00\""}
+CASE|json_out|{"ascii_printed": true, "ascii_text": "{\n  \"u\": \"\\u00e9\"\n}", "false_printed": false, "false_text": null, "true_printed": true, "true_text": "{\n  \"a\": [\n    1,\n    \"x\\ny\\t\\\"\\\\\",\n    true,\n    null,\n    2.5,\n    -3\n  ],\n  \"b\": \"héllo→😀\",\n  \"c\": {\n    \"d\": {},\n    \"e\": []\n  }\n}"}
+CASE|err|{"line1": "boom", "line2": "nope", "rc1": 1, "rc2": 2}
+CASE|bulk|{"err1": ["fail b"], "err2": [], "err3": ["fail x"], "out1": ["ok a", "ok c"], "out2": [], "out3": [], "rc1": 1, "rc2": 0, "rc3": 1}
+CASE|obj_dict|{"a": 1, "c": null}
+CASE|run_dict|{"runs": {"ended_at": 1780000600, "error": null, "id": 7, "metadata": {"k": "v", "n": 2}, "outcome": "completed", "profile": "main", "started_at": 1780000000, "status": "done", "step_key": "build", "summary": "all good", "worker_pid": 4242}, "show": {"ended_at": 1780000600, "error": null, "id": 7, "metadata": {"k": "v", "n": 2}, "outcome": "completed", "profile": "main", "started_at": 1780000000, "status": "done", "step_key": "build", "summary": "all good", "worker_pid": 4242}}
+CASE|attachment_dict|{"content_type": "application/pdf", "created_at": 1780000000, "filename": "spec.pdf", "id": 3, "size": 12345, "stored_path": "/b/t_abc/spec.pdf", "uploaded_by": "op"}
+CASE|run_dict_nulls|{"show": {"ended_at": null, "error": null, "id": 8, "metadata": null, "outcome": null, "profile": null, "started_at": 1780000000, "status": "running", "step_key": null, "summary": null, "worker_pid": null}}
