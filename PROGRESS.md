@@ -2521,3 +2521,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - §5 profiles: 54 registered (asal 44 dirs me se 42 cover; copilot-acp + solstice jaan-boojh kar bahar — wajah PROGRESS audit entry me).
 - APK file: ~/workspace/hermes-final/HermesAgent-final.apk — user ko bhej diya gaya.
 - BACHA: sirf Kadam 9 phone test — user shaam ko install karke Settings me apni key daalega aur ek chat message test karega (WAITING_USER). Uske baad hi "sab chalta hai" ka aakhri dawa hoga.
+
+## 2026-12-10 ~15:33 IST — cron watchdog: loop mara (VM restart), dobara NAHI chalaya — mission pura, ALL-DONE pattern bug mila + theek kiya
+- Mission loop mara mila: `ps aux | grep run-claude` khaali, aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime sirf ~11 min (boot ~09:52 UTC — 17th restart). 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya, wajah pakki hai:** parity 205/205 pure, dark-mode wiring committed (eabb98c4), CI HEAD 48516087950 SUCCESS, final APK build-277 (43,910,961 bytes) user ko bheja ja chuka. Loop ka kaam khatm hai; use chalane se woh final code par khaali round ghumata rehta.
+- **Asal bug mila:** `run-claude-mission.sh` ki ALL-DONE shart `| **0** (` dhoondhti thi, jabki PARITY_LIST ki asal line `| **0** |` hai — isiliye loop kabhi khud band hi nahi hua aur har cron run use "mara" samajh kar dobara chalata raha. Pattern theek kar diya; ab shart asal line se milti hai (grep se verify).
+- Ginati dobara verify: sakht `^- ✅/🔨/🚫` = 206/1/1 minus 3 legend lines = **✅ 205, 🔨 0, 🚫 0 = 205**; dono PARITY copies identical.
+- **BACHA sirf WAITING_USER:** Kadam 9 phone test — user shaam ko APK install karke Settings me apni key daale aur ek chat message test kare. Uske pass hote hi yeh cron job band ho sakta hai. User ko is run se koi update nahi (final report pehle ja chuki hai; phone test ka natija hi agli khabar hogi).
