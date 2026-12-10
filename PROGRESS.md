@@ -2615,3 +2615,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **21:33 ke baad ki nayi halat (main agent ki report se):** fts5-seed APK phone par khula, message gaya aur agent ka pehla asal chat jawab aaya (~21:39 IST, JARVIS ke roop me). Koi naya commit nahi (HEAD 713be87f wahi watchdog entry).
 - **WAITING_USER (bacha kaam):** phone par tool-jaanch — memory recall, web search, file banana, cron, skills. Inke pass hone tak "sab chalta hai" ka dawa NAHI; pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (silence order).
+
+## 2026-12-10 ~22:33 IST — cron watchdog: mission pura, Persona screen hati, no-persona APK taiyaar, tool-jaanch WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~32 min); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi jis par loop kaam kare.
+- **22:03 ke baad ki nayi halat:** Persona (Pehchan) screen hatayi gayi — commit 297c1757 (22:16 IST, user order; Settings ab sirf Provider/key + Anumati, JARVIS pehchan engine me waisi hi) aur uska APK ~/workspace/hermes-final/HermesAgent-no-persona.apk (43,928,269 bytes, 22:24 IST) taiyaar/bheja ja chuka. Koi uncommitted tracked badlav nahi.
+- **WAITING_USER (bacha kaam):** phone par tool-jaanch — memory recall, web search, file banana, cron, skills. Inke pass hone tak "sab chalta hai" ka dawa NAHI; pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order).
