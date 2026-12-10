@@ -66,6 +66,12 @@ object Toolsets {
     /** Disk safai wale auzaar (`disk_cleanup` — PARITY_LIST §12 disk-cleanup plugin ka Android roop). */
     const val DISK_CLEANUP = "disk_cleanup"
 
+    /** Jude hue accounts wale auzaar (`manage_connections` — PARITY_LIST §6; asal toolset naam bhi `connections` hai). */
+    const val CONNECTIONS = "connections"
+
+    /** Catalog wale auzaar (`manage_catalog` — PARITY_LIST §6; asal toolset naam bhi `catalog` hai). */
+    const val CATALOG = "catalog"
+
     /** Skill manage auzaar (`skill_manage` — PARITY_LIST §6a). */
     const val SKILL_MANAGE = "skill_manage"
 
@@ -89,6 +95,12 @@ object Toolsets {
 
     /** Yuanbao wale auzaar (`yb_*` — PARITY_LIST §6a; asal toolset naam bhi `hermes-yuanbao` hai). */
     const val YUANBAO = "hermes-yuanbao"
+
+    /** Connections wale auzaar (`manage_connections` — PARITY_LIST §6a; asal toolset naam bhi `connections` hai). */
+    const val CONNECTIONS = "connections"
+
+    /** Catalog wale auzaar (`manage_catalog` — PARITY_LIST §6a; asal toolset naam bhi `catalog` hai). */
+    const val CATALOG = "catalog"
 
     /** Delegation wale auzaar (`delegate_task` — PARITY_LIST §1; asal toolset naam bhi `delegation` hai). */
     const val DELEGATION = "delegation"
@@ -161,9 +173,14 @@ object Toolsets {
      * model Yuanbao group ki jaankari/members dekhe, DM bheje aur
      * sticker bheje (adapter judaa ho ya Yuanbao session ho, tabhi
      * dikhta hai — `isAvailable()`).
+     * PARITY_LIST §6a (connections/catalog): `connections` aur
+     * `catalog` bhi yaha hain — model jude hue accounts ki haalat
+     * dekhe (`manage_connections`: status hamesha, connect/reconnect
+     * gateway aane par) aur catalog plugins/skills khoje
+     * (`manage_catalog` search; install card par atka hai).
      */
-    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI, YUANBAO)
+    val API_SERVER: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI, YUANBAO, CONNECTIONS, CATALOG)
 
     /** Saare jaane hue toolsets (jaanch/report ke liye). */
-    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI, YUANBAO)
+    val ALL: Set<String> = setOf(FILE, ANDROID, MEMORY, SKILLS, CRONJOB, SESSION_SEARCH, TERMINAL, WEB, TODO, VISION, IMAGE_GEN, PLUGINS, CLARIFY, CODE_EXECUTION, TTS, TRANSCRIPTION, DISK_CLEANUP, VIDEO, SKILL_MANAGE, VIDEO_GEN, KANBAN, DELEGATION, X_SEARCH, FEISHU_DOC, FEISHU_DRIVE, DESKTOP_UI, YUANBAO, CONNECTIONS, CATALOG)
 }
