@@ -2321,3 +2321,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - Cron 05:33 run ne duplicate flag kiya tha: voice/WakeWord.kt (296 lines, chain worker, §11 commit) vs tools/WakeWord.kt (557 lines, loop, commit 3d9e61a, oracle 13/13). Maine dono jaanche: alag packages hain (voice vs tools) — compile clash NAHI hai, aur koi file abhi dono ko use nahi karti (wiring baaki hai).
 - FAISLA: canonical = **tools/WakeWord.kt** (bada, engine implementations + feed queue, oracle-verified, asal tools/wake_word*.py ki jagah). voice/WakeWord.kt ki unique cheezein (wakeSurfaceEnabled, wakePhrase, resolveCaptureMode) usme fold karke phir voice/WakeWord.kt delete karni hai — HermesApp wiring step me, dobara test ke saath. Abhi delete nahi (bina re-test ke todne ka risk).
 - §11 wake word flip tabhi hoga jab merge + CI green ho.
+
+## 2026-12-10 ~06:35 IST — §13 MCP committed + catalog ginati sudhaari; CI abhi bhi band (17 dead runs)
+- §13 MCP commit ho gaya (11 files, 4,621 lines — client Streamable HTTP+SSE + OAuth PKCE, server 10 tools + EventBridge, sampling/elicitation; worker jaanch: harness compile saaf, 122/122 fixture checks).
+- ⚠️ PARITY sudhaar: optional MCPs catalog **67 nahi, 65** hai — optional-mcps/ me 65 dirs gin kar pakka kiya; parity line 65 kar di (flip nahi, sirf ginati sudhaar).
+- Uska CI run 48444095612 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 17 lagatar dead runs. §13 ke 3 flips bhi CI recovery par atke hain.
+- Chain: §7 skills seeding (58 bundled + 154 optional + Rin 3,786) ka worker chal raha hai. Loop ke assets (optional-skills/, rin-skills/) tree me pehle se hain — worker ko verify karke aage badhane ko kaha gaya hai.
