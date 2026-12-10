@@ -26,6 +26,9 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import com.hermes.agent.tools.AdapterMediaMethod
+import com.hermes.agent.tools.AdapterSendResult
+import com.hermes.agent.tools.MessagingAdapter
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.UUID
@@ -119,7 +122,7 @@ class NtfyAdapter(
     private val config: NtfyAdapterConfig,
     private val onMessage: suspend (NtfyInboundEvent) -> String?,
     httpClient: OkHttpClient? = null
-) {
+) : MessagingAdapter {
     private val http: OkHttpClient = httpClient ?: defaultPlatformHttpClient()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var streamJob: Job? = null
@@ -231,14 +234,17 @@ class NtfyAdapter(
             raw = event
         )
         val reply = onMessage(ev)
-        if (!reply.isNullOrEmpty()) send(topic, reply)
+        if (!reply.isNullOrEmpty()) publish(topic, reply)
     }
 
     /**
-     * Asal `send()` — POST publish topic par plain text.
-     * `metadata["publish_topic"]` se topic badla ja sakta hai.
+     * Asal `send()` ka andar wala publish — POST publish topic par
+     * plain text. Naam `publish` isliye hai taaki MessagingAdapter ke
+     * `send(chatId, content, metadata)` override se takraav na ho
+     * (do-arg wali call dono par jaa sakti thi — overload ambiguity).
+     * `publishTopic` se topic badla ja sakta hai.
      */
-    suspend fun send(chatId: String, content: String, publishTopic: String? = null): Boolean {
+    suspend fun publish(chatId: String, content: String, publishTopic: String? = null): Boolean {
         val topic = publishTopic ?: config.publishTopic ?: chatId
         val body = content.take(NTFY_MAX_MESSAGE_LENGTH)
         val url = "$serverUrl/$topic"
@@ -259,11 +265,43 @@ class NtfyAdapter(
     suspend fun sendChunked(chatId: String, content: String): Boolean {
         var ok = true
         for (chunk in splitTextChunks(content, NTFY_MAX_MESSAGE_LENGTH)) {
-            if (!send(chatId, chunk)) ok = false
+            if (!publish(chatId, chunk)) ok = false
         }
         return ok
     }
 
     fun getChatInfo(chatId: String): Map<String, String> =
         mapOf("name" to chatId, "type" to "dm")
+
+    // --- MessagingAdapter implementation ---
+
+    override suspend fun send(chatId: String, content: String, metadata: Map<String, Any?>?): AdapterSendResult {
+        val publishTopic = metadata?.get("publish_topic") as? String
+        val success = publish(chatId, content, publishTopic)
+        if (success) {
+            return AdapterSendResult(true)
+        } else {
+            return AdapterSendResult(false, error = "Failed to publish to ntfy topic")
+        }
+    }
+
+    override fun supportsMedia(method: AdapterMediaMethod): Boolean = false
+
+    override suspend fun sendImageFile(chatId: String, imagePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?): AdapterSendResult =
+        AdapterSendResult(false, error = "ntfy does not support native image delivery")
+
+    override suspend fun sendVideo(chatId: String, videoPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?): AdapterSendResult =
+        AdapterSendResult(false, error = "ntfy does not support native video delivery")
+
+    override suspend fun sendVoice(chatId: String, audioPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?): AdapterSendResult =
+        AdapterSendResult(false, error = "ntfy does not support native voice delivery")
+
+    override suspend fun sendDocument(chatId: String, filePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?): AdapterSendResult =
+        AdapterSendResult(false, error = "ntfy does not support native document delivery")
+
+    override suspend fun addReaction(chatId: String, messageId: String?, emoji: String): AdapterSendResult =
+        AdapterSendResult(false, error = "ntfy does not support message reactions")
+
+    override suspend fun removeReaction(chatId: String, messageId: String?): AdapterSendResult =
+        AdapterSendResult(false, error = "ntfy does not support message reactions")
 }

@@ -16,6 +16,8 @@ import com.hermes.agent.agent.MicroCompaction
 import com.hermes.agent.agent.MiddlewareRegistry
 import com.hermes.agent.agent.SubagentLifecycle
 import com.hermes.agent.agent.Tier2Compressor
+import com.hermes.agent.agent.TurnRequest
+import com.hermes.agent.agent.TurnStatus
 import com.hermes.agent.config.HermesConfig
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
@@ -60,6 +62,32 @@ import com.hermes.agent.plugins.PluginRegistry
 import com.hermes.agent.plugins.PluginsListTool
 import com.hermes.agent.plugins.SecurityGuidance
 import com.hermes.agent.plugins.bundledPluginManifests
+import com.hermes.agent.core.AndroidGatewayProcessProbe
+import com.hermes.agent.core.GatewayHeartbeatWriter
+import com.hermes.agent.core.GatewayStateStore
+import com.hermes.agent.cron.CronBotChatRunner
+import com.hermes.agent.cron.CronDeliveryQueue
+import com.hermes.agent.cron.CronDeliveryRunner
+import com.hermes.agent.cron.CronLiveAdapter
+import com.hermes.agent.cron.CronMediaMethod
+import com.hermes.agent.cron.CronSendResult
+import com.hermes.agent.cron.SqliteDeliveryQueueStore
+import com.hermes.agent.plugins.kanban.KanbanAndroidDb
+import com.hermes.agent.plugins.kanban.KanbanBoards
+import com.hermes.agent.plugins.meet.MeetNodeClient
+import com.hermes.agent.plugins.meet.MeetNodeRegistry
+import com.hermes.agent.plugins.meet.MeetSessionManager
+import com.hermes.agent.plugins.meet.MeetTools
+import com.hermes.agent.plugins.meet.UnavailableMeetBotDriver
+import com.hermes.agent.plugins.meet.googleMeetPluginManifest
+import com.hermes.agent.plugins.teamspipeline.TeamsPipelineRuntime
+import com.hermes.agent.plugins.teamspipeline.TeamsPipelineStore
+import com.hermes.agent.plugins.teamspipeline.buildTeamsGraphClient
+import com.hermes.agent.plugins.teamspipeline.teamsPipelineStoreIn
+import com.hermes.agent.surfaces.AppDashboardBackend
+import com.hermes.agent.surfaces.DashboardDataProvider
+import com.hermes.agent.surfaces.HermesTuiBackend
+import com.hermes.agent.surfaces.TuiGatewayDispatcher
 import com.hermes.agent.providers.CredentialPool
 import com.hermes.agent.providers.OpenAiClient
 import com.hermes.agent.providers.ProviderConfigStore
@@ -90,6 +118,20 @@ import com.hermes.agent.tools.FileTools
 import com.hermes.agent.tools.FreellmQueryTool
 import com.hermes.agent.tools.InterruptBus
 import com.hermes.agent.tools.KanbanShowTool
+import com.hermes.agent.tools.KanbanCreateTool
+import com.hermes.agent.tools.KanbanListTool
+import com.hermes.agent.tools.KanbanCompleteTool
+import com.hermes.agent.tools.KanbanBlockTool
+import com.hermes.agent.tools.KanbanRequestReviewTool
+import com.hermes.agent.tools.KanbanRequestChangesTool
+import com.hermes.agent.tools.KanbanUnblockTool
+import com.hermes.agent.tools.KanbanAttachTool
+import com.hermes.agent.tools.KanbanCommentTool
+import com.hermes.agent.tools.KanbanLinkTool
+import com.hermes.agent.tools.KanbanScheduleTool
+import com.hermes.agent.tools.KanbanHeartbeatTool
+import com.hermes.agent.tools.KanbanAttachUrlTool
+import com.hermes.agent.tools.KanbanAttachmentsTool
 import com.hermes.agent.tools.ProcessManageTool
 import com.hermes.agent.tools.ProcessRegistry
 import com.hermes.agent.tools.TerminalTool
@@ -116,10 +158,99 @@ import com.hermes.agent.tools.WebSearchTool
 import com.hermes.agent.tools.ReactToMessageTool
 import com.hermes.agent.tools.SessionDaoReactionStore
 import com.hermes.agent.tools.SkillManageTool
+import com.hermes.agent.tools.BrowserNavigateTool
+import com.hermes.agent.tools.BrowserSnapshotTool
+import com.hermes.agent.tools.BrowserClickTool
+import com.hermes.agent.tools.BrowserTypeTool
+import com.hermes.agent.tools.BrowserScrollTool
+import com.hermes.agent.tools.BrowserBackTool
+import com.hermes.agent.tools.BrowserPressTool
+import com.hermes.agent.tools.BrowserGetImagesTool
+import com.hermes.agent.tools.BrowserVisionTool
+import com.hermes.agent.tools.BrowserConsoleTool
+import com.hermes.agent.tools.AndroidDisplayTool
+import com.hermes.agent.tools.BrowserCdpTransport
+import com.hermes.agent.tools.BrowserSession
+import com.hermes.agent.tools.BrowserDialogTool
+import com.hermes.agent.tools.BrowserVaultListTool
+import com.hermes.agent.tools.BrowserVaultUnlockTool
+import com.hermes.agent.tools.KanbanToolSupport
+import com.hermes.agent.tools.MessagingAdapter
+import com.hermes.agent.tools.MessagingAdapterRegistry
+import com.hermes.agent.tools.OkHttpBrowserCdpTransport
+import com.hermes.agent.tools.PackageManagerTool
+import com.hermes.agent.tools.computeruse.AndroidComputerUseBackend
+import com.hermes.agent.tools.computeruse.ComputerUseApprovalAdapter
+import com.hermes.agent.tools.computeruse.ComputerUseTool
+import com.hermes.agent.tools.connectors.FileConnectorAccountStore
+import com.hermes.agent.tools.connectors.ManageConnectionsTools
+import com.hermes.agent.tools.BrowserVaultFillTool
+import com.hermes.agent.tools.BrowserVaultSaveLoginTool
+import com.hermes.agent.tools.BrowserVaultEnterCodeTool
+import com.hermes.agent.tools.BrowserExecTool
+import com.hermes.agent.tools.BrowserCdpTool
+import com.hermes.agent.tools.WebViewBrowserSession
+import com.hermes.agent.tools.NoBrowserVault
+import com.hermes.agent.messaging.AuthzAdapterPolicy
+import com.hermes.agent.messaging.AuthzGateEnv
+import com.hermes.agent.messaging.AuthzSource
+import com.hermes.agent.messaging.MessagingAuthorizer
+import com.hermes.agent.messaging.PairingStore
+import com.hermes.agent.plugins.platforms.telegram.TelegramAdapter
+import com.hermes.agent.plugins.platforms.telegram.TelegramAdapterConfig
+import com.hermes.agent.plugins.platforms.discord.DiscordAdapter
+import com.hermes.agent.plugins.platforms.discord.DiscordAdapterConfig
+import com.hermes.agent.plugins.platforms.discord.DiscordApiClient
+import com.hermes.agent.plugins.platforms.discord.DiscordSender
+import com.hermes.agent.plugins.platforms.slack.SlackAdapter
+import com.hermes.agent.plugins.platforms.slack.SlackAdapterConfig
+import com.hermes.agent.plugins.platforms.whatsapp.WhatsAppCloudAdapter
+import com.hermes.agent.plugins.platforms.whatsapp.WhatsAppCloudConfig
+import com.hermes.agent.gateway.platforms.signal.SignalAdapter as GatewaySignalAdapter
+import com.hermes.agent.gateway.platforms.signal.SignalAdapterConfig as GatewaySignalAdapterConfig
+import com.hermes.agent.gateway.platforms.signal.SignalInboundEvent as GatewaySignalInboundEvent
+import com.hermes.agent.gateway.platforms.whatsapp.GatewayWhatsAppCloudRoutes
+import com.hermes.agent.plugins.platforms.ntfy.NtfyAdapter
+import com.hermes.agent.plugins.platforms.ntfy.NtfyAdapterConfig
+import com.hermes.agent.tools.AdapterMediaMethod
+import com.hermes.agent.tools.AdapterSendResult
+import com.hermes.agent.tools.BUILTIN_SEND_PLATFORMS
+import com.hermes.agent.tools.DISCORD_BOT_TOKEN_SLOT
+import com.hermes.agent.tools.LiveAdapterLookup
+import com.hermes.agent.tools.OkHttpSendMessageHttp
+import com.hermes.agent.tools.SendMessageConfigSource
+import com.hermes.agent.tools.SendMessageDeps
+import com.hermes.agent.tools.SendMessagePlatformRegistry
+import com.hermes.agent.tools.SendMediaKind
+import com.hermes.agent.tools.SendMessageTool
+import com.hermes.agent.tools.SendPlatformConfig
+import com.hermes.agent.tools.SendPlatformEntry
+import com.hermes.agent.tools.adapterMediaMethod
+import com.hermes.agent.tools.loadSlackBotTokens
+import com.hermes.agent.tools.pythonSplitext
+import com.hermes.agent.tools.sendError
+import com.hermes.agent.tools.sendSlackStandalone
+import com.hermes.agent.tools.sendSuccess
+import com.hermes.agent.tools.slackUnfurlKwargs
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * App ki neev — poori app me ek hi SessionDB aur ek hi API server.
@@ -291,6 +422,10 @@ class HermesApp : Application() {
             for (manifest in bundledPluginManifests()) {
                 registry.registerManifest(manifest)
             }
+            // §12 Google Meet plugin ka manifest — asal
+            // plugins/google_meet/plugin.yaml ka roop; tools
+            // toolRegistry me meetTools se darj hote hain.
+            registry.registerManifest(googleMeetPluginManifest())
             // §3 holographic memory plugin — asal register(ctx)
             // wala roop: load par iska register(ctx) provider ko
             // memoryProviderRegistry me darj karega. Config
@@ -528,8 +663,94 @@ class HermesApp : Application() {
                     isEnabled = { hermesConfig.getBoolean("appearance.message_reactions", false) }
                 )
             )
-            // Kanban tools — stub implementation (full TODO list + database backing coming)
+            // §12/§6 Kanban tools (15) — asal kernel par chalte
+            // hain; board DB + context KanbanToolSupport ke
+            // contextProvider se aata hai (onCreate me lagta
+            // hai). Kernel ke dispatch/workspace/swarm/decompose/
+            // diagnostics/transfer/pr-acceptance/plugin-api
+            // hisse object-roop andar ke module hain — woh
+            // ToolHandler nahi hain, isliye registry me nahi
+            // jate; tools unhe andar se bulate hain.
             registry.register(KanbanShowTool())
+            registry.register(KanbanCreateTool())
+            registry.register(KanbanListTool())
+            registry.register(KanbanCompleteTool())
+            registry.register(KanbanBlockTool())
+            registry.register(KanbanRequestReviewTool())
+            registry.register(KanbanRequestChangesTool())
+            registry.register(KanbanUnblockTool())
+            registry.register(KanbanAttachTool())
+            registry.register(KanbanCommentTool())
+            registry.register(KanbanLinkTool())
+            registry.register(KanbanScheduleTool())
+            registry.register(KanbanHeartbeatTool())
+            registry.register(KanbanAttachUrlTool())
+            registry.register(KanbanAttachmentsTool())
+            // §6 browser tools — ek hi app-lifetime WebView
+            // session (browserSession) sab tools ka saajha
+            // hai. Vault koi password manager wired nahi hai
+            // (NoBrowserVault default — imaandar uplabdh-nahi);
+            // CDP sirf browser.cdp_url rakha ho toh asal
+            // OkHttp WebSocket transport se; exec (Browser Use
+            // CLI) Android par hai hi nahi — backend na hone
+            // par tool saaf mana karta hai.
+            val browserProvider: () -> BrowserSession? = { browserSession }
+            registry.register(BrowserNavigateTool(browserProvider))
+            registry.register(BrowserSnapshotTool(browserProvider))
+            registry.register(BrowserClickTool(browserProvider))
+            registry.register(BrowserTypeTool(browserProvider))
+            registry.register(BrowserScrollTool(browserProvider))
+            registry.register(BrowserBackTool(browserProvider))
+            registry.register(BrowserPressTool(browserProvider))
+            registry.register(BrowserGetImagesTool(browserProvider))
+            registry.register(
+                BrowserVisionTool(
+                    sessionProvider = browserProvider,
+                    screenshotsDirProvider = { File(cacheDir, "browser-screenshots") }
+                )
+            )
+            registry.register(BrowserConsoleTool(browserProvider))
+            registry.register(BrowserDialogTool(browserProvider))
+            registry.register(BrowserVaultListTool())
+            registry.register(BrowserVaultUnlockTool())
+            registry.register(BrowserVaultFillTool(browserProvider))
+            registry.register(BrowserVaultSaveLoginTool(browserProvider))
+            registry.register(BrowserVaultEnterCodeTool(browserProvider))
+            registry.register(BrowserExecTool())
+            registry.register(BrowserCdpTool(cdpTransportProvider))
+            // §6 android_display + package manager (pm) tools.
+            registry.registerAll(AndroidDisplayTool(this).all())
+            registry.registerAll(PackageManagerTool(this).all())
+            // §6 computer_use — phone ki apni screen par
+            // (AccessibilityService backend; service Settings
+            // me user ke haath on hone tak isAvailable false).
+            registry.registerAll(computerUseTool.all())
+            // §12 Google Meet tools (5) — driver Android par
+            // uplabdh nahi (UnavailableMeetBotDriver); remote
+            // node registered ho toh tools dikhte hain, par
+            // node client abhi wired nahi hai (saaf galti).
+            registry.registerAll(meetTools.all)
+            // §6/§13 manage_connections + catalog — account
+            // store file-backed (profile home), MCP backend
+            // hermesConfig ke mcp_servers se banta hai; hosted
+            // gateway client nahi hai — gateway null rehta
+            // hai aur engine saaf "uplabdh nahi" deta hai.
+            registry.registerAll(
+                ManageConnectionsTools.all(
+                    accountStore = FileConnectorAccountStore(
+                        File(profileHome, "connectors/accounts.json")
+                    ),
+                    pluginRegistry = pluginRegistry,
+                    profileName = activeProfileName,
+                    hermesConfig = hermesConfig
+                )
+            )
+            // §6a send_message — `messaging` toolset (asal design:
+            // kisi default bundle me nahi, model ko khud nahi
+            // dikhta); deps sendMessageDeps se (live adapters +
+            // gateway config + Keystore). Cron/MCP/kanban jaise
+            // andar ke caller bhi wahi deps istemal karenge.
+            registry.register(SendMessageTool(sendMessageDeps))
             // Delegation — PARITY_LIST §1: child agent factory
             // neeche buildChildAgent hai (chhaanta hua registry).
             registry.register(
@@ -549,6 +770,736 @@ class HermesApp : Application() {
 
     /** Skills folder — default par filesDir/skills, naam wale profile par uske home ki skills (§4). */
     val skillsDir: File by lazy { profileRegistry.skillsDir(activeProfileName) }
+
+    /**
+     * Browser session — app ke jeevan bhar ke liye ek hi
+     * WebView session; saare browser tools isi ek session par
+     * chalte hain (asal gateway ka ek-browser vyavhaar).
+     */
+    val browserSession: BrowserSession by lazy {
+        WebViewBrowserSession(contextProvider = { this })
+    }
+
+    /**
+     * CDP transport provider — `browser.cdp_url` config rakha
+     * ho toh asal OkHttp WebSocket transport; na ho toh null
+     * aur browser_cdp tool imaandar "uplabdh nahi" deta hai
+     * (Android WebView khud CDP nahi deta).
+     */
+    private val cdpTransportProvider: () -> BrowserCdpTransport? = {
+        val cdpUrl = try {
+            hermesConfig.getString("browser.cdp_url")
+        } catch (e: Exception) {
+            null
+        }?.takeIf { it.isNotBlank() }
+        cdpUrl?.let { url ->
+            try {
+                OkHttpBrowserCdpTransport(url)
+            } catch (e: Exception) {
+                null
+            }
+        }
+    }
+
+    /**
+     * §6 computer_use tool — AccessibilityService wala
+     * backend + asal approval gate ka adapter. Service user
+     * Settings > Accessibility se on kare tabhi tool uplabdh
+     * hota hai (backend khud jaanchta hai); manifest me
+     * HermesAccessibilityService ki ghoshna parent ki taraf
+     * se aani hai (is pass me manifest chhua nahi gaya).
+     */
+    val computerUseTool: ComputerUseTool by lazy {
+        ComputerUseTool(
+            backend = AndroidComputerUseBackend(this),
+            filesDir = filesDir,
+            approval = ComputerUseApprovalAdapter(approvalGate)
+        )
+    }
+
+    /**
+     * §12 Google Meet tools — session manager + node
+     * registry. Local driver Android par uplabdh nahi hai
+     * (desktop Chromium chahiye — UnavailableMeetBotDriver
+     * imaandar mana karta hai); asal raasta remote node hai,
+     * par MeetNodeClient ka WebSocket roop abhi bana nahi
+     * hai — factory UnavailableMeetNodeClient deti hai jo
+     * har call par saaf galti deti hai (nakli join kabhi
+     * nahi).
+     */
+    val meetTools: MeetTools by lazy {
+        val meetingsRoot = File(profileHome, "workspace/meetings").apply { mkdirs() }
+        MeetTools(
+            manager = MeetSessionManager(meetingsRoot, UnavailableMeetBotDriver),
+            nodeRegistry = MeetNodeRegistry(File(meetingsRoot, "nodes.json")),
+            nodeClientFactory = { _, _ -> UnavailableMeetNodeClient }
+        )
+    }
+
+    /**
+     * §2 gateway state store — routing/heartbeat/hygiene/
+     * turn-lease ki asal tables SessionDB ki file me
+     * (store khud schema banata hai; Room v1 nahi chheda).
+     * Process probe asal hai (/proc wala) — lease holder ki
+     * maut ki jaanch nakli nahi hoti.
+     */
+    val gatewayStateStore: GatewayStateStore by lazy {
+        GatewayStateStore(
+            db = sessionDb.gatewayStateDb(),
+            processProbe = AndroidGatewayProcessProbe
+        )
+    }
+
+    /**
+     * §2 is process ki heartbeat — HermesService start par
+     * start(), band hone par stop() bulata hai.
+     */
+    val gatewayHeartbeatWriter: GatewayHeartbeatWriter by lazy {
+        GatewayHeartbeatWriter.forProcess(
+            store = gatewayStateStore,
+            profile = activeProfileName,
+            host = "android",
+            pid = android.os.Process.myPid(),
+            startedAt = System.currentTimeMillis() / 1000.0
+        )
+    }
+
+    /** API server chal raha hai ya nahi — HermesService set karta hai (dashboard ke liye). */
+    @Volatile
+    var gatewayRunning: Boolean = false
+
+    /**
+     * §9/§10 live messaging adapters ka registry — neeche wale
+     * §9 adapters bante hi isme register ho jate hain. Koi
+     * platform configured na ho toh uska adapter banta hi nahi
+     * (dormant), aur cron/send_message ki live lane us platform
+     * ke liye imaandar "adapter nahi" par girti hai.
+     */
+    val messagingAdapterRegistry: MessagingAdapterRegistry by lazy {
+        MessagingAdapterRegistry(this).also { registry ->
+            telegramAdapter?.let { registry.register("telegram", TelegramMessagingAdapter(it)) }
+            discordAdapter?.let { registry.register("discord", DiscordMessagingAdapter(it)) }
+            slackAdapter?.let { registry.register("slack", SlackMessagingAdapter(it)) }
+            whatsAppCloudAdapter?.let { registry.register("whatsapp_cloud", WhatsAppMessagingAdapter(it)) }
+            signalAdapter?.let { registry.register("signal", SignalMessagingAdapter(it)) }
+            ntfyAdapter?.let { registry.register("ntfy", it) }
+        }
+    }
+
+    /**
+     * §9 platform ka `extra` — asal gateway config ka Android
+     * roop: config tree ke top-level platform section aur
+     * `platforms.<name>` section ka sangam (platforms wala
+     * jeetta hai — wahi gateway-ki-khaas jagah hai). Token
+     * extra me NAHI jata; woh Keystore se alag se fromExtra
+     * ko jata hai.
+     */
+    fun platformExtra(platform: String): Map<String, Any?> {
+        val merged = LinkedHashMap<String, Any?>()
+        (hermesConfig.get(platform) as? JsonObject)?.let { merged.putAll(jsonToValueMap(it)) }
+        (hermesConfig.get("platforms.$platform") as? JsonObject)?.let {
+            merged.putAll(jsonToValueMap(it))
+        }
+        return merged
+    }
+
+    private fun jsonToValueMap(obj: JsonObject): Map<String, Any?> {
+        val out = LinkedHashMap<String, Any?>()
+        for ((key, value) in obj) out[key] = jsonToValue(value)
+        return out
+    }
+
+    private fun jsonToValue(element: JsonElement): Any? = when (element) {
+        is JsonNull -> null
+        is JsonObject -> jsonToValueMap(element)
+        is JsonArray -> element.map { jsonToValue(it) }
+        is JsonPrimitive -> when {
+            element.isString -> element.content
+            element.booleanOrNull != null -> element.booleanOrNull
+            element.longOrNull != null -> element.longOrNull
+            element.doubleOrNull != null -> element.doubleOrNull
+            else -> element.content
+        }
+    }
+
+    /**
+     * §9 inbound ka saajha jawab-raasta — adapter ka event
+     * agent ke turn me badlo; jawab ka text wapas (null =
+     * jawab nahi). Session id har adapter ke apne event se
+     * aata hai (asal routing wahi hai).
+     */
+    private suspend fun runMessagingTurn(sessionId: String, text: String, platform: String): String? {
+        if (text.isBlank()) return null
+        val result = hermesAgent.runConversation(
+            TurnRequest(sessionId = sessionId, userText = text, source = platform)
+        )
+        if (result.status == TurnStatus.Failed) return null
+        return result.finalMessage?.content?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * §9 Telegram adapter — Keystore slot me bot token rakha
+     * ho tabhi banta hai; warna null (dormant). Polling
+     * HermesService ke andar startMessagingAdapters se chalta
+     * hai (adapter ke apne header ka design).
+     */
+    val telegramAdapter: TelegramAdapter? by lazy {
+        val token = providerKeyStore.getApiKey(TELEGRAM_BOT_TOKEN_SLOT)
+            ?.takeIf { it.isNotBlank() } ?: return@lazy null
+        TelegramAdapter(
+            config = TelegramAdapterConfig.fromExtra(token, platformExtra("telegram")),
+            onMessage = { event -> runMessagingTurn(event.sessionId, event.text, "telegram") },
+            receiptsDir = profileHome
+        )
+    }
+
+    /** §9 Discord adapter — bot token rakha ho tabhi banta hai; warna dormant. */
+    val discordAdapter: DiscordAdapter? by lazy {
+        val token = providerKeyStore.getApiKey(DISCORD_BOT_TOKEN_SLOT)
+            ?.takeIf { it.isNotBlank() } ?: return@lazy null
+        DiscordAdapter(
+            config = DiscordAdapterConfig.fromExtra(token, platformExtra("discord")),
+            onMessage = { event -> runMessagingTurn(event.sessionId, event.text, "discord") },
+            homeDir = profileHome
+        )
+    }
+
+    /**
+     * §9 Slack adapter — bot token AUR app token (Socket Mode)
+     * dono rakhe hon tabhi banta hai; ek bhi na ho toh dormant
+     * (bina app token ke connect waise bhi fatal hota).
+     */
+    val slackAdapter: SlackAdapter? by lazy {
+        val botToken = providerKeyStore.getApiKey(SLACK_BOT_TOKEN_SLOT)
+            ?.takeIf { it.isNotBlank() } ?: return@lazy null
+        val appToken = providerKeyStore.getApiKey(SLACK_APP_TOKEN_SLOT)
+            ?.takeIf { it.isNotBlank() } ?: return@lazy null
+        SlackAdapter(
+            config = SlackAdapterConfig.fromExtra(botToken, appToken, platformExtra("slack")),
+            onMessage = { event -> runMessagingTurn(event.sessionId, event.text, "slack") },
+            homeDir = profileHome
+        )
+    }
+
+    /** WhatsApp LID-mapping/session files ki jagah — adapter, pairing store aur authorizer teeno ke liye ek hi. */
+    val whatsAppSessionDir: File by lazy { File(profileHome, "whatsapp").apply { mkdirs() } }
+
+    /**
+     * §9 WhatsApp Cloud adapter — phone_number_id (config) aur
+     * access token (Keystore) dono hon tabhi banta hai. Inbound
+     * webhook se aata hai (phone public endpoint nahi kholta);
+     * clarify/approval/slash-confirm resolvers abhi null hain —
+     * unke choice-mapping ka koi tay roop codebase me nahi hai,
+     * isliye adapter un taps ko apne imaandar raaste par rakhta
+     * hai (nakli resolve kabhi nahi).
+     */
+    val whatsAppCloudAdapter: WhatsAppCloudAdapter? by lazy {
+        val extra = platformExtra("whatsapp_cloud")
+        val phoneNumberId = (extra["phone_number_id"] ?: extra["WHATSAPP_CLOUD_PHONE_NUMBER_ID"])
+            ?.toString()?.takeIf { it.isNotBlank() } ?: return@lazy null
+        val accessToken = providerKeyStore.getApiKey(WHATSAPP_CLOUD_ACCESS_TOKEN_SLOT)
+            ?.takeIf { it.isNotBlank() } ?: return@lazy null
+        WhatsAppCloudAdapter(
+            config = WhatsAppCloudConfig.fromExtra(
+                phoneNumberId = phoneNumberId,
+                accessToken = accessToken,
+                extra = extra,
+                appSecret = providerKeyStore.getApiKey(WHATSAPP_CLOUD_APP_SECRET_SLOT).orEmpty(),
+                verifyToken = providerKeyStore.getApiKey(WHATSAPP_CLOUD_VERIFY_TOKEN_SLOT).orEmpty()
+            ),
+            onMessage = { event -> runMessagingTurn(event.sessionId, event.text, "whatsapp_cloud") },
+            mediaCacheDir = File(cacheDir, "whatsapp-media"),
+            sessionDir = whatsAppSessionDir
+        )
+    }
+
+    /**
+     * WhatsApp Cloud ke gateway routes (verify / webhook /
+     * health) — adapter bana ho toh routes bhi bane; inhe
+     * HermesApiServer se jodna alag kadam hai (server abhi
+     * in raaston ko nahi kholta).
+     */
+    val whatsAppCloudRoutes: GatewayWhatsAppCloudRoutes? by lazy {
+        whatsAppCloudAdapter?.let { GatewayWhatsAppCloudRoutes(it) }
+    }
+
+    /**
+     * §9 Signal adapter (gateway roop) — http_url + account
+     * config me hon tabhi banta hai. DM auth adapter khud
+     * NAHI karta (uske header ki seekh) — isliye iska
+     * onMessage MessagingAuthorizer se gate hota hai.
+     */
+    val signalAdapter: GatewaySignalAdapter? by lazy {
+        val extra = platformExtra("signal")
+        val httpUrl = (extra["http_url"] ?: extra["SIGNAL_HTTP_URL"])
+            ?.toString()?.takeIf { it.isNotBlank() } ?: return@lazy null
+        val account = (extra["account"] ?: extra["SIGNAL_ACCOUNT"])
+            ?.toString()?.takeIf { it.isNotBlank() } ?: return@lazy null
+        GatewaySignalAdapter(
+            config = GatewaySignalAdapterConfig.fromExtra(httpUrl, account, extra),
+            onMessage = { event -> runSignalTurn(event) },
+            mediaCacheDir = File(cacheDir, "signal-media")
+        )
+    }
+
+    /** Signal DM ka authorizer gate — fail-closed (koi jawab nahi). */
+    private suspend fun runSignalTurn(event: GatewaySignalInboundEvent): String? {
+        val source = event.source
+        val authorized = try {
+            messagingAuthorizer.isUserAuthorized(
+                AuthzSource(
+                    platform = "signal",
+                    chatId = source.chatId,
+                    chatType = source.chatType,
+                    userId = source.userId,
+                    userName = source.userName
+                )
+            )
+        } catch (e: Exception) {
+            false
+        }
+        if (!authorized) return null
+        return runMessagingTurn(event.sessionId, event.text, "signal")
+    }
+
+    /**
+     * §9 ntfy adapter — topic config me ho tabhi banta hai.
+     * Token Keystore slot se aaye toh extra me `token` bankar
+     * jata hai (config file me secret nahi rehta).
+     */
+    val ntfyAdapter: NtfyAdapter? by lazy {
+        val baseExtra = platformExtra("ntfy")
+        val topic = (baseExtra["topic"] ?: baseExtra["NTFY_TOPIC"])
+            ?.toString()?.takeIf { it.isNotBlank() } ?: return@lazy null
+        val token = providerKeyStore.getApiKey(NTFY_TOKEN_SLOT)?.takeIf { it.isNotBlank() }
+        val extra = if (token != null) baseExtra + ("token" to token) else baseExtra
+        NtfyAdapter(
+            config = NtfyAdapterConfig.fromExtra(topic, extra),
+            onMessage = { event -> runMessagingTurn("ntfy:${event.chatId}", event.text, "ntfy") }
+        )
+    }
+
+    /**
+     * §9 DM pairing store — pending/approved files profile
+     * home ke platforms/pairing me (asal layout). Allowlist
+     * mirror abhi nahi hai (null = mirror band, asal bhi
+     * optional hai).
+     */
+    val pairingStore: PairingStore by lazy {
+        PairingStore(profileHome, whatsappSessionDir = whatsAppSessionDir)
+    }
+
+    /**
+     * §9 messaging authorizer — asal gateway runner ka faisla
+     * hissa. Gate env config extras se banta hai (Android par
+     * asal env vars nahi hote; extras env-style keys bhi mante
+     * hain). Signal ke liye adapter ki asal policy, baaki ke
+     * liye config-extra-backed policy (fail-closed wale hisse
+     * waise hi rehte hain jaise AuthzAdapterPolicy ke doc me
+     * likha hai). Pairing store ka grant UNION me jata hai.
+     */
+    val messagingAuthorizer: MessagingAuthorizer by lazy {
+        MessagingAuthorizer(
+            gateEnv = PlatformGateEnv(
+                extraProvider = { platform -> platformExtra(platform) },
+                gatewayAllowAllProvider = { hermesConfig.getBoolean("gateway.allow_all_users") }
+            ),
+            adapterPolicy = { platform, _ ->
+                if (platform == "signal") {
+                    signalAdapter?.authzPolicy() ?: configBackedAuthzPolicy(platform)
+                } else {
+                    configBackedAuthzPolicy(platform)
+                }
+            },
+            pairingApproved = { platform, userId -> pairingStore.isApproved(platform, userId) },
+            globalUnauthorizedDmBehavior = hermesConfig
+                .getString("gateway.unauthorized_dm_behavior").takeIf { it.isNotBlank() },
+            whatsappSessionDir = whatsAppSessionDir,
+            logger = { message -> Log.i("MessagingAuthz", message) }
+        )
+    }
+
+    private fun configBackedAuthzPolicy(platform: String): AuthzAdapterPolicy =
+        ConfigBackedAuthzPolicy(platformExtra(platform), platform)
+
+    /**
+     * §9 adapters ko gateway ke saath chalao — HermesService
+     * (foreground service) onCreate se bulata hai; har adapter
+     * apne launch me, ek ki galti baakiyon ko nahi rokti.
+     * WhatsApp Cloud ka connect sirf config jaanchta hai
+     * (webhook inbound alag se aata hai); ntfy ka connect
+     * khud apna stream loop chalata hai.
+     */
+    fun startMessagingAdapters() {
+        // Registry chhuo taaki bane hue adapters register ho jayein.
+        messagingAdapterRegistry
+        appScope.launch {
+            telegramAdapter?.let { adapter ->
+                launch {
+                    runCatching { adapter.connect() }
+                        .onFailure { Log.w("HermesApp", "telegram connect fail: ${it.message}") }
+                }
+            }
+            discordAdapter?.let { adapter ->
+                launch {
+                    runCatching { adapter.connect() }
+                        .onFailure { Log.w("HermesApp", "discord connect fail: ${it.message}") }
+                }
+            }
+            slackAdapter?.let { adapter ->
+                launch {
+                    runCatching { adapter.connect() }
+                        .onFailure { Log.w("HermesApp", "slack connect fail: ${it.message}") }
+                }
+            }
+            whatsAppCloudAdapter?.let { adapter ->
+                launch {
+                    runCatching { adapter.connect() }
+                        .onFailure { Log.w("HermesApp", "whatsapp connect fail: ${it.message}") }
+                }
+            }
+            signalAdapter?.let { adapter ->
+                launch {
+                    runCatching { adapter.connect() }
+                        .onFailure { Log.w("HermesApp", "signal connect fail: ${it.message}") }
+                }
+            }
+            ntfyAdapter?.let { adapter ->
+                runCatching { adapter.connect() }
+                    .onFailure { Log.w("HermesApp", "ntfy connect fail: ${it.message}") }
+            }
+        }
+    }
+
+    /** send_message ke HTTP darwaze — deps aur standalone handlers dono ke liye ek hi set. */
+    private val sendMessageHttp: OkHttpSendMessageHttp by lazy { OkHttpSendMessageHttp() }
+
+    /**
+     * §6a send_message ke seam — registry is pass me bane hue
+     * platform entries se, config source gateway config +
+     * Keystore se, live lookup isi registry se. Tool toolRegistry
+     * me `messaging` toolset ke saath register hota hai (asal
+     * design: model ko khud NAHI dikhta; cron/MCP/kanban jaise
+     * andar ke caller executeSendMessage seedha bula sakte
+     * hain — deps yahi se milte hain).
+     */
+    val sendMessageDeps: SendMessageDeps by lazy {
+        SendMessageDeps(
+            registry = SendMessagePlatformRegistry { platform -> sendPlatformEntry(platform) },
+            configSource = HermesSendMessageConfigSource(
+                extraProvider = { platform -> platformExtra(platform) },
+                tokenProvider = { platform -> sendMessageToken(platform) },
+                sessionEnvProvider = { key -> yuanbaoSessionEnv.get(key) }
+            ),
+            liveLookup = LiveAdapterLookup { platform -> messagingAdapterRegistry.get(platform) },
+            http = sendMessageHttp,
+            multipartHttp = sendMessageHttp,
+            putHttp = sendMessageHttp,
+            mediaValidate = { path ->
+                validateMediaDeliveryPath(
+                    path,
+                    allowedRoots = listOf(cacheDir.path, filesDir.path),
+                    credentialRoots = listOf(profileHome.path)
+                )
+            },
+            interruptCheck = { sessionId ->
+                sessionId != null && interruptBus.isInterrupted(sessionId)
+            }
+        )
+    }
+
+    /** Platform ka send-token — Keystore slot se; signal/ntfy ke paas token nahi hota (unke extra me credentials hain). */
+    private fun sendMessageToken(platform: String): String? {
+        val slot = when (platform.trim().lowercase()) {
+            "telegram" -> TELEGRAM_BOT_TOKEN_SLOT
+            "discord" -> DISCORD_BOT_TOKEN_SLOT
+            "slack" -> SLACK_BOT_TOKEN_SLOT
+            "whatsapp_cloud" -> WHATSAPP_CLOUD_ACCESS_TOKEN_SLOT
+            else -> return null
+        }
+        return providerKeyStore.getApiKey(slot)?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * send_message ki platform registry entries — jin platforms
+     * ke live adapters is app me bane hain unke liye builtin
+     * entry; discord/slack/whatsapp plugin roop hain (asal
+     * registry me bhi plugin entries hain) — discord aur slack
+     * ke standalone senders asal hain (neeche), whatsapp
+     * (Baileys) ka standalone sender is app me nahi hai, isliye
+     * uski entry bina handler ke hai (bhej wahan imaandar
+     * "No standalone sender" par girta hai; live roop
+     * whatsapp_cloud hai).
+     */
+    private fun sendPlatformEntry(platform: String): SendPlatformEntry? {
+        val name = platform.trim().lowercase()
+        return when (name) {
+            "discord" -> SendPlatformEntry(source = "plugin", sendMessageHandler = discordStandaloneSendHandler)
+            "slack" -> SendPlatformEntry(source = "plugin", sendMessageHandler = slackStandaloneSendHandler)
+            "whatsapp" -> SendPlatformEntry(source = "plugin")
+            else -> if (name in BUILTIN_SEND_PLATFORMS) SendPlatformEntry(source = "builtin") else null
+        }
+    }
+
+    /**
+     * Discord plugin ka standalone sender — gateway band ho
+     * toh bhi REST se bhej (asal standalone_sender_fn): token
+     * se taaza client+sender, text phir media (extension se
+     * kind). Voice bhi sender ke paas hai.
+     */
+    private val discordStandaloneSendHandler:
+        (SendPlatformConfig, String, String, String?, List<Pair<String, Boolean>>, String?, Boolean) -> Map<String, Any?> =
+        { pconfig, chatId, message, threadId, mediaFiles, caption, forceDocument ->
+            val token = pconfig.token
+            if (token.isNullOrBlank()) {
+                sendError("Discord send failed: DISCORD_BOT_TOKEN not configured")
+            } else {
+                runBlocking {
+                    val sender = DiscordSender(DiscordApiClient(token))
+                    var lastId: String? = null
+                    if (message.isNotBlank()) {
+                        val textResult = sender.send(chatId, message, replyTo = threadId)
+                        if (!textResult.success) {
+                            return@runBlocking sendError(textResult.error ?: "Discord send failed")
+                        }
+                        lastId = textResult.messageId
+                    }
+                    for ((mediaPath, isVoice) in mediaFiles) {
+                        val ext = pythonSplitext(mediaPath).second.lowercase()
+                        val (_, kind) = adapterMediaMethod(ext, isVoice, forceDocument)
+                        val mediaResult = when (kind) {
+                            SendMediaKind.IMAGE ->
+                                sender.sendImageFile(chatId, mediaPath, caption)
+                            SendMediaKind.VIDEO ->
+                                sender.sendVideo(chatId, mediaPath, caption)
+                            SendMediaKind.VOICE ->
+                                sender.sendVoice(chatId, mediaPath, caption)
+                            SendMediaKind.DOCUMENT ->
+                                sender.sendDocument(chatId, mediaPath, caption)
+                        }
+                        if (!mediaResult.success) {
+                            return@runBlocking sendError(mediaResult.error ?: "Discord media send failed")
+                        }
+                        lastId = mediaResult.messageId ?: lastId
+                    }
+                    if (lastId == null && message.isBlank() && mediaFiles.isEmpty()) {
+                        sendError("Discord send failed: nothing to send")
+                    } else {
+                        sendSuccess("discord", chatId, null, "message_id" to lastId)
+                    }
+                }
+            }
+        }
+
+    /**
+     * Slack plugin ka standalone sender — asal sendSlackStandalone
+     * (chat.postMessage + files_upload_v2) token list ke saath;
+     * live adapter ho toh dispatch wahan pehle jata hai, yeh
+     * sirf fallback hai (asal kram waisa hi hai).
+     */
+    private val slackStandaloneSendHandler:
+        (SendPlatformConfig, String, String, String?, List<Pair<String, Boolean>>, String?, Boolean) -> Map<String, Any?> =
+        { pconfig, chatId, message, threadId, mediaFiles, caption, _ ->
+            val tokens = loadSlackBotTokens(pconfig.token ?: "")
+            if (tokens.isEmpty()) {
+                sendError("Slack send failed: SLACK_BOT_TOKEN not configured")
+            } else {
+                runBlocking {
+                    sendSlackStandalone(
+                        sendMessageHttp, sendMessageHttp, sendMessageHttp,
+                        tokens, chatId, message,
+                        threadId = threadId,
+                        mediaFiles = mediaFiles,
+                        caption = caption,
+                        unfurlKwargs = slackUnfurlKwargs(pconfig.extra)
+                    )
+                }
+            }
+        }
+
+    /** §10 cron delivery queue — SQLite-backed (profile home). */
+    val cronDeliveryQueue: CronDeliveryQueue by lazy {
+        CronDeliveryQueue(
+            SqliteDeliveryQueueStore(this, File(profileHome, "cron/delivery_queue.db"))
+        )
+    }
+
+    /**
+     * §10 cron platform delivery runner — CronRunner non-local
+     * jobs ke liye yahi bulata hai. Lanes:
+     * - Live adapter: messagingAdapterRegistry se (adapter
+     *   register hone tak khaali — imaandar fail).
+     * - Bot chat: sirf active profile ke liye in-process
+     *   HermesAgent turn; doosra profile is process me
+     *   active nahi hai — saaf galti.
+     * - Home channel / standalone / mirror: koi config
+     *   source abhi wired nahi — provider null deta hai,
+     *   isliye home target resolve nahi hota (runner
+     *   error record karta hai, CronRunner notification
+     *   fallback chalata hai).
+     */
+    val cronDeliveryRunner: CronDeliveryRunner by lazy {
+        CronDeliveryRunner(
+            homeChannelProvider = { null },
+            liveAdapter = { platform ->
+                messagingAdapterRegistry.get(platform)?.let { adapter ->
+                    adapter.toCronLiveAdapter()
+                }
+            },
+            botChatRunner = CronBotChatRunner { profile, message, _ ->
+                val target = profile.trim().lowercase()
+                if (target.isEmpty() || target == activeProfileName.lowercase()) {
+                    val result = hermesAgent.runConversation(
+                        TurnRequest(
+                            sessionId = SessionDB.newSessionId(),
+                            userText = message,
+                            source = "cron"
+                        )
+                    )
+                    result.error
+                        ?: if (result.status == TurnStatus.Failed) {
+                            "bot-chat turn fail hua"
+                        } else {
+                            null
+                        }
+                } else {
+                    "profile '$profile' is process me active nahi hai"
+                }
+            },
+            profileExists = { name -> profileRegistry.profileExists(name) },
+            deliveryQueue = cronDeliveryQueue,
+            sourceHomePath = profileHome.absolutePath
+        )
+    }
+
+    /**
+     * §12 Kanban boards — board path/attachments resolution
+     * (profile home = HERMES_HOME ka Android roop).
+     */
+    val kanbanBoards: KanbanBoards by lazy { KanbanBoards(profileHome) }
+
+    /** Board file ke hisaab se KanbanAndroidDb cache — ek file, ek instance. */
+    private val kanbanDbCache = ConcurrentHashMap<String, KanbanAndroidDb>()
+
+    /** Board slug (null = active board) ke liye asal SQLite-backed Kanban DB. */
+    fun kanbanDbFor(board: String?): KanbanAndroidDb {
+        val dbFile = kanbanBoards.kanbanDbPath(board)
+        return kanbanDbCache.getOrPut(dbFile.absolutePath) {
+            KanbanAndroidDb.open(dbFile)
+        }
+    }
+
+    private val kanbanHttpClient: OkHttpClient by lazy { OkHttpClient() }
+
+    /** Kanban attach_url ke liye asal HTTP download (bytes + content-type). */
+    private fun kanbanFetchUrl(url: String): Pair<ByteArray, String?> {
+        val request = Request.Builder().url(url).build()
+        kanbanHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException("HTTP ${response.code} for $url")
+            }
+            val bytes = response.body?.bytes() ?: ByteArray(0)
+            return bytes to response.header("Content-Type")
+        }
+    }
+
+    /**
+     * §11 dashboard data provider — backend asal storeon par
+     * (SessionDB DAO + CronStore). Koi HTTP route abhi isse
+     * nahi khaata — provider app me uplabdh hai, route wiring
+     * alag kadam hai.
+     */
+    val dashboardDataProvider: DashboardDataProvider by lazy {
+        DashboardDataProvider(
+            AppDashboardBackend(
+                dao = sessionDb.sessionDao(),
+                cronStore = cronStore,
+                appVersionProvider = {
+                    try {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(packageName, 0).versionName ?: "0.1.0"
+                    } catch (e: Exception) {
+                        "0.1.0"
+                    }
+                },
+                gatewayRunningProvider = { gatewayRunning },
+                configSummaryProvider = {
+                    val providerId = providerConfigStore.getSelectedProviderId()
+                    buildJsonObject {
+                        put("provider", providerId ?: "")
+                        put("model", providerConfigStore.getSelectedModel() ?: "")
+                        put(
+                            "base_url",
+                            providerId?.let { providerConfigStore.getBaseUrlOverride(it) } ?: ""
+                        )
+                    }
+                },
+                skillsCountProvider = {
+                    try {
+                        runBlocking { skillManager.loadIndex().skills.size }
+                    } catch (e: Exception) {
+                        0
+                    }
+                }
+            )
+        )
+    }
+
+    /**
+     * §11 TUI gateway — backend asal agent/session/config par;
+     * dispatcher ka transport abhi sirf log hai (koi client
+     * socket/stdio wired nahi — frames ka record eventLog me
+     * rehta hai, jawab handleFrame ke return se milta hai).
+     */
+    val tuiGatewayBackend: HermesTuiBackend by lazy {
+        HermesTuiBackend(
+            sessionManager = sessionManager,
+            sessionDb = sessionDb,
+            agent = hermesAgent,
+            interruptBus = interruptBus,
+            hermesConfig = hermesConfig,
+            providerConfigStore = providerConfigStore,
+            toolRegistry = toolRegistry
+        )
+    }
+
+    val tuiGatewayDispatcher: TuiGatewayDispatcher by lazy {
+        TuiGatewayDispatcher(
+            backend = tuiGatewayBackend,
+            transport = { frame -> Log.d("HermesTui", frame) }
+        )
+    }
+
+    /** §12 Teams pipeline store — profile home ke andar (asal store file). */
+    val teamsPipelineStore: TeamsPipelineStore by lazy {
+        teamsPipelineStoreIn(profileHome)
+    }
+
+    /**
+     * §12 Teams meeting pipeline runtime — Graph credentials
+     * ProviderKeyStore ke msgraph_* slots se aate hain
+     * (user ke rakhe hue; kabhi hardcode nahi). Credentials
+     * na hon toh bind() imaandar unavailable runtime deta
+     * hai (pipeline null, error record) — notifications
+     * saaf ack hoti hain, nakli pipeline kabhi nahi.
+     * Transcriber default UnavailableTeamsTranscriber hai;
+     * Notion/Linear/Teams-summary sinks abhi wired nahi.
+     */
+    val teamsPipelineRuntime: TeamsPipelineRuntime by lazy {
+        TeamsPipelineRuntime.bind(
+            teams = null,
+            graphClientFactory = {
+                buildTeamsGraphClient(
+                    mapOf(
+                        "MSGRAPH_TENANT_ID" to providerKeyStore.getApiKey("msgraph_tenant_id"),
+                        "MSGRAPH_CLIENT_ID" to providerKeyStore.getApiKey("msgraph_client_id"),
+                        "MSGRAPH_CLIENT_SECRET" to providerKeyStore.getApiKey("msgraph_client_secret")
+                    )
+                )
+            },
+            store = teamsPipelineStore
+        )
+    }
 
     /** Skills reader — scan + frontmatter + index (Kadam 6, sirf padhna). */
     val skillManager: SkillManager by lazy { SkillManager(skillsDir) }
@@ -578,6 +1529,33 @@ class HermesApp : Application() {
             I18nLayers.facadeResetHook = { i18n.resetLanguageCache() }
         } catch (e: Exception) {
             Log.w("HermesApp", "i18n wiring skipped: ${e.message}")
+        }
+        // §12 Kanban tools ka context — board slug se asal
+        // SQLite-backed board DB + attachments root + HTTP
+        // fetch. Board na khule toh provider null deta hai
+        // aur tools saaf NOT_WIRED error dete hain.
+        KanbanToolSupport.contextProvider = { board ->
+            try {
+                KanbanToolSupport.Context(
+                    db = kanbanDbFor(board),
+                    author = activeProfileName,
+                    attachmentsRoot = kanbanBoards.attachmentsRoot(board),
+                    fetchUrl = { url -> kanbanFetchUrl(url) }
+                )
+            } catch (e: Exception) {
+                Log.w("HermesApp", "kanban context unavailable: ${e.message}")
+                null
+            }
+        }
+        // §2 gateway heartbeat safai — pichle process ki stale
+        // rows hatao (asal startup prune). Background me, taaki
+        // app start na ruke; galti par sirf log.
+        appScope.launch {
+            try {
+                gatewayStateStore.pruneStaleHeartbeats(120.0)
+            } catch (e: Exception) {
+                Log.w("HermesApp", "gateway heartbeat prune skipped: ${e.message}")
+            }
         }
         // Cron ka tick + alarm lagao — job ho ya na ho, tick zinda
         // rehta hai taaki naya job turant schedule ho sake.
@@ -828,14 +1806,16 @@ class HermesApp : Application() {
         CronStore(this, profileRegistry.cronDir(activeProfileName))
     }
 
-    /** Cron tick — due jobs chalana + delivery (FINAL_PLAN Kadam 8). */
+    /** Cron tick — due jobs chalana + delivery (FINAL_PLAN Kadam 8 + §10 platform delivery). */
     val cronRunner: CronRunner by lazy {
         CronRunner(
             context = this,
             store = cronStore,
             agent = hermesAgent,
             sessionManager = sessionManager,
-            cronHomeDir = profileHome
+            cronHomeDir = profileHome,
+            messagingAdapters = messagingAdapterRegistry,
+            deliveryRunner = cronDeliveryRunner
         )
     }
 
@@ -891,7 +1871,467 @@ class HermesApp : Application() {
         /** RetainDB ki API chaabi ka ProviderKeyStore id (§3 — provider naam hi id hai). */
         const val RETAINDB_KEY_STORE_ID: String = "retaindb"
 
+        /** §9 Telegram bot token ka ProviderKeyStore slot (env naam TELEGRAM_BOT_TOKEN ka chhota roop). */
+        const val TELEGRAM_BOT_TOKEN_SLOT: String = "telegram_bot_token"
+
+        /** §9 Slack bot token (xoxb-) ka ProviderKeyStore slot. */
+        const val SLACK_BOT_TOKEN_SLOT: String = "slack_bot_token"
+
+        /** §9 Slack app token (xapp-, Socket Mode) ka ProviderKeyStore slot. */
+        const val SLACK_APP_TOKEN_SLOT: String = "slack_app_token"
+
+        /** §9 WhatsApp Cloud access token ka ProviderKeyStore slot. */
+        const val WHATSAPP_CLOUD_ACCESS_TOKEN_SLOT: String = "whatsapp_cloud_access_token"
+
+        /** §9 WhatsApp Cloud app secret (webhook signature) ka ProviderKeyStore slot. */
+        const val WHATSAPP_CLOUD_APP_SECRET_SLOT: String = "whatsapp_cloud_app_secret"
+
+        /** §9 WhatsApp Cloud webhook verify token ka ProviderKeyStore slot. */
+        const val WHATSAPP_CLOUD_VERIFY_TOKEN_SLOT: String = "whatsapp_cloud_verify_token"
+
+        /** §9 ntfy token ka ProviderKeyStore slot. */
+        const val NTFY_TOKEN_SLOT: String = "ntfy_token"
+
         fun from(context: android.content.Context): HermesApp =
             context.applicationContext as HermesApp
+    }
+}
+
+/**
+ * §12 Meet node client ka imaandar uplabdh-nahi roop —
+ * OkHttp WebSocket wala asal client abhi bana nahi hai;
+ * har call saaf galti deti hai (nakli join/status kabhi
+ * nahi).
+ */
+private object UnavailableMeetNodeClient : MeetNodeClient {
+    private const val REASON: String =
+        "meet node client is not available in the Android app yet"
+
+    override fun startBot(
+        url: String,
+        guestName: String,
+        duration: String?,
+        headed: Boolean,
+        mode: String
+    ): JsonObject = throw IllegalStateException(REASON)
+
+    override fun stop(): JsonObject = throw IllegalStateException(REASON)
+
+    override fun status(): JsonObject = throw IllegalStateException(REASON)
+
+    override fun transcript(last: Int?): JsonObject = throw IllegalStateException(REASON)
+
+    override fun say(text: String): JsonObject = throw IllegalStateException(REASON)
+
+    override fun ping(): JsonObject = throw IllegalStateException(REASON)
+}
+
+/** §9 [MessagingAdapter] ko §10 [CronLiveAdapter] me badlo (cron live lane ke liye). */
+private fun MessagingAdapter.toCronLiveAdapter(): CronLiveAdapter {
+    val adapter = this
+    return object : CronLiveAdapter {
+        override suspend fun send(
+            chatId: String,
+            content: String,
+            metadata: Map<String, Any?>?
+        ): CronSendResult {
+            val result = adapter.send(chatId, content, metadata)
+            return CronSendResult(
+                success = result.success,
+                messageId = result.messageId,
+                error = result.error
+            )
+        }
+
+        override fun supportsMedia(method: CronMediaMethod): Boolean =
+            adapter.supportsMedia(
+                com.hermes.agent.tools.AdapterMediaMethod.valueOf(method.name)
+            )
+
+        override suspend fun sendMedia(
+            chatId: String,
+            method: CronMediaMethod,
+            path: String,
+            caption: String?,
+            metadata: Map<String, Any?>?
+        ): CronSendResult {
+            val result = when (method) {
+                CronMediaMethod.SEND_IMAGE_FILE ->
+                    adapter.sendImageFile(chatId, path, caption, null, metadata)
+                CronMediaMethod.SEND_VIDEO ->
+                    adapter.sendVideo(chatId, path, caption, null, metadata)
+                CronMediaMethod.SEND_VOICE ->
+                    adapter.sendVoice(chatId, path, caption, null, metadata)
+                CronMediaMethod.SEND_DOCUMENT ->
+                    adapter.sendDocument(chatId, path, caption, null, metadata)
+            }
+            return CronSendResult(
+                success = result.success,
+                messageId = result.messageId,
+                error = result.error
+            )
+        }
+    }
+}
+
+// ======================================================================
+// §9 messaging wiring ke sahayak — adapters ko MessagingAdapter
+// contract par badalna, authorizer ki config-backed policy, gate
+// env aur send_message ka config source. Sab isi file ke neeche
+// isliye hain ki yeh sirf HermesApp ki wiring hai, koi saajha
+// library nahi.
+// ======================================================================
+
+/** Telegram adapter ko MessagingAdapter contract par — asal kaam adapter ke sender ka hai. */
+private class TelegramMessagingAdapter(
+    private val adapter: TelegramAdapter
+) : MessagingAdapter {
+    override suspend fun send(chatId: String, content: String, metadata: Map<String, Any?>?): AdapterSendResult {
+        val threadId = (metadata?.get("thread_id") as? String)?.toLongOrNull()
+        val result = adapter.sender.send(chatId, content, messageThreadId = threadId)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override fun supportsMedia(method: AdapterMediaMethod): Boolean = true
+
+    override suspend fun sendImageFile(
+        chatId: String, imagePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "photo", imagePath, caption, replyTo, metadata)
+
+    override suspend fun sendVideo(
+        chatId: String, videoPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "video", videoPath, caption, replyTo, metadata)
+
+    override suspend fun sendVoice(
+        chatId: String, audioPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "voice", audioPath, caption, replyTo, metadata)
+
+    override suspend fun sendDocument(
+        chatId: String, filePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "document", filePath, caption, replyTo, metadata)
+
+    private suspend fun media(
+        chatId: String, kind: String, path: String,
+        caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val threadId = (metadata?.get("thread_id") as? String)?.toLongOrNull()
+        val result = adapter.sender.sendMedia(
+            chatId, kind,
+            file = File(path),
+            caption = caption,
+            replyToMessageId = replyTo?.toLongOrNull(),
+            messageThreadId = threadId
+        )
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+    // Reactions: is sender ke paas reaction method nahi hai —
+    // interface ke imaandar default mana wale jawab rehte hain.
+}
+
+/** Discord adapter ko MessagingAdapter contract par — sender + reactions dono asal hain. */
+private class DiscordMessagingAdapter(
+    private val adapter: DiscordAdapter
+) : MessagingAdapter {
+    override suspend fun send(chatId: String, content: String, metadata: Map<String, Any?>?): AdapterSendResult {
+        val result = adapter.sender.send(chatId, content, metadata = metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override fun supportsMedia(method: AdapterMediaMethod): Boolean = true
+
+    override suspend fun sendImageFile(
+        chatId: String, imagePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sender.sendImageFile(chatId, imagePath, caption, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendVideo(
+        chatId: String, videoPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sender.sendVideo(chatId, videoPath, caption, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendVoice(
+        chatId: String, audioPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sender.sendVoice(chatId, audioPath, caption, replyTo, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendDocument(
+        chatId: String, filePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sender.sendDocument(chatId, filePath, caption, null, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun addReaction(chatId: String, messageId: String?, emoji: String): AdapterSendResult {
+        val target = messageId?.takeIf { it.isNotBlank() }
+            ?: return AdapterSendResult(false, error = "Discord reaction needs a message id")
+        val ok = adapter.sender.addReaction(chatId, target, emoji)
+        return if (ok) AdapterSendResult(true) else AdapterSendResult(false, error = "Discord reaction failed")
+    }
+
+    override suspend fun removeReaction(chatId: String, messageId: String?): AdapterSendResult =
+        AdapterSendResult(false, error = "Discord reaction removal needs the emoji, which this contract does not carry")
+}
+
+/** Slack adapter ko MessagingAdapter contract par — adapter ke apne send/media methods. */
+private class SlackMessagingAdapter(
+    private val adapter: SlackAdapter
+) : MessagingAdapter {
+    override suspend fun send(chatId: String, content: String, metadata: Map<String, Any?>?): AdapterSendResult {
+        val result = adapter.send(chatId, content, metadata = metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override fun supportsMedia(method: AdapterMediaMethod): Boolean = true
+
+    override suspend fun sendImageFile(
+        chatId: String, imagePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendImage(chatId, File(imagePath), caption, replyTo, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendVideo(
+        chatId: String, videoPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendVideo(chatId, File(videoPath), caption, replyTo, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendVoice(
+        chatId: String, audioPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendVoice(chatId, File(audioPath), caption, replyTo, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendDocument(
+        chatId: String, filePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendDocument(chatId, File(filePath), caption, replyTo, metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+}
+
+/** WhatsApp Cloud adapter ko MessagingAdapter contract par — sender Graph API se bhejta hai. */
+private class WhatsAppMessagingAdapter(
+    private val adapter: WhatsAppCloudAdapter
+) : MessagingAdapter {
+    override suspend fun send(chatId: String, content: String, metadata: Map<String, Any?>?): AdapterSendResult {
+        val result = adapter.sender.send(chatId, content)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override fun supportsMedia(method: AdapterMediaMethod): Boolean = true
+
+    override suspend fun sendImageFile(
+        chatId: String, imagePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "image", imagePath, caption)
+
+    override suspend fun sendVideo(
+        chatId: String, videoPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "video", videoPath, caption)
+
+    override suspend fun sendVoice(
+        chatId: String, audioPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "audio", audioPath, caption)
+
+    override suspend fun sendDocument(
+        chatId: String, filePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult = media(chatId, "document", filePath, caption)
+
+    private suspend fun media(chatId: String, kind: String, path: String, caption: String?): AdapterSendResult {
+        val result = adapter.sender.sendMedia(chatId, kind, path, caption = caption)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+}
+
+/**
+ * Gateway Signal adapter ko MessagingAdapter contract par.
+ * Reactions yahan NAHI jodte — gateway adapter ka sendReaction
+ * target author + timestamp maangta hai jo is contract me
+ * nahi aata; wahan imaandar default mana rehta hai.
+ */
+private class SignalMessagingAdapter(
+    private val adapter: GatewaySignalAdapter
+) : MessagingAdapter {
+    override suspend fun send(chatId: String, content: String, metadata: Map<String, Any?>?): AdapterSendResult {
+        val result = adapter.send(chatId, content, metadata = metadata)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override fun supportsMedia(method: AdapterMediaMethod): Boolean = true
+
+    override suspend fun sendImageFile(
+        chatId: String, imagePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendImageFile(chatId, imagePath, caption, replyTo)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendVideo(
+        chatId: String, videoPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendVideo(chatId, videoPath, caption, replyTo)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendVoice(
+        chatId: String, audioPath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendVoice(chatId, audioPath, caption, replyTo)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+
+    override suspend fun sendDocument(
+        chatId: String, filePath: String, caption: String?, replyTo: String?, metadata: Map<String, Any?>?
+    ): AdapterSendResult {
+        val result = adapter.sendDocument(chatId, filePath, caption)
+        return AdapterSendResult(result.success, result.messageId, result.error)
+    }
+}
+
+/**
+ * Config-extra-backed authz policy — live adapter ki policy
+ * class na ho toh yahi banta hai (AuthzAdapterPolicy ke doc ka
+ * tay raasta). hasLiveAdapter false hai, isliye delivery wale
+ * faisle fail-closed rehte hain; sirf config se padhe jane
+ * wale hisse (dm/group policy, extra, groups) milte hain.
+ * WhatsApp apni access policy khud lagata hai (interface doc
+ * ki soochi), isliye uske liye enforcesOwnAccessPolicy true.
+ */
+private class ConfigBackedAuthzPolicy(
+    override val extra: Map<String, Any?>,
+    private val platform: String
+) : AuthzAdapterPolicy {
+    override fun policy(kind: String): String = when (kind.lowercase()) {
+        "dm" -> extra["dm_policy"]?.toString()?.trim()?.lowercase() ?: ""
+        "group" -> extra["group_policy"]?.toString()?.trim()?.lowercase() ?: ""
+        else -> ""
+    }
+
+    override val enforcesOwnAccessPolicy: Boolean =
+        platform == "whatsapp" || platform == "whatsapp_cloud"
+    override val authorizationIsUpstream: Boolean = false
+    override val groups: Any? = extra["groups"]
+    override fun isDmAllowed(userId: String): Boolean? = null
+    override fun resolvedAllowlistUserIds(): Set<String> = emptySet()
+    override fun normalizeUserId(entry: String): String? = null
+    override val allowedUsersEnv: String = ""
+    override val allowAllEnv: String = ""
+    override val trustedInbound: Boolean = false
+    override val hasLiveAdapter: Boolean = false
+}
+
+/**
+ * Asal `platform_gate_env` ka Android roop — env naam config
+ * extras se resolve hote hain: pehle literal env-style key
+ * (extras woh keys fallback ke roop me mante hi hain), phir
+ * canonical config keys (allowed_users / dm_allow_from /
+ * allow_from / allow_all_users) ka anuvaad. GATEWAY_ALLOW_ALL
+ * gateway section se aata hai. Jo naam na mile woh khaali —
+ * authorizer use fail-closed padhta hai.
+ */
+private class PlatformGateEnv(
+    private val extraProvider: (String) -> Map<String, Any?>,
+    private val gatewayAllowAllProvider: () -> Boolean
+) : AuthzGateEnv {
+    override fun gateEnv(name: String): String {
+        if (name.isEmpty()) return ""
+        if (name == "GATEWAY_ALLOW_ALL_USERS") return gatewayAllowAllProvider().toString()
+        for (platform in GATE_ENV_PLATFORMS) {
+            val literal = extraProvider(platform)[name]?.toString()?.takeIf { it.isNotBlank() }
+            if (literal != null) return literal
+        }
+        return when {
+            name.endsWith("_ALLOWED_USERS") -> {
+                val extra = extraProvider(name.removeSuffix("_ALLOWED_USERS").lowercase())
+                csvOf(extra["allowed_users"] ?: extra["dm_allow_from"] ?: extra["allow_from"])
+            }
+            name.endsWith("_ALLOW_ALL_USERS") -> {
+                val extra = extraProvider(name.removeSuffix("_ALLOW_ALL_USERS").lowercase())
+                val value = extra["allow_all_users"]
+                (value as? Boolean)?.toString() ?: value?.toString()?.takeIf { it.isNotBlank() } ?: ""
+            }
+            else -> ""
+        }
+    }
+
+    private fun csvOf(raw: Any?): String = when (raw) {
+        null -> ""
+        is Collection<*> -> raw.mapNotNull { it?.toString() }.joinToString(",")
+        else -> raw.toString()
+    }
+
+    private companion object {
+        val GATE_ENV_PLATFORMS: List<String> =
+            listOf("telegram", "discord", "slack", "whatsapp", "whatsapp_cloud", "signal", "ntfy")
+    }
+}
+
+/**
+ * send_message ka gateway config source — platform config
+ * HermesApp ke platformExtra (config tree) + Keystore token
+ * se banta hai. "Configured" ka matlab: credential maujood
+ * hai (platform ke hisaab se token / account / topic /
+ * phone_number_id+token) ya user ne platforms section me
+ * enabled=true saaf rakha hai; warna null aur caller imaandar
+ * "not configured" deta hai. Diagnostics me sirf naam/haalat
+ * jata hai — maan kabhi nahi.
+ */
+private class HermesSendMessageConfigSource(
+    private val extraProvider: (String) -> Map<String, Any?>,
+    private val tokenProvider: (String) -> String?,
+    private val sessionEnvProvider: (String) -> String
+) : SendMessageConfigSource {
+    override fun platformConfig(platformName: String): SendPlatformConfig? {
+        val name = platformName.trim().lowercase()
+        val extra = extraProvider(name)
+        val token = tokenProvider(name)
+        val explicitEnabled = extra["enabled"]?.let {
+            (it as? Boolean) ?: it.toString().toBooleanStrictOrNull()
+        }
+        val credentialPresent = when (name) {
+            "signal" -> !extra["account"]?.toString().isNullOrBlank()
+            "ntfy" -> !extra["topic"]?.toString().isNullOrBlank()
+            "whatsapp_cloud" -> token != null &&
+                !extra["phone_number_id"]?.toString().isNullOrBlank()
+            else -> token != null
+        }
+        if (!credentialPresent && explicitEnabled != true) return null
+        return SendPlatformConfig(
+            enabled = explicitEnabled ?: credentialPresent,
+            token = token,
+            homeChannelId = homeChannelOf(name, extra),
+            extra = extra
+        )
+    }
+
+    override fun homeChannelId(platformName: String): String? {
+        val name = platformName.trim().lowercase()
+        return homeChannelOf(name, extraProvider(name))
+    }
+
+    override fun sessionEnv(key: String): String = sessionEnvProvider(key)
+
+    override fun configDiagnostics(platformName: String): String {
+        val name = platformName.trim().lowercase()
+        val extra = extraProvider(name)
+        val token = tokenProvider(name)
+        return "config platforms.$name section " +
+            (if (extra.isEmpty()) "(absent)" else "(present)") +
+            ", keystore token " + (if (token != null) "(present)" else "(absent)")
+    }
+
+    private fun homeChannelOf(platform: String, extra: Map<String, Any?>): String? {
+        val direct = extra["home_channel"]?.toString()?.takeIf { it.isNotBlank() }
+        if (direct != null) return direct
+        val envStyle = extra["${platform.uppercase()}_HOME_CHANNEL"]?.toString()
+        return envStyle?.takeIf { it.isNotBlank() }
     }
 }

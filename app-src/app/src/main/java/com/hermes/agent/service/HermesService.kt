@@ -24,9 +24,29 @@ class HermesService : Service() {
         super.onCreate()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
+        // §2 gateway heartbeat — is process ki maujudgi
+        // gateway state me darj karo (background thread par;
+        // DB IO main thread par nahi). Galti par server
+        // phir bhi chalta hai — heartbeat best-effort hai.
+        Thread {
+            val app = HermesApp.from(this)
+            app.gatewayRunning = true
+            try {
+                app.gatewayHeartbeatWriter.start()
+            } catch (ignored: Exception) {
+            }
+        }.start()
         // Server ko main thread se hat kar chalao.
         Thread {
             HermesApp.from(this).apiServer.start()
+        }.start()
+        // §9 messaging adapters — polling/connection ka jeevan
+        // isi foreground service se bandha hai (Telegram
+        // adapter ke header ka design: long-poll WorkManager
+        // se nahi chalta). Configured adapters hi connect
+        // hote hain; baaki dormant rehte hain.
+        Thread {
+            HermesApp.from(this).startMessagingAdapters()
         }.start()
     }
 
@@ -36,7 +56,16 @@ class HermesService : Service() {
     }
 
     override fun onDestroy() {
-        HermesApp.from(this).apiServer.stop()
+        val app = HermesApp.from(this)
+        app.gatewayRunning = false
+        // §2 heartbeat roko + apni row saaf karo (asal
+        // band-hone ka vyavhaar); galti nigal kar — band
+        // hona nahi rukna chahiye.
+        try {
+            app.gatewayHeartbeatWriter.stop()
+        } catch (ignored: Exception) {
+        }
+        app.apiServer.stop()
         super.onDestroy()
     }
 

@@ -41,6 +41,7 @@
     <application
         android:name=".HermesApp"
         android:label="Hermes Agent"
+        android:theme="@style/HermesDark"
         android:supportsRtl="true">
 
         <!-- Chat wala chehra — app ki asal pehli (launcher) screen. -->
@@ -91,6 +92,24 @@
             android:name=".service.HermesService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- §6 computer_use — phone ki apni screen chalane wali
+             accessibility service. User Settings > Accessibility
+             me haath se chalu kare tabhi chalti hai; app khud
+             chalu NAHI kar sakti. Config res/xml wali file me
+             hai (canRetrieveWindowContent / gestures /
+             screenshot). -->
+        <service
+            android:name=".service.HermesAccessibilityService"
+            android:exported="true"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/hermes_accessibility_service" />
+        </service>
 
     </application>
 

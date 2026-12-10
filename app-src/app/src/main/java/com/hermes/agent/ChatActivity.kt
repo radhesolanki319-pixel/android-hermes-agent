@@ -2,7 +2,6 @@ package com.hermes.agent
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
@@ -16,9 +15,19 @@ import android.widget.TextView
 import com.hermes.agent.agent.TurnRequest
 import com.hermes.agent.agent.TurnStatus
 import com.hermes.agent.agent.TurnStreamEvent
+import com.hermes.agent.commands.ParsedSlashCommand
+import com.hermes.agent.commands.SlashAgentOps
+import com.hermes.agent.commands.SlashDispatch
+import com.hermes.agent.commands.SlashResult
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.service.HermesService
+import com.hermes.agent.ui.HermesTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -39,8 +48,12 @@ import kotlinx.coroutines.runBlocking
  * Provider/model/key kahin set na ho toh turn chalane ki koshish hi
  * nahi hoti — chat me ek saaf line aati hai ki Settings me key lagao.
  * Koi default provider/model/key yaha bhi NAHI hai.
+ *
+ * Slash commands (§11): input starting with "/" goes through
+ * SlashDispatch → SlashAgentOps (implemented below). Terminal-only
+ * commands are rejected with a friendly message.
  */
-class ChatActivity : Activity() {
+class ChatActivity : Activity(), SlashAgentOps {
 
     private lateinit var scrollView: ScrollView
     private lateinit var messagesLayout: LinearLayout
@@ -53,21 +66,30 @@ class ChatActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Dark mode (user order: "Sab dark mode karna") — window ka
+        // peeche sabse pehle kaala; baaki rang neeche HermesTheme se.
+        HermesTheme.applyTo(this)
+
         // Upar ki patti — sirf do chhote button.
         val settingsButton = Button(this).apply {
             text = "Settings"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener {
                 startActivity(Intent(this@ChatActivity, PersonaSettingsActivity::class.java))
             }
         }
         val engineButton = Button(this).apply {
             text = "Engine jaanch"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener {
                 startActivity(Intent(this@ChatActivity, MainActivity::class.java))
             }
         }
         val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(HermesTheme.SURFACE)
             addView(settingsButton)
             addView(engineButton)
         }
@@ -76,14 +98,18 @@ class ChatActivity : Activity() {
         messagesLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 24, 24, 24)
+            setBackgroundColor(HermesTheme.BACKGROUND)
         }
         scrollView = ScrollView(this).apply {
+            setBackgroundColor(HermesTheme.BACKGROUND)
             addView(messagesLayout)
         }
 
         // Neeche — likhne ka dabba + Bhejo.
         input = EditText(this).apply {
             hint = "Message"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setHintTextColor(HermesTheme.TEXT_HINT)
             setSingleLine(false)
             maxLines = 4
             imeOptions = EditorInfo.IME_ACTION_SEND
@@ -98,10 +124,13 @@ class ChatActivity : Activity() {
         }
         sendButton = Button(this).apply {
             text = "Bhejo"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener { sendCurrentMessage() }
         }
         val bottomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(HermesTheme.SURFACE)
             setPadding(24, 8, 24, 24)
             addView(
                 input,
@@ -112,6 +141,7 @@ class ChatActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(HermesTheme.BACKGROUND)
             addView(topRow)
             addView(
                 scrollView,
@@ -180,6 +210,15 @@ class ChatActivity : Activity() {
         if (text.isEmpty()) return
 
         val app = HermesApp.from(this)
+
+        // Slash command check
+        val parsed = SlashDispatch.parse(text)
+        if (parsed != null) {
+            addBubble(text, fromUser = true)
+            input.text.clear()
+            handleSlashCommand(parsed)
+            return
+        }
 
         // Provider chuna hi na ho toh turn bekaar hai — pehle saaf
         // line dikhao (ModelSelection bhi yahi kah kar turn rokta,
@@ -262,6 +301,148 @@ class ChatActivity : Activity() {
         }.start()
     }
 
+    private fun handleSlashCommand(parsed: ParsedSlashCommand) {
+        val app = HermesApp.from(this)
+        CoroutineScope(Dispatchers.Main).launch {
+            val result = SlashDispatch.dispatch(
+                parsed,
+                this@ChatActivity,
+                agentBusy = sending
+            )
+            addBubble(result.text, fromUser = false)
+            scrollToBottom()
+        }
+    }
+
+    // SlashAgentOps implementations
+    // All methods default to returning null (wired later), but key ones
+    // are implemented for basic slash command handling.
+
+    override suspend fun version(): String? = "Hermes Android v1.0"
+
+    override suspend fun sessionStatus(): String? = "Session active: ${chatSessionId()}"
+
+    override suspend fun newSession(name: String?): String? = null
+
+    override suspend fun interruptCurrentTurn(): Boolean = false
+
+    override suspend fun compressContext(args: String): String? = null
+
+    override suspend fun switchModel(args: String): String? = null
+
+    override suspend fun setGoal(args: String): String? = null
+
+    override suspend fun queuePrompt(args: String): String? = null
+
+    override suspend fun steer(args: String): String? = null
+
+    override suspend fun setPersonality(name: String): String? = null
+
+    override suspend fun setSkin(name: String): String? = null
+
+    override suspend fun toggleYolo(): String? = null
+
+    override suspend fun setApprovals(args: String): String? = null
+
+    override suspend fun denyPending(args: String): String? = null
+
+    override suspend fun pauseWork(args: String): String? = null
+
+    override suspend fun listTools(args: String): String? = null
+
+    override suspend fun listSkills(args: String): String? = null
+
+    override suspend fun memoryReview(args: String): String? = null
+
+    override suspend fun manageCron(args: String): String? = null
+
+    override suspend fun manageKanban(args: String): String? = null
+
+    override suspend fun showUsage(args: String): String? = null
+
+    override suspend fun initAgentsMd(args: String): String? = null
+
+    override suspend fun hatchPet(args: String): String? = null
+
+    override suspend fun listPlatforms(): String? = null
+
+    override suspend fun managePlatform(args: String): String? = null
+
+    override suspend fun showDebug(args: String): String? = null
+
+    override suspend fun login(): String? = null
+
+    override suspend fun showTopup(): String? = null
+
+    override suspend fun showSubscription(): String? = null
+
+    override suspend fun refineConversation(args: String): String? = null
+
+    override suspend fun reviewWork(args: String): String? = null
+
+    override suspend fun startPlan(args: String): String? = null
+
+    override suspend fun runMoa(args: String): String? = null
+
+    override suspend fun manageLoop(args: String): String? = null
+
+    override suspend fun manageHeartbeat(args: String): String? = null
+
+    override suspend fun manageSubgoal(args: String): String? = null
+
+    override suspend fun manageBlueprint(args: String): String? = null
+
+    override suspend fun manageSuggestions(args: String): String? = null
+
+    override suspend fun manageCurator(args: String): String? = null
+
+    override suspend fun listAgents(): String? = null
+
+    override suspend fun backgroundPrompt(args: String): String? = null
+
+    override suspend fun sideQuestion(args: String): String? = null
+
+    override suspend fun showDiff(args: String): String? = null
+
+    override suspend fun showProfile(): String? = null
+
+    override suspend fun showWhoAmI(): String? = null
+
+    override suspend fun exportProfile(args: String): String? = null
+
+    override suspend fun importProfile(args: String): String? = null
+
+    override suspend fun setBusyMode(args: String): String? = null
+
+    override suspend fun toggleFocus(args: String): String? = null
+
+    override suspend fun toggleFooter(args: String): String? = null
+
+    override suspend fun toggleVerbose(): String? = null
+
+    override suspend fun toggleTimestamps(args: String): String? = null
+
+    override suspend fun toggleBattery(args: String): String? = null
+
+    override suspend fun toggleStatusBar(): String? = null
+
+    override suspend fun setCodexRuntime(args: String): String? = null
+
+    override suspend fun reloadEnv(): String? = null
+
+    override suspend fun reloadMcp(): String? = null
+
+    override suspend fun reloadSkills(): String? = null
+
+    override suspend fun manageBrowser(args: String): String? = null
+
+    override suspend fun listPlugins(): String? = null
+
+    override suspend fun listToolsets(): String? = null
+
+    override suspend fun initiateSetup(): String? = null
+
+
     // ------------------------------------------------------------------
     // Bulbule
     // ------------------------------------------------------------------
@@ -271,10 +452,11 @@ class ChatActivity : Activity() {
         val bubble = TextView(this).apply {
             this.text = text
             textSize = 16f
+            setTextColor(HermesTheme.bubbleTextColor(fromUser))
             setPadding(32, 20, 32, 20)
             background = GradientDrawable().apply {
                 cornerRadius = 36f
-                setColor(if (fromUser) USER_BUBBLE_COLOR else AGENT_BUBBLE_COLOR)
+                setColor(HermesTheme.bubbleBackground(fromUser))
             }
         }
         val params = LinearLayout.LayoutParams(
@@ -304,8 +486,5 @@ class ChatActivity : Activity() {
             "Jawab khaali aaya — ek baar phir koshish karo."
         private const val FAIL_LINE =
             "Jawab nahi aaya — network ya Settings me provider/key jaanch kar phir koshish karo."
-
-        private val USER_BUBBLE_COLOR = Color.rgb(0xD6, 0xE9, 0xFF)
-        private val AGENT_BUBBLE_COLOR = Color.rgb(0xEC, 0xEC, 0xEC)
     }
 }

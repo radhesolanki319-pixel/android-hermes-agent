@@ -138,7 +138,7 @@ object LearningGraphRender {
 
     /** "9 Dec 2026" — asal `format_date` (na ho toh "unknown")। */
     fun formatDate(tsSec: Long?): String {
-        if (tsSec == null) return "unknown"
+        if (tsSec == null || tsSec == 0L) return "unknown"
         return try {
             DATE_FORMAT.format(Instant.ofEpochSecond(tsSec).atZone(ZoneOffset.UTC))
         } catch (e: Exception) {

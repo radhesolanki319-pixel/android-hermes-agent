@@ -53,13 +53,13 @@ import kotlinx.serialization.json.jsonPrimitive
 // kabhi udhaar nahi li jati (fail-closed, asal #72348).
 
 /** Group chat types — asal `_GROUP_CHAT_TYPES`. */
-private val AUTHZ_GROUP_CHAT_TYPES = setOf("group", "forum", "channel")
+val AUTHZ_GROUP_CHAT_TYPES = setOf("group", "forum", "channel")
 
 /** Group/forum types — asal `_GROUP_FORUM_TYPES`. */
-private val AUTHZ_GROUP_FORUM_TYPES = setOf("group", "forum")
+val AUTHZ_GROUP_FORUM_TYPES = setOf("group", "forum")
 
 /** Truthy env values — asal `_TRUTHY`. */
-private val AUTHZ_TRUTHY = setOf("true", "1", "yes")
+val AUTHZ_TRUTHY = setOf("true", "1", "yes")
 
 /**
  * Group sender allowlist env — asal `_GROUP_USER_ENV`.
@@ -347,6 +347,19 @@ interface AuthzAdapterPolicy {
 
     /** Plugin registry: trusted inbound (senders log nahi hote). */
     val trustedInbound: Boolean
+
+    /**
+     * Yeh policy LIVE adapter ki hai ya sirf config-extra-backed
+     * (adapter nahi hai, par platform config.yaml me hai).
+     * Asal me `dm_policy`/`group_policy` jaisi setting-reads config
+     * extra se bhi chalti hain (adapter na ho toh bhi), par
+     * delivery-adapter wale faisle (`allow_from`, `group_allowed_chats`,
+     * `allow_bots` ka YAML rung, `resolved_allowlist_user_ids`) sirf
+     * live adapter par chalte hain — adapter na ho toh asal False
+     * deta hai (fail-closed). Config-backed policy ise false rakhe;
+     * default true hai (adapter-backed policies ke liye).
+     */
+    val hasLiveAdapter: Boolean get() = true
 }
 
 /** Adapter na ho toh policy — sab kuch "nahi pata" (fail-closed). */
@@ -362,6 +375,7 @@ object EmptyAuthzAdapterPolicy : AuthzAdapterPolicy {
     override val allowedUsersEnv: String = ""
     override val allowAllEnv: String = ""
     override val trustedInbound: Boolean = false
+    override val hasLiveAdapter: Boolean = false
 }
 
 // ---- Authorizer ----
@@ -465,11 +479,14 @@ class MessagingAuthorizer(
     /**
      * Asal `_adapter_extra_allowlist_authorizes` — adapter
      * config.extra.allow_from / group_allow_from se gate karta ho
-     * (Telegram), bina `enforces_own_access_policy` ke.
+     * (Telegram), bina `enforces_own_access_policy` ke. Sirf LIVE
+     * adapter par chalta hai — config-backed policy (adapter nahi)
+     * par asal False deta hai.
      */
     private fun adapterExtraAllowlistAuthorizes(source: AuthzSource, userId: String, isGroup: Boolean): Boolean {
         val platform = platformOf(source)
         val policy = policyFor(platform, adapterProfileForSource(source))
+        if (!policy.hasLiveAdapter) return false
         val extra = policy.extra
         var adapterAllow = extra[if (isGroup) "group_allow_from" else "allow_from"]
         val adapterAllowEmpty = adapterAllow == null ||
@@ -488,11 +505,14 @@ class MessagingAuthorizer(
     /**
      * Asal `_adapter_resolved_allowlist_ids` — adapter ne
      * username-roop wali entries se resolve kiye id (Discord).
-     * Sirf non-empty platform allowlist par bulaya jata hai.
+     * Sirf non-empty platform allowlist par bulaya jata hai. Live
+     * adapter na ho toh khaali (asal delivery adapter se poochhta
+     * hai — config-backed policy ke resolved ids kabhi nahi).
      */
     private fun adapterResolvedAllowlistIds(source: AuthzSource): Set<String> {
         return try {
-            policyFor(platformOf(source), adapterProfileForSource(source)).resolvedAllowlistUserIds()
+            val policy = policyFor(platformOf(source), adapterProfileForSource(source))
+            if (!policy.hasLiveAdapter) emptySet() else policy.resolvedAllowlistUserIds()
         } catch (e: Exception) {
             emptySet()
         }
@@ -533,15 +553,24 @@ class MessagingAuthorizer(
         if (isGroup && source.chatId.isNotEmpty()) {
             val chatEnv = AUTHZ_GROUP_CHAT_ENV[platform].orEmpty()
             if (chatEnv.isNotEmpty() && authzAllows(coerceAllowSet(gateEnv.gateEnv(chatEnv)), source.chatId)) return true
-            val adapterGroupAllowed = configExtra(platform, adapterProfile)["group_allowed_chats"]
-            if (adapterGroupAllowed != null && authzAllows(coerceAllowSet(adapterGroupAllowed), source.chatId)) return true
+            // `group_allowed_chats` asal me delivery adapter ke extra
+            // se aata hai — live adapter na ho toh yeh rung band hai.
+            if (policyFor(platform, adapterProfile).hasLiveAdapter) {
+                val adapterGroupAllowed = configExtra(platform, adapterProfile)["group_allowed_chats"]
+                if (adapterGroupAllowed != null && authzAllows(coerceAllowSet(adapterGroupAllowed), source.chatId)) return true
+            }
         }
         if (source.isBot) {
             val allowBotsVar = AUTHZ_ALLOW_BOTS_ENV[platform]
             if (allowBotsVar != null) {
                 val envMode = gateEnv.gateEnv(allowBotsVar).trim().lowercase()
+                // Env rung hamesha chalta hai; YAML rung sirf live
+                // adapter ka hai (asal `_extra_or_secret` ka extra
+                // delivery adapter se aata hai).
                 val mode = if (envMode.isNotEmpty()) envMode
-                else configExtra(platform, adapterProfile)["allow_bots"]?.toString()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "none"
+                else if (policyFor(platform, adapterProfile).hasLiveAdapter) {
+                    configExtra(platform, adapterProfile)["allow_bots"]?.toString()?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "none"
+                } else "none"
                 if (mode == "mentions" || mode == "all") return true
             }
         }

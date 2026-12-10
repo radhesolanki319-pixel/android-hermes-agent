@@ -20,6 +20,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.hermes.agent.persona.LanguageMode
 import com.hermes.agent.persona.Persona
+import com.hermes.agent.ui.HermesTheme
 
 /**
  * Settings screen — FINAL_PLAN Kadam 7 (persona) + Kadam 2 ka bacha hua
@@ -65,8 +66,12 @@ class PersonaSettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Dark mode — har screen dark (user order).
+        HermesTheme.applyTo(this)
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(HermesTheme.BACKGROUND)
             setPadding(48, 48, 48, 48)
         }
 
@@ -87,6 +92,7 @@ class PersonaSettingsActivity : Activity() {
         soulField = editField(layout, "SOUL.md text (ho toh yahi pehchan banega)", multiLine = true)
         geminiRuleBox = CheckBox(this).apply {
             text = "Gemini-3-only niyam (Gemini 1.x/2.x model mile toh 3-series me badlo)"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
         }
         layout.addView(geminiRuleBox)
         layout.addView(note("Band rakho toh model jaisa hai waisa hi chalega — user ki pasand par koi zabardasti nahi."))
@@ -136,7 +142,10 @@ class PersonaSettingsActivity : Activity() {
         })
         layout.addView(note("Na mile toh torch aur camera tools model ko dikhenge hi nahi."))
 
-        val scroll = ScrollView(this).apply { addView(layout) }
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(HermesTheme.BACKGROUND)
+            addView(layout)
+        }
         setContentView(scroll)
 
         val app = HermesApp.from(this)
@@ -271,18 +280,21 @@ class PersonaSettingsActivity : Activity() {
     private fun sectionTitle(text: String) = TextView(this).apply {
         this.text = text
         textSize = 18f
+        setTextColor(HermesTheme.TEXT_PRIMARY)
         setPadding(0, 32, 0, 8)
     }
 
     private fun label(text: String) = TextView(this).apply {
         this.text = text
         textSize = 14f
+        setTextColor(HermesTheme.TEXT_PRIMARY)
         setPadding(0, 16, 0, 4)
     }
 
     private fun note(text: String) = TextView(this).apply {
         this.text = text
         textSize = 13f
+        setTextColor(HermesTheme.TEXT_SECONDARY)
         setPadding(0, 8, 0, 8)
     }
 
@@ -293,6 +305,8 @@ class PersonaSettingsActivity : Activity() {
     ): EditText {
         val field = EditText(this).apply {
             this.hint = hint
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setHintTextColor(HermesTheme.TEXT_HINT)
             if (multiLine) {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 minLines = 3
@@ -304,6 +318,8 @@ class PersonaSettingsActivity : Activity() {
 
     private fun button(text: String, onClick: () -> Unit) = Button(this).apply {
         this.text = text
+        setTextColor(HermesTheme.TEXT_PRIMARY)
+        setBackgroundColor(HermesTheme.SURFACE)
         setOnClickListener { onClick() }
     }
 

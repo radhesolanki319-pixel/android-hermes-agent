@@ -444,17 +444,12 @@ class CronJobTool(
     }
 
     /**
-     * deliver ko local par lao — sirf local/origin rakhe jate hain
-     * (CronJob record ke hisaab se); baaki local par girte hain.
+     * deliver ko canonical roop do — platform values bhi rehte
+     * hain (§10 delivery runner unhe sambhalta hai; khaali ho
+     * toh "local"). Pehle sirf local/origin bachte the aur
+     * platform target chupke se local par gir jata tha.
      */
-    private fun normalizeDeliver(raw: String?): String {
-        val value = raw?.trim()?.lowercase().orEmpty()
-        return when (value) {
-            "", "local" -> CronJob.DELIVER_LOCAL
-            "origin" -> CronJob.DELIVER_ORIGIN
-            else -> CronJob.DELIVER_LOCAL
-        }
-    }
+    private fun normalizeDeliver(raw: String?): String = normalizeDeliverValue(raw)
 
     /**
      * pinned=true → Settings me chuna hua provider/model job par lock

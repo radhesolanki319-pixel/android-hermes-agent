@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.hermes.agent.gateway.HermesApiServer
 import com.hermes.agent.service.HermesService
+import com.hermes.agent.ui.HermesTheme
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -27,12 +28,18 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Dark mode — har screen dark (user order).
+        HermesTheme.applyTo(this)
+
         statusView = TextView(this).apply {
             textSize = 16f
+            setTextColor(HermesTheme.TEXT_PRIMARY)
             text = "Server ki halat jaanch rahe hain…"
         }
         val refreshButton = Button(this).apply {
             text = "Dobara jaancho"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener { checkHealth() }
         }
         // Server key clipboard me — bina iske /v1/* raaste 401 denge.
@@ -40,11 +47,15 @@ class MainActivity : Activity() {
         // clipboard me jati hai (user ki apni key, uske apne phone par).
         val copyKeyButton = Button(this).apply {
             text = "Server key copy karo"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener { copyServerKey() }
         }
         // Kadam 7 — Settings: pehchan (persona) + provider/model/key.
         val settingsButton = Button(this).apply {
             text = "Settings kholo (pehchan + provider)"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, PersonaSettingsActivity::class.java))
             }
@@ -52,6 +63,8 @@ class MainActivity : Activity() {
         // Kadam 8 — Tay-samay wale kaam (cron jobs).
         val cronButton = Button(this).apply {
             text = "Scheduled jobs (cron)"
+            setTextColor(HermesTheme.TEXT_PRIMARY)
+            setBackgroundColor(HermesTheme.SURFACE)
             setOnClickListener {
                 startActivity(Intent(this@MainActivity, com.hermes.agent.cron.CronJobsActivity::class.java))
             }
@@ -59,6 +72,7 @@ class MainActivity : Activity() {
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(HermesTheme.BACKGROUND)
             setPadding(48, 48, 48, 48)
             addView(statusView)
             addView(refreshButton)

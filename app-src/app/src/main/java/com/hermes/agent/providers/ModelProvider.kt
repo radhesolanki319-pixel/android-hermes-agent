@@ -16,7 +16,10 @@ import kotlinx.serialization.json.buildJsonObject
  *   discovery ka Android roop `ProviderRegistry.discover()` hai —
  *   bundled profile modules ki band soochi hi "scan" hai
  *   (PARITY_LIST §5, 🚫 #3 ka Android roop).
- * - Pehle sirf `custom` + `freellmapi` + `openrouter` profiles.
+ * - Bundled profiles ki band soochi neeche hai — asal 44 plugin
+ *   folders ke saare profiles (kuch folders ke kai variants ke
+ *   saath); sirf `copilot-acp` (ACP transport, HTTP API nahi)
+ *   aur `solstice` (asal me bhi hidden) darj nahi hain.
  * - Koi provider/model/API key yaha DEFAULT nahi hai, aur koi key code me
  *   baked NAHI hai — key sirf Android Keystore se aayegi
  *   (`ProviderKeyStore`, FINAL_PLAN §3b). Asal freellmapi plugin ki
@@ -185,15 +188,59 @@ object ProviderRegistry {
      * kram wahi hai jo asal bundled scan ka tha (naam ke hisaab se).
      */
     private val bundledProfiles: List<ProviderProfile> = listOf(
+        ActualProfile,
+        AiGatewayProfile,
+        AlibabaProfile,
+        AlibabaCnProfile,
+        AlibabaCodingPlanProfile,
+        AlibabaCodingPlanCnProfile,
+        AlibabaTokenPlanProfile,
+        AlibabaTokenPlanCnProfile,
+        AnthropicProfile,
+        ArceeProfile,
+        AzureFoundryProfile,
+        BedrockProfile,
+        CommandCodeProfile,
+        CommandCodeAnthropicProfile,
+        CopilotProfile,
         CustomProfile,
+        DeepInfraProfile,
+        DeepseekProfile,
+        FireworksProfile,
         FreeLlmApiProfile,
+        GeminiProfile,
+        GmiProfile,
+        GroqProfile,
+        HuggingFaceProfile,
+        KiloCodeProfile,
+        KimiCodingProfile,
+        KimiCodingCnProfile,
         LmStudioProfile,
+        MetaAiProfile,
+        MinimaxProfile,
+        MinimaxCnProfile,
+        MinimaxOAuthProfile,
+        MistralProfile,
+        NebiusProfile,
+        NousProfile,
+        NovitaProfile,
+        NvidiaProfile,
         OllamaProfile,
+        OllamaCloudProfile,
+        CodexOAuthProfile,
+        OpenCodeGoProfile,
+        OpenCodeZenProfile,
         OpenRouterProfile,
+        QwenOAuthProfile,
+        RouterProfile,
+        StepFunProfile,
+        TencentTokenHubProfile,
+        UpstageProfile,
+        VertexProfile,
         XAIProfile,
         XaiOAuthProfile,
-        QwenOAuthProfile,
-        CopilotProfile
+        XiaomiProfile,
+        ZAIProfile
     )
 
     /**

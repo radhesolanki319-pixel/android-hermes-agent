@@ -14,6 +14,8 @@ import com.hermes.agent.agent.TurnStatus
 import com.hermes.agent.core.SessionDB
 import com.hermes.agent.core.SessionManager
 import com.hermes.agent.cron.CronJob.Companion.isRecurring
+import com.hermes.agent.tools.MessagingAdapter
+import com.hermes.agent.tools.MessagingAdapterRegistry
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
@@ -36,8 +38,10 @@ import java.util.UUID
  *
  * Jo nahi hai (saaf likha hai, chhupaya nahi):
  * - Monitor/context_from jobs bante hi nahi (CronStore).
- * - `deliver` sirf local: Telegram/Discord jaise platform adapters
- *   FINAL_PLAN §7 me BAAD ME hain — koi aur value local par girti hai.
+ * - Platform delivery (Telegram/Discord aadi) — delivery function me
+ *   messaging adapters se jud kar platform-specific delivery enable kiya
+ *   gaya hai (FINAL_PLAN §7 BAAD ME — is baat se local notification banti rahti
+ *   hai saath hi platform par bhi message ja sakta hai).
  * - Per-job `enabled_toolsets`/`reasoning_effort` abhi lagu nahi hote
  *   (agent loop hamesha API-server set + profile default istemal karta
  *   hai); record me rehte hain, BAAD ME lagenge.
@@ -51,7 +55,16 @@ class CronRunner(
     private val agent: HermesAgent,
     private val sessionManager: SessionManager,
     /** Cron ka home — default profile par filesDir hi hai; naam wale profile par uska home (§4 profiles). */
-    cronHomeDir: File = context.filesDir
+    cronHomeDir: File = context.filesDir,
+    /** Messaging adapters for platform delivery — wired from HermesApp. */
+    private val messagingAdapters: MessagingAdapterRegistry? = null,
+    /**
+     * §10 platform delivery runner — HermesApp banata hai.
+     * Ho toh non-local deliver values isse jate hain; na ho
+     * toh (ya runner fail ho toh) local notification hi
+     * fallback hai — natija kabhi chupke se nahi khota.
+     */
+    private val deliveryRunner: CronDeliveryRunner? = null
 ) {
     /** Ek samay ek hi tick — asal tick file-lock ka ek-process roop. */
     private val tickLock = Mutex()
@@ -71,6 +84,15 @@ class CronRunner(
      */
     suspend fun runDueJobs(nowMillis: Long = System.currentTimeMillis()): TickResult {
         return tickLock.withLock {
+            // §10 delivery queue drain — pichle tick/process me
+            // atki hui platform deliveries pehle nikalo (runner
+            // na ho toh kuch nahi; galti tick ko nahi rokti).
+            if (deliveryRunner != null) {
+                try {
+                    deliveryRunner.drainQueuedDeliveries()
+                } catch (ignored: Exception) {
+                }
+            }
             val recovered = store.recoverInterruptedExecutions(nowMillis)
             val due = store.dueJobs(nowMillis)
             var ran = 0
@@ -250,7 +272,7 @@ class CronRunner(
                         sessionId = sessionId
                     )
                 }
-                deliver(job, replyText, success = true, failureStreak = job.failureStreak)
+                deliver(job, replyText, success = true, failureStreak = job.failureStreak, executionId = executionId)
             } else {
                 val detail = errorText ?: "anjaan galti"
                 store.updateExecution(executionId) {
@@ -262,7 +284,7 @@ class CronRunner(
                         sessionId = sessionId
                     )
                 }
-                deliver(job, detail, success = false, failureStreak = job.failureStreak + 1)
+                deliver(job, detail, success = false, failureStreak = job.failureStreak + 1, executionId = executionId)
             }
 
             // Job ka hisaab — asal mark_job_run jaisa.
@@ -315,7 +337,7 @@ class CronRunner(
                     deliveryOutcome = "delivered"
                 )
             }
-            deliver(job, result.output, success = true, failureStreak = job.failureStreak)
+            deliver(job, result.output, success = true, failureStreak = job.failureStreak, executionId = executionId)
             updateJobAfterRun(job, true, null, finishNow)
             return true
         }
@@ -327,7 +349,7 @@ class CronRunner(
                 deliveryOutcome = "failed"
             )
         }
-        deliver(job, result.output, success = false, failureStreak = job.failureStreak + 1)
+        deliver(job, result.output, success = false, failureStreak = job.failureStreak + 1, executionId = executionId)
         updateJobAfterRun(job, false, result.output, finishNow)
         return false
     }
@@ -414,13 +436,61 @@ class CronRunner(
     }
 
     /**
-     * Delivery — asal `deliver=local`: natija session me hai hi (agent
-     * ne likha), aur yaha notification se user tak pahunchta hai.
-     * Fail hone par `failure_deliver` ho toh wahi nishan notification
-     * me judta hai (platform delivery BAAD ME — abhi dono local hain).
-     * Lagatar 3 fail par nudge judta hai (asal `_failure_streak_nudge`).
+     * Delivery ka raasta tay karo:
+     * - Asardar deliver value "local" ho (safalta par job.deliver,
+     *   fail par failure_deliver pehle) toh sirf local
+     *   notification — purana vyavhaar, bilkul waisa hi.
+     * - Warna [deliveryRunner] ho toh platform delivery usse;
+     *   safal ho toh wahi kaafi hai (asal vyavhaar). Runner
+     *   fail ho ya na ho toh local notification fallback +
+     *   `last_delivery_error` job par — natija kabhi chupke
+     *   se nahi khota.
      */
-    private fun deliver(
+    private suspend fun deliver(
+        job: CronJob,
+        text: String,
+        success: Boolean,
+        failureStreak: Int,
+        executionId: String? = null
+    ) {
+        val effectiveDeliver = if (success) {
+            job.deliver
+        } else {
+            job.failureDeliver ?: job.deliver
+        }
+        val runner = deliveryRunner
+        if (runner != null && normalizeDeliverValue(effectiveDeliver) != CronJob.DELIVER_LOCAL) {
+            val outcome = try {
+                runner.deliver(job, text, success, failureStreak, executionId)
+            } catch (e: Exception) {
+                null
+            }
+            if (outcome != null && outcome.error == null) {
+                if (outcome.unverifiedTargets.isNotEmpty()) {
+                    storeLastDeliveryError(
+                        job,
+                        "delivery hui par pushti nahi mili: " +
+                            outcome.unverifiedTargets.joinToString(", ")
+                    )
+                }
+                return
+            }
+            storeLastDeliveryError(
+                job,
+                outcome?.error ?: "platform delivery fail (runner ne jawab nahi diya)"
+            )
+        }
+        deliverLocalNotification(job, text, success, failureStreak)
+    }
+
+    /**
+     * Local delivery — asal `deliver=local`: natija session me hai hi
+     * (agent ne likha), aur yaha notification se user tak pahunchta
+     * hai. Fail hone par `failure_deliver` ho toh wahi nishan
+     * notification me judta hai. Lagatar 3 fail par nudge judta hai
+     * (asal `_failure_streak_nudge`).
+     */
+    private fun deliverLocalNotification(
         job: CronJob,
         text: String,
         success: Boolean,

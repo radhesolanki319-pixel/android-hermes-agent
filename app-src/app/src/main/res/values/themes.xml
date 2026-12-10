@@ -6,12 +6,11 @@
   Parent framework ka Theme.Material hai (kaala/dark) — koi appcompat
   dependency nahi chahiye, minSdk 26 par chalta hai.
 
-  ⚠️ ABHI LAGAYA NAHI GAYA — manifest me android:theme="@style/HermesDark"
-  tabhi lagega jab ChatActivity ke bulbulo ke rang bhi dark ho jayein
-  (ui/HermesTheme.kt dekho). Akele theme lagane se bulbulo ka halka
-  rang + halka text mil kar padhne layak nahi rahega. Dono badlav ek
-  hi commit me honge (atomic flip), isiliye yeh file pehle se taiyaar
-  rakhi hai.
+  WIRING HO GAYA (2026-12-10): manifest me
+  android:theme="@style/HermesDark" laga hai aur ChatActivity ke
+  bulbule bhi HermesTheme ke dark rangon par hain — dono badlav
+  saath hue, taaki halke bulbulo par halka text wala beech ka
+  padhne-layak-na-hone wala haal kabhi na aaye.
 -->
 <resources>
     <style name="HermesDark" parent="@android:style/Theme.Material">
