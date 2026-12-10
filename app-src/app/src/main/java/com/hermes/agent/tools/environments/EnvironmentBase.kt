@@ -667,8 +667,12 @@ abstract class BaseEnvironment(
      * Command chalao, `{"output", "returncode"}` lauta. `boundedCapture=true` sirf
      * foreground terminal tool set kar sakta hai — internal full-fidelity consumers
      * (file-op `cat` reads, RPC reads) ise False hi rakhte hain.
+     *
+     * `open` hai: Managed Modal (tool-gateway) `execute()` ko override karta hai,
+     * jaise asal Python me — gateway command preparation/CWD/env-snapshot server
+     * side karta hai, isliye base ka wrap/wait/snapshot machinery waha nahi chalta.
      */
-    fun execute(
+    open fun execute(
         command: String,
         cwd: String = "",
         timeout: Int? = null,
