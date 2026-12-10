@@ -23,9 +23,9 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **188** |
+| ✅ HAI (native me ban chuke) | **189** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **5** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **12** (lagbhag 6%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **11** (lagbhag 5%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -188,7 +188,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - ✅ `execute_code` (code chalana) — `tools/ExecuteCodeTool.kt` (Android roop: shell script — `/system/bin/sh`, terminal wala sandbox + driver, `cd`/`export` sajha; timeout default 300s/max 600s; stdout 50,000 bytes head/tail + spill file, stderr 10,000 bytes; `tool_calls_made` hamesha 0. **Python nahi hai — `hermes_tools` RPC bhi nahi**; ApprovalGate code ko terminal jaisa jaanchta hai)
 - ✅ `cronjob_manage` tool (model khud cron job banaye) — `cron/CronJobTool.kt` (create/list/update/pause/resume/remove/run; run background me, transient prompt ke saath)
 - 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
-- 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
+- ✅ `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b) — **ban gaya (CI green 2026-12-10)**
 - ✅ Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
 - ✅ `manage_connections` (judе hue accounts ki haalat/anumati) — **ban gaya (CI green 2026-12-10)**
 - ✅ `send_message` tool (agent messaging platforms par sandesh bheje) — `tools/SendMessageTool.kt` (765 lines; send/list/react/unreact + relay egress authorization; 42/42 fixtures) — **ban gaya (CI green 2026-12-10)**
@@ -231,7 +231,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 52, 🔨 1, 🚫 4**
+**Ilaaka ginati: 57 hisse — ✅ 51, 🔨 2, 🚫 4**
 
 ---
 
