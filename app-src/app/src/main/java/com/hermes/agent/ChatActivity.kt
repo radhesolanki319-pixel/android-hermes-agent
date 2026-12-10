@@ -69,7 +69,10 @@ class ChatActivity : Activity(), SlashAgentOps {
 
         // Dark mode (user order: "Sab dark mode karna") — window ka
         // peeche sabse pehle kaala; baaki rang neeche HermesTheme se.
-        HermesTheme.applyTo(this)
+        try {
+            HermesTheme.applyTo(this)
+        } catch (ignored: Exception) {
+        }
 
         // Upar ki patti — sirf do chhote button.
         val settingsButton = Button(this).apply {

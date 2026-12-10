@@ -23,7 +23,15 @@ class HermesService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        // Sabse pehle foreground bano — notification saada hai,
+        // HermesApp ko chhuta hi nahi. (Pehle buildNotification
+        // apiServer ko chhuta tha, jisse poora agent/toolRegistry
+        // main thread par banta tha — app khulte hi girti thi.)
+        try {
+            createNotificationChannel()
+        } catch (e: Exception) {
+            Log.w("HermesService", "channel skip: ${e.message}")
+        }
         startForeground(NOTIFICATION_ID, buildNotification())
         // §2 gateway heartbeat — is process ki maujudgi
         // gateway state me darj karo (background thread par;
@@ -66,16 +74,20 @@ class HermesService : Service() {
     }
 
     override fun onDestroy() {
-        val app = HermesApp.from(this)
-        app.gatewayRunning = false
-        // §2 heartbeat roko + apni row saaf karo (asal
-        // band-hone ka vyavhaar); galti nigal kar — band
-        // hona nahi rukna chahiye.
+        // Band hona kabhi nahi rukna chahiye — sab surakshit.
         try {
-            app.gatewayHeartbeatWriter.stop()
+            val app = HermesApp.from(this)
+            app.gatewayRunning = false
+            try {
+                app.gatewayHeartbeatWriter.stop()
+            } catch (ignored: Exception) {
+            }
+            try {
+                app.apiServer.stop()
+            } catch (ignored: Exception) {
+            }
         } catch (ignored: Exception) {
         }
-        app.apiServer.stop()
         super.onDestroy()
     }
 
@@ -90,7 +102,7 @@ class HermesService : Service() {
         }
         return builder
             .setContentTitle("Hermes Agent")
-            .setContentText("Server chal raha hai — port ${HermesApp.from(this).apiServer.port}")
+            .setContentText("Server chal raha hai — port 8642")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .build()
     }

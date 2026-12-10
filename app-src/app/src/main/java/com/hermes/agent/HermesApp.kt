@@ -1533,6 +1533,11 @@ class HermesApp : Application() {
                 try {
                     val trace = error.stackTraceToString().take(3000)
                     File(filesDir, "last-crash.txt").writeText(trace)
+                    // File manager me dikhne wali jagah bhi —
+                    // Android/data/com.hermes.agent/files/
+                    getExternalFilesDir(null)?.let { dir ->
+                        File(dir, "last-crash.txt").writeText(trace)
+                    }
                 } catch (ignored: Exception) {
                 }
                 previous?.uncaughtException(thread, error)
