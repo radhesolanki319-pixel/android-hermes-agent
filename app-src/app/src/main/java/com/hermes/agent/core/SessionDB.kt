@@ -2,6 +2,7 @@ package com.hermes.agent.core
 
 import android.content.Context
 import android.database.Cursor
+import android.database.sqlite.SQLiteException
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -509,14 +510,28 @@ abstract class SessionDB : RoomDatabase() {
 
         private fun bindArgs(args: Array<out Any?>): Array<Any?> = args.map { it }.toTypedArray()
 
-        override fun execSql(sql: String, args: Array<out Any?>) {
-            writable().execSQL(sql, bindArgs(args))
+        /**
+         * Android ki SQLiteException ko [TelegramDbError] me badlo —
+         * [TelegramSessionStore] absent-table / pre-v3 heal ke liye
+         * SQLite ke sandesh ("no such table:" / "no such column:
+         * profile_name") par nirbhar hai; bina is lapete ke woh raaste
+         * asal app me kabhi nahi chalte (purani dev-DB par tables na
+         * ho toh read crash hoti, khaali nahi lautti).
+         */
+        private fun <T> guard(block: () -> T): T = try {
+            block()
+        } catch (e: SQLiteException) {
+            throw TelegramDbError(e.message ?: "sqlite error", e)
         }
 
-        override fun execUpdate(sql: String, args: Array<out Any?>): Int {
+        override fun execSql(sql: String, args: Array<out Any?>) {
+            guard { writable().execSQL(sql, bindArgs(args)) }
+        }
+
+        override fun execUpdate(sql: String, args: Array<out Any?>): Int = guard {
             val db = writable()
             db.execSQL(sql, bindArgs(args))
-            return db.query("SELECT changes()").use { cursor ->
+            db.query("SELECT changes()").use { cursor ->
                 if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getInt(0) else 0
             }
         }
@@ -536,17 +551,19 @@ abstract class SessionDB : RoomDatabase() {
             return out
         }
 
-        override fun queryOne(sql: String, args: Array<out Any?>): Map<String, Any?>? =
+        override fun queryOne(sql: String, args: Array<out Any?>): Map<String, Any?>? = guard {
             writable().query(sql, bindArgs(args)).use { cursor ->
                 if (cursor.moveToFirst()) rowToMap(cursor) else null
             }
+        }
 
-        override fun queryAll(sql: String, args: Array<out Any?>): List<Map<String, Any?>> =
+        override fun queryAll(sql: String, args: Array<out Any?>): List<Map<String, Any?>> = guard {
             writable().query(sql, bindArgs(args)).use { cursor ->
                 val out = mutableListOf<Map<String, Any?>>()
                 while (cursor.moveToNext()) out.add(rowToMap(cursor))
                 out
             }
+        }
 
         override fun <T> write(block: (TelegramTopicDb) -> T): T {
             val db = writable()
@@ -561,20 +578,23 @@ abstract class SessionDB : RoomDatabase() {
             }
         }
 
-        override fun tableColumns(table: String): Set<String> =
+        override fun tableColumns(table: String): Set<String> = guard {
             writable().query("PRAGMA table_info('$table')").use { cursor ->
                 val nameIdx = cursor.getColumnIndex("name")
                 val out = mutableSetOf<String>()
                 while (cursor.moveToNext()) out.add(cursor.getString(nameIdx))
                 out
             }
+        }
 
         override fun rebuildTable(table: String, legacyName: String, ddl: String, copySql: String) {
-            val db = writable()
-            db.execSQL("ALTER TABLE $table RENAME TO $legacyName")
-            db.execSQL(ddl)
-            db.execSQL(copySql)
-            db.execSQL("DROP TABLE $legacyName")
+            guard {
+                val db = writable()
+                db.execSQL("ALTER TABLE $table RENAME TO $legacyName")
+                db.execSQL(ddl)
+                db.execSQL(copySql)
+                db.execSQL("DROP TABLE $legacyName")
+            }
         }
     }
 
