@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **192** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **4** |
+| ✅ HAI (native me ban chuke) | **194** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **2** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **9** (lagbhag 4%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 4
+session, tools, skills padhna, persona, cron, chat screen. Baaki 2
 hisse ban sakte hain aur banaane baaki hain. Sirf 9 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -335,8 +335,8 @@ jisse app khud baat karti hai.
 
 - ✅ Plugin loader/system (Android roop — pehle 🚫 tha) — asal plugins **Python code** hote hain jo import hokar chalte hain; Android roop = Kotlin plugin registry: `plugin.yaml` manifest ka Kotlin roop (`PluginManifest`), bundled plugin-roop hisso ke manifests darj (3 model-provider plugins + `image_gen` + `web/ddgs` backends), disabled-rok hamesha jeet-ti hai, provides-tools/providers index, naye Kotlin plugins ke liye `HermesPlugin.register(ctx)`; agent ko soochi `plugins_list` tool se milti hai — `plugins/PluginRegistry.kt`, `plugins/PluginsListTool.kt`
 - ✅ Image generation providers — **kul 8**: OpenAI, OpenAI-Codex, xAI, fal, Krea, DeepInfra, Meta-AI, OpenRouter (`plugins/image_gen/`) — `plugins/ImageGenProviders.kt` + `ImageGenKrea.kt` + `ImageGenOpenRouter.kt` + `FalImageGen.kt` + `FalImageCatalog.kt` + `ImageGenContract.kt` + `ImageGenAndroidBindings.kt` + ImageGenerateTool routing; oracle MATCH 129 cases + 15 kt flow checks; HermesApp wiring working tree me baaki (loop ke AssetSkillSeeder hunk ke saath file share hoti hai); CI 48346046717 SUCCESS
-- 🔨 Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`)
-- 🔨 Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`)
+- ✅ Video generation providers — **kul 4**: fal, xAI, DeepInfra, OpenRouter (`plugins/video_gen/`) — **ban gaya (CI green 2026-12-10)**
+- ✅ Browser providers — **kul 3**: Browser Use, Browserbase, Firecrawl (`plugins/browser/`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Web search providers — **kul 11**: Tavily, Exa, Brave (free), Perplexity, SearXNG, DDGS, Firecrawl, Parallel, OpenAI native, Keenable, xAI (`plugins/web/`) — `tools/WebSearchProviders.kt` (11 backend classes, asal plugins/web port; oracle 42/42 + 8 kt checks, is run me dobara chalaya — MATCH; WebSearchTool/WebExtractTool wiring + HermesApp registration; CI run 48299539621 SUCCESS)
 - 🔨 Kanban board system (board + dashboard + dispatch — `plugins/kanban/`, `hermes_cli/kanban_*.py` ki lambi kataar) — **CORE SLICE BAN GAYA (is run, line 🔨 hi — poora system baaki):** `plugins/kanban/KanbanBoards.kt` (board.json metadata, create/list/archive/delete, current pointer, slug, paths, fence guard) + `KanbanWorkflow.kt` (8 columns + manual move matrix) + `KanbanTasks.kt` (Task/Run/Comment/Attachment/Event + fromRow) + `KanbanDb.kt` (SCHEMA_SQL akshar-ba-akshar) + `KanbanJson.kt` + `notes/kanban_board_test/` (**oracle 34/34 MATCH + 2 kt checks** — asal Python ke khilaf). Baaki: tasks/dispatch/graph/notify/workspace/swarm/decompose/specify/diagnostics/transfer/workflow/PR-acceptance + dashboard plugin_api — uske baad hi ✅ hogi.
 - ✅ Google Meet bot (meeting me judna, bolna/sunna — `plugins/google_meet/`) — **ban gaya (CI green 2026-12-10)**
@@ -347,7 +347,7 @@ jisse app khud baat karti hai.
 - ✅ Dashboard auth plugins (basic, nous, self-hosted, drain) — `plugins/DashboardAuth.kt` (1433 lines — scrypt basic auth, PKCE + RS256 JWT nous, OIDC self-hosted, fail-closed drain) + `notes/dashboard_auth_test/` (oracle 44/44 MATCH — asal Python ke khilaf); CI run 48476445159 SUCCESS
 - ✅ Context engine plugin (`plugins/context_engine/`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 13 hisse — ✅ 10, 🔨 3, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 12, 🔨 1, 🚫 0**
 
 ---
 
