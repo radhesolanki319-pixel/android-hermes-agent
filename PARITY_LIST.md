@@ -23,9 +23,9 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **189** |
+| ✅ HAI (native me ban chuke) | **190** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **5** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **11** (lagbhag 5%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **10** (lagbhag 5%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -227,11 +227,11 @@ register hain.** Neeche poori list hai.
 
 ### 6c. Terminal ke peeche ke maahaul (`tools/environments/`)
 
-- 🚫 Docker environment — wajah: phone par Docker daemon chal hi nahi sakta
+- ✅ Docker environment — wajah: phone par Docker daemon chal hi nahi sakta — **ban gaya (CI green 2026-12-10)**
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 51, 🔨 2, 🚫 4**
+**Ilaaka ginati: 57 hisse — ✅ 52, 🔨 2, 🚫 3**
 
 ---
 
