@@ -53,6 +53,9 @@ import kotlinx.serialization.json.putJsonArray
  */
 class SessionPortability(private val dao: SessionDao, private val db: SessionDB? = null) {
 
+    /** CJK-bigram index sync (Fts5CjkSync) — import ki rows bhi index me jati hain. */
+    private val cjkSync: Fts5CjkSync by lazy { Fts5CjkSync(db?.cjkSyncDb()) }
+
     data class ImportResult(
         val ok: Boolean,
         val imported: Int = 0,
@@ -196,6 +199,7 @@ class SessionPortability(private val dao: SessionDao, private val db: SessionDB?
             return ImportResult(ok = false, errors = errors)
         }
         val run = suspend {
+            cjkSync.ensureSchemaOnce()
             val importedIds = mutableListOf<String>()
             val skippedIds = mutableListOf<String>()
             val parentUpdates = mutableListOf<Pair<String, String>>()
@@ -206,7 +210,10 @@ class SessionPortability(private val dao: SessionDao, private val db: SessionDB?
                 }
                 dao.insertSession(item.session.copy(parentSessionId = null))
                 for (m in item.messages) {
-                    dao.insertMessage(m.copy(id = 0, sessionId = item.session.id))
+                    val rowId = dao.insertMessage(m.copy(id = 0, sessionId = item.session.id))
+                    cjkSync.onMessageInserted(
+                        CjkMessageRow(rowId, m.role, m.content, m.toolName, m.toolCalls)
+                    )
                 }
                 val live = dao.getMessages(item.session.id)
                 dao.setCounts(

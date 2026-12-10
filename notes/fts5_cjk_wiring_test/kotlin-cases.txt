@@ -1,0 +1,16 @@
+CASE|route_contains|[false,true,true,true,false,false,true,false]
+CASE|route_lone|[false,true,false,true,true,false,false,true,false,true]
+CASE|route_strip|[["nimb*","nimb"],["日本*","日本"],["a* b*","a b"],["AND foo*","AND foo"],["***","***"],["no star","no star"],["a*b","a*b"],["  spaced*  query* ","spaced query"]]
+CASE|route_quote|[["hello world","\"hello\" \"world\""],["a OR b","\"a\" OR \"b\""],["say \"hi\"","\"say\" \"\"\"hi\"\"\""],["a  b","\"a\" \"b\""],["x NOT y AND z","\"x\" NOT \"y\" AND \"z\""]]
+CASE|db_schema_fresh|{"available":true,"markers":{},"tables":["messagesFtsCjk","messagesFtsCjkSrc"]}
+CASE|db_insert|{"index":[1,2,4],"search":{"cal":[1],"hello":[2],"jp":[],"proj":[4]}}
+CASE|db_delete|{"index":[1,2,4],"search":[]}
+CASE|db_update|{"goodbye":[2],"hello":[],"index":[1,2,4]}
+CASE|db_disabled|{"available":false,"search":[],"stale":"1","table":false}
+CASE|db_backfill_ensure|{"available":false,"markers":{"fts_cjk_rebuild_high_water":"5","fts_cjk_rebuild_progress":"0"},"search_seoul":[],"status":{"indexed":0,"percent":0,"total":5}}
+CASE|db_backfill_live6|{"index":[1,2,3,4,6]}
+CASE|db_backfill_step1|{"index":[1,2,3,4,6],"more":true,"status":{"indexed":2,"percent":40,"total":5}}
+CASE|db_backfill_step2|{"index":[1,2,3,4,6],"more":true,"status":{"indexed":4,"percent":80,"total":5}}
+CASE|db_backfill_step3|{"available":true,"index":[1,2,3,4,6],"markers":{},"more":false,"search":{"hello":[3],"seoul":[1],"tokyo":[4]}}
+CASE|db_gate|{"10":false,"11":true,"3":true,"4":true,"5":false,"7":false}
+CASE|db_stale|{"available":false,"index":[1],"search":[],"stale":"1"}

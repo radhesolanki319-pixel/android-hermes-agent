@@ -1,6 +1,7 @@
 package com.hermes.agent.core
 
 import android.content.Context
+import android.database.Cursor
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -121,10 +122,12 @@ data class MessageEntity(
 // ---------------------------------------------------------------------------
 // FTS5 — Kadam 4. Asal schema me fts_messages virtual table thi
 // (trigram tokenizer ke saath). Room ka @Fts5 default tokenizer
-// unicode61 istemal karta hai — Hinglish/English ke liye kaafi hai
-// (FINAL_PLAN §7: C wala CJK extension nahi chahiye). Trigram se
-// farak: chhote tukdo (substring) ki search kamzor hogi; poore
-// shabdo ki search waisi hi rahegi.
+// unicode61 istemal karta hai — Hinglish/English ke liye kaafi hai.
+// CJK-bigram index alag table hai (messagesFtsCjk — Fts5Cjk.kt):
+// unicode61 jaisi segmentation + CJK bigram Kotlin me hote hain
+// (pre-tokenization), isliye C wala extension / JNI nahi chahiye.
+// Sync trigger se nahi ho sakta (trigger tokenize nahi kar sakta) —
+// Fts5CjkSync Kotlin code se sync karta hai (SessionManager dekho).
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -443,6 +446,51 @@ abstract class SessionDB : RoomDatabase() {
 
     abstract fun sessionDao(): SessionDao
 
+    /**
+     * CJK-bigram sync ke liye DB seam ([CjkSyncDb]) — SessionManager /
+     * SessionPortability / SessionMigration share karte hain (Fts5CjkSync
+     * khud Android-import-free hai, taaki kotlinc + JDBC se test ho sake).
+     */
+    fun cjkSyncDb(): CjkSyncDb = object : CjkSyncDb {
+        private fun writable() = openHelper.writableDatabase
+        override fun execSql(sql: String, args: Array<out Any?>) {
+            writable().execSQL(sql, args)
+        }
+        override fun queryLong(sql: String, args: Array<out Any?>): Long? =
+            writable().query(sql, args).use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+            }
+        override fun queryLongs(sql: String, args: Array<out Any?>): List<Long> =
+            writable().query(sql, args).use { cursor ->
+                val out = mutableListOf<Long>()
+                while (cursor.moveToNext()) out.add(cursor.getLong(0))
+                out
+            }
+        override fun queryRows(sql: String, args: Array<out Any?>): List<CjkRow> =
+            writable().query(sql, args).use { cursor ->
+                val idIdx = cursor.getColumnIndex("id")
+                val contentIdx = cursor.getColumnIndex("content")
+                val toolNameIdx = cursor.getColumnIndex("toolName")
+                val toolCallsIdx = cursor.getColumnIndex("toolCalls")
+                val out = mutableListOf<CjkRow>()
+                while (cursor.moveToNext()) {
+                    out.add(
+                        CjkRow(
+                            rowId = cursor.getLong(idIdx),
+                            content = if (cursor.isNull(contentIdx)) null else cursor.getString(contentIdx),
+                            toolName = if (cursor.isNull(toolNameIdx)) null else cursor.getString(toolNameIdx),
+                            toolCalls = if (cursor.isNull(toolCallsIdx)) null else cursor.getString(toolCallsIdx),
+                        )
+                    )
+                }
+                out
+            }
+        override fun queryString(sql: String, args: Array<out Any?>): String? =
+            writable().query(sql, args).use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
+            }
+    }
+
     companion object {
         /** Default profile ki DB — naam wale profile ke liye [ProfileRegistry] suffix wala naam deta hai (§4). */
         const val DB_NAME = "hermes_sessions.db"
@@ -478,6 +526,13 @@ abstract class SessionDB : RoomDatabase() {
                                 "AFTER UPDATE ON messages BEGIN " +
                                 "UPDATE messagesFts SET content = new.content WHERE rowid = old.id; END"
                         )
+                        // CJK-bigram index — Fts5Cjk (pre-tokenization, JNI nahi):
+                        // view + table yahi bante hain; live sync Kotlin code se
+                        // hai (Fts5CjkSync — trigger tokenize nahi kar sakta).
+                        // Khaali DB par index turant serve hota hai; bhari DB
+                        // par ensureSchema markers lagakar backfill karta hai.
+                        db.execSQL(Fts5Cjk.VIEW_SQL)
+                        db.execSQL(Fts5Cjk.TABLE_SQL)
                     }
                 })
                 .build()

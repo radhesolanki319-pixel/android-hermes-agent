@@ -1,0 +1,16 @@
+CASE|route_contains|[false, true, true, true, false, false, true, false]
+CASE|route_lone|[false, true, false, true, true, false, false, true, false, true]
+CASE|route_strip|[["nimb*", "nimb"], ["日本*", "日本"], ["a* b*", "a b"], ["AND foo*", "AND foo"], ["***", "***"], ["no star", "no star"], ["a*b", "a*b"], ["  spaced*  query* ", "spaced query"]]
+CASE|route_quote|[["hello world", "\"hello\" \"world\""], ["a OR b", "\"a\" OR \"b\""], ["say \"hi\"", "\"say\" \"\"\"hi\"\"\""], ["a  b", "\"a\" \"b\""], ["x NOT y AND z", "\"x\" NOT \"y\" AND \"z\""]]
+CASE|db_schema_fresh|{"tables": ["messagesFtsCjk", "messagesFtsCjkSrc"], "available": true, "markers": {}}
+CASE|db_insert|{"index": [1, 2, 4], "search": {"cal": [1], "proj": [4], "hello": [2], "jp": []}}
+CASE|db_delete|{"index": [1, 2, 4], "search": []}
+CASE|db_update|{"index": [1, 2, 4], "hello": [], "goodbye": [2]}
+CASE|db_disabled|{"table": false, "stale": "1", "available": false, "search": []}
+CASE|db_backfill_ensure|{"available": false, "markers": {"fts_cjk_rebuild_high_water": "5", "fts_cjk_rebuild_progress": "0"}, "status": {"total": 5, "indexed": 0, "percent": 0}, "search_seoul": []}
+CASE|db_backfill_live6|{"index": [1, 2, 3, 4, 6]}
+CASE|db_backfill_step1|{"more": true, "status": {"total": 5, "indexed": 2, "percent": 40}, "index": [1, 2, 3, 4, 6]}
+CASE|db_backfill_step2|{"more": true, "status": {"total": 5, "indexed": 4, "percent": 80}, "index": [1, 2, 3, 4, 6]}
+CASE|db_backfill_step3|{"more": false, "markers": {}, "available": true, "index": [1, 2, 3, 4, 6], "search": {"seoul": [1], "tokyo": [4], "hello": [3]}}
+CASE|db_gate|{"3": true, "4": true, "5": false, "7": false, "10": false, "11": true}
+CASE|db_stale|{"available": false, "stale": "1", "index": [1], "search": []}

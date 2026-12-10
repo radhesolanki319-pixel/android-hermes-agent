@@ -56,6 +56,9 @@ import java.io.File
  */
 class SessionMigration(private val dao: SessionDao, private val db: SessionDB? = null) {
 
+    /** CJK-bigram index sync (Fts5CjkSync) — migrate ki rows bhi index me jati hain. */
+    private val cjkSync: Fts5CjkSync by lazy { Fts5CjkSync(db?.cjkSyncDb()) }
+
     data class MigrationResult(
         val ok: Boolean,
         /** Source me mili kul session rows. */
@@ -295,8 +298,12 @@ class SessionMigration(private val dao: SessionDao, private val db: SessionDB? =
             rewindCount = (row.long("rewind_count") ?: 0L).toIntClamped()
         )
         dao.insertSession(session)
+        cjkSync.ensureSchemaOnce()
         for (message in messages) {
-            dao.insertMessage(message)
+            val rowId = dao.insertMessage(message)
+            cjkSync.onMessageInserted(
+                CjkMessageRow(rowId, message.role, message.content, message.toolName, message.toolCalls)
+            )
             counters.messagesImported++
         }
         val live = messages.filter { it.active == 1 }
