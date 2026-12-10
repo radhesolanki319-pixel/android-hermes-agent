@@ -354,7 +354,7 @@ jisse app khud baat karti hai.
 
 - 🔨 MCP client (bahari MCP servers se jud kar unke auzaar chalana — OAuth ke saath)
 - 🔨 MCP server (Hermes khud MCP server banke dusre programs ko auzaar de — `mcp_serve.py`)
-- 🔨 Optional MCPs ki catalog — **67 taiyaar servers** ki list (Notion, Linear, Stripe, Sentry, Figma aadi — `optional-mcps/`)
+- 🔨 Optional MCPs ki catalog — **65 taiyaar servers** ki list (Notion, Linear, Stripe, Sentry, Figma aadi — `optional-mcps/`)
 
 **Ilaaka ginati: 3 hisse — ✅ 0, 🔨 3, 🚫 0**
 
