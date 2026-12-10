@@ -2587,3 +2587,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **19:33 ke baad ki nayi halat:** ANTIGRAVITY CRASH FIX commit 51365b12 (19:44 IST — agent lazy, poora 101-tool graph startup par nahi banta, cron tick 15 min defer) aur uska APK ~/workspace/hermes-final/HermesAgent-antigravity-fix.apk (43,917,489 bytes, 19:50 IST) taiyaar hai. 3 files (ChatActivity.kt, HermesApp.kt, HermesAgent.kt) me uncommitted badlav chal rahe hain (~19:56 IST) — main agent ka chal raha kaam hai, watchdog ne use nahi chheda.
 - **WAITING_USER (akela bacha kaam):** user antigravity-fix APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
+
+## 2026-12-10 ~20:33 IST — cron watchdog: mission pura, sendfix APK taiyaar, phone test WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~47 min); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi.
+- **20:03 ke baad ki nayi halat:** SEND CRASH FIX commit cb0ac8db (20:03 IST — 5 native clients by lazy, ChatActivity catch(Throwable) + error bubble, crash recorder cause chain) aur uska APK ~/workspace/hermes-final/HermesAgent-sendfix.apk (43,917,393 bytes, 20:09 IST) taiyaar hai. Kai files me uncommitted badlav chal rahe hain — main agent ka chal raha kaam hai, watchdog ne use nahi chheda.
+- **WAITING_USER (akela bacha kaam):** user sendfix APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
