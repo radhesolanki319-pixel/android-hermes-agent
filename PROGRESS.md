@@ -2336,3 +2336,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 ## 2026-12-10 ~07:18 IST — Cron 06:03 run TIMEOUT (kuch nahi kiya)
 - Cron run resolution phase me TIMEOUT: watchdog nahi chala, koi commit nahi, PROGRESS update nahi. Maine khud jaancha: loop ZINDA hai (bash 6190, 2h10m; claude 22826; ROUND START 01:30:47 UTC). PARITY_LIST 149/41/15 = 205, koi drift nahi.
 - Chain: §10 cron delivery worker chal raha hai.
+
+## 2026-12-10 ~07:52 IST — REPO PUBLIC ho gaya (user ka faisla) — CI ke liye
+- User ne khud chuna: "Repo public kar do". Public karne se pehle poore repo ki secret-scan ki (9,082 files): koi asli key nahi mili — sirf 2 docs me "Bearer <redacted>" placeholder the. Phir repo PUBLIC kiya (gh se verify: visibility PUBLIC).
+- Public repo par GitHub Actions free hota hai — billing block khatm hona chahiye. Ab CI run karke pakka karna hai ki runner milta hai aur build chalta hai; uske baad saare pending flips (26) ek-ek karke honge.
