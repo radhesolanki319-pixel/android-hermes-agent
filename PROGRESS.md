@@ -2332,3 +2332,7 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - §7 seeding commit ho gaya (AssetSkillSeeder rewrite 431 lines + SkillManager + SkillFrontmatter + assets: 58 bundled + 154 optional + Rin 3,786 — byte-identical verify, ~77 MB; worker jaanch: harness compile saaf, 25/25 fixture checks). Loop ki tooti seeder (9 compile errors) ki jagah sahi rewrite hai; HermesApp call waisa ka waisa kaam karta hai.
 - Uska CI run 48449991307 bhi wahi infra fail (3s, runner nahi mila, 0 steps) — kul 18 lagatar dead runs. §7 ke 3 flips bhi CI recovery par atke hain.
 - Chain: §10 cron delivery (messaging platforms par nateeja bhejna) ka worker chal raha hai.
+
+## 2026-12-10 ~07:18 IST — Cron 06:03 run TIMEOUT (kuch nahi kiya)
+- Cron run resolution phase me TIMEOUT: watchdog nahi chala, koi commit nahi, PROGRESS update nahi. Maine khud jaancha: loop ZINDA hai (bash 6190, 2h10m; claude 22826; ROUND START 01:30:47 UTC). PARITY_LIST 149/41/15 = 205, koi drift nahi.
+- Chain: §10 cron delivery worker chal raha hai.
