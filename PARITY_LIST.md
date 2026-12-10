@@ -23,14 +23,14 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **203** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **2** |
+| ✅ HAI (native me ban chuke) | **204** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **1** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **0** |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 2
-hisse ban sakte hain aur banaane baaki hain. Ab ek bhi hissa aisa
+session, tools, skills padhna, persona, cron, chat screen. Baaki 1
+hissa ban sakta hai aur banaana baaki hai — sirf Kanban board system. Ab ek bhi hissa aisa
 nahi bacha jo phone par chal hi na sake — pehle 17 the; provider
 discovery, plugin loader, pm, android_display, Codex app-server,
 computer_use, Docker, Gateway routing, Dev/eval auzaar, Termux
@@ -38,11 +38,11 @@ adapter aur aakhri 5 UI sataho (CLI REPL, Terminal UI, TUI gateway,
 Web dashboard, Desktop app) ke Android roop ban gaye hain.
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 56 ban chuke hain (browser tools ke 18 baaki hain).
+1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisse pure hain — browser tools ke 18 bhi ban gaye (CI green 2026-12-10).
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters ban gaye (CI green 2026-12-10); ab unki app ke andar wiring (HermesApp) baaki hai.
 3. **Agent loop ki gehri suvidhayein** — Codex app-server transport ban gaya (CI green 2026-12-10); gehri wiring ki jaanch baaki hai.
 4. **Providers** — §5 ke 9 hisse pure hain (lagbhag 32 profile darj); video-gen/browser provider plugins bhi ban gaye (CI green 2026-12-10).
-5. **Plugins ka sansar** — image banana, video banana, browser providers aur MCP ban gaye; Kanban aur browser tools baaki hain.
+5. **Plugins ka sansar** — image banana, video banana, browser providers aur MCP ban gaye; sirf Kanban baaki hai.
 
 ---
 
@@ -187,7 +187,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - ✅ `clarify` (agent beech me sawal poochhe) — `tools/ClarifyTool.kt` (asal `clarify_tool.py` ka roop: ek call me 1-5 sawal; har sawal 4 choices tak, pehle choice par "(Recommended)" nishan — asal `mark_recommended`; multi_select; open-ended; validation asal jaisi — khaali sawal/poori-khaali choices par saaf galti, choice 8000 akshar cap) + `ClarifyStore` (ApprovalGate wala intezaar-dhancha: pending StateFlow + CompletableDeferred jawab; asal gateway default 3600s timeout; turn cancel par intezaar tut-ta hai) + API raaste `GET /v1/clarify/pending`, `POST /v1/clarify/{id}/answer`, `POST /v1/clarify/{id}/cancel` — natija asal `_result` jaisa {responses, outcome: submitted/cancelled/timed_out}, jawab se "(Recommended)" nishan utar kar aata hai. ⚠️ **WAITING_UI:** app ki chat screen par sawal wala dialog abhi nahi bana — chat turn ka jawab abhi API se hi mil sakta hai; dialog UI wala hissa baaki hai
 - ✅ `execute_code` (code chalana) — `tools/ExecuteCodeTool.kt` (Android roop: shell script — `/system/bin/sh`, terminal wala sandbox + driver, `cd`/`export` sajha; timeout default 300s/max 600s; stdout 50,000 bytes head/tail + spill file, stderr 10,000 bytes; `tool_calls_made` hamesha 0. **Python nahi hai — `hermes_tools` RPC bhi nahi**; ApprovalGate code ko terminal jaisa jaanchta hai)
 - ✅ `cronjob_manage` tool (model khud cron job banaye) — `cron/CronJobTool.kt` (create/list/update/pause/resume/remove/run; run background me, transient prompt ke saath)
-- 🔨 Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — Android WebView se zyada tar ban sakte hain; CDP wala hissa sabse kathin hoga
+- ✅ Browser tools — **kul 18**: browser_navigate, browser_snapshot, browser_click, browser_type, browser_scroll, browser_back, browser_press, browser_get_images, browser_vision, browser_console, browser_cdp, browser_dialog, browser_vault_list, browser_vault_unlock, browser_vault_fill, browser_vault_save_login, browser_vault_enter_code, browser_exec — **ban gaye (CI green 2026-12-10, run 48489093143, head 044fad0b)**: `tools/BrowserSession.kt` (seam: snapshot refs, session lifecycle) + `tools/WebViewBrowserSession.kt` (asal WebView implementation — navigate/click/type/scroll/back/press asal page par, dialogs asal pakde) + 18 tool files (`BrowserNavigateTool.kt`, `BrowserSnapshotTool.kt`, `BrowserClickTool.kt`, `BrowserTypeTool.kt`, `BrowserScrollTool.kt`, `BrowserBackTool.kt`, `BrowserPressTool.kt`, `BrowserGetImagesTool.kt`, `BrowserVisionTool.kt`, `BrowserConsoleTool.kt`, `BrowserCdpTool.kt`, `BrowserDialogTool.kt`, `BrowserDialogVaultListTool.kt`, `BrowserVaultUnlockTool.kt`, `BrowserVaultFillTool.kt`, `BrowserVaultSaveLoginTool.kt`, `BrowserVaultEnterCodeTool.kt`, `BrowserExecTool.kt`) — 20 files, 1951 lines; worker jaanch compile saaf + 50/50 fixtures; vault/CDP/exec imaandar unavailable (WebView me CDP nahi, vault OS keystore se bandha)
 - ✅ `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b) — **ban gaya (CI green 2026-12-10)**
 - ✅ Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
 - ✅ `manage_connections` (judе hue accounts ki haalat/anumati) — **ban gaya (CI green 2026-12-10)**
@@ -231,7 +231,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 56, 🔨 1, 🚫 0**
+**Ilaaka ginati: 57 hisse — ✅ 57, 🔨 0, 🚫 0**
 
 ---
 
@@ -400,7 +400,7 @@ jisse app khud baat karti hai.
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 56 | 1 | 0 |
+| 6. Tools | 57 | 57 | 0 | 0 |
 | 7. Skills | 12 | 12 | 0 | 0 |
 | 8. Gateway/API server | 14 | 14 | 0 | 0 |
 | 9. Messaging darwaze | 8 | 8 | 0 | 0 |
@@ -411,7 +411,7 @@ jisse app khud baat karti hai.
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 6 | 0 | 0 |
 | 16. Machine pehchan | 2 | 2 | 0 | 0 |
-| **KUL** | **205** | **203** | **2** | **0** |
+| **KUL** | **205** | **204** | **1** | **0** |
 
 ---
 
