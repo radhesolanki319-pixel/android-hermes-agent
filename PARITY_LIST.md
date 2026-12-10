@@ -23,9 +23,9 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **197** |
+| ✅ HAI (native me ban chuke) | **198** |
 | 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **2** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **6** (lagbhag 3%) |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **5** (lagbhag 2%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
@@ -386,9 +386,9 @@ jisse app khud baat karti hai.
 ## 16. Machine ki Pehchan (`hermes_platform/`)
 
 - ✅ Machine/OS ki pehchan — Android ke apne APIs se seedha (app khud Android hai, har hissa wahi istemal karta hai)
-- 🚫 Termux adapter (`hermes_platform/termux_adapter.py`) — wajah: nayi app me Termux hai hi nahi; uske saare kaam (battery, storage) Android ke seedhe APIs se hote hain
+- ✅ Termux adapter (`hermes_platform/termux_adapter.py`) — wajah: nayi app me Termux hai hi nahi; uske saare kaam (battery, storage) Android ke seedhe APIs se hote hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 2 hisse — ✅ 1, 🔨 0, 🚫 1**
+**Ilaaka ginati: 2 hisse — ✅ 2, 🔨 0, 🚫 0**
 
 ---
 
