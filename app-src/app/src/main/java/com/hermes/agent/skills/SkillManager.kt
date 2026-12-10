@@ -23,10 +23,10 @@ import java.io.File
  *
  * Skills app ke private folder (`filesDir/skills`) me rehti hain —
  * asal Hermes me `~/.hermes/skills/` wali jagah (notes/skills §3).
- * Seed (Hermes repo ki 58 sakriya + 154 optional, aur Rin ki 3,787
- * skills) yaha se bharna abhi baaki hai — woh alag follow-up hai
- * (PROGRESS.md dekho); reader dono library ka format pehle se jaanch
- * kar bana hai.
+ * Seed `AssetSkillSeeder` se hota hai (assets package): Hermes ki 58
+ * sakriya skills seedha root me, Rin ki 3,786 library skills `rin/`
+ * subdir me, optional 154 alag `skills-optional/` dir me (Hub se
+ * install hone par hi active dir me aati hain).
  */
 data class Skill(
     val name: String,
@@ -43,7 +43,10 @@ data class Skill(
     /** SKILL.md ka poora path phone par. */
     val path: String,
     /** Skills root ke andar ka relative path (category ke liye). */
-    val relativePath: String
+    val relativePath: String,
+    /** Rin library (`rin/` subdir) se aayi skill — catalog me nahi aati,
+     * par naam se `skill_view` se load hoti hai. */
+    val fromLibrary: Boolean = false
 )
 
 data class SkillIndex(
@@ -114,6 +117,14 @@ class SkillManager(private val skillsRoot: File) {
      * (asal bhi wahi karta hai: "Render the ## Skills block; '' when
      * there is nothing to list").
      *
+     * Rin wala niyam (Hermes ke asal prompt_builder me is flag par koi
+     * chhaant nahi — waha ye flag hai hi nahi — par Rin ke `SkillStore.
+     * catalog()` me hai, aur usi library ke 3,786 skills yaha seed hain):
+     * `disable-model-invocation: true` wali skills catalog me NAHI
+     * aati — warna har prompt me 3,786 naam bhar jate. Ye sirf catalog
+     * ki chhaant hai: skill index me rehti hai, `findSkill`/`view` se
+     * naam le kar load hoti hai (Rin ka `view` bhi aise hi karta hai).
+     *
      * Do asal jumle yaha NAHI liye gaye — unke auzaar abhi nahi hain:
      * "fix it with skill_manage(action='patch')" aur "offer to save as
      * a skill" (skill likhna BAAD ME, Kadam 6 ke baad). Model ko aise
@@ -121,9 +132,10 @@ class SkillManager(private val skillsRoot: File) {
      */
     suspend fun buildSkillsBlock(): String {
         val index = loadIndex()
-        if (index.skills.isEmpty()) return ""
+        val listed = index.skills.filter { !it.disableModelInvocation }
+        if (listed.isEmpty()) return ""
         val lines = ArrayList<String>()
-        for ((category, entries) in index.skills.groupBy { it.category }
+        for ((category, entries) in listed.groupBy { it.category }
             .toSortedMap()) {
             lines += "  $category:"
             for (skill in entries.sortedBy { it.name }) {
@@ -187,9 +199,16 @@ class SkillManager(private val skillsRoot: File) {
                 excluded++
                 continue
             }
-            if (byName.containsKey(skill.name)) {
-                // Pehli copy (sorted path wali) jeetti hai — asal ka
-                // "stable: first entry per name wins" (prompt_builder).
+            val existing = byName[skill.name]
+            if (existing != null) {
+                // Naam ki takkar: library (`rin/`) wali copy kabhi
+                // bundled/user wali ko nahi haraati — Hermes ki apni
+                // skill hamesha jeetti hai (37 naam dono me hain).
+                // Warna pehli copy (sorted path wali) jeetti hai — asal
+                // ka "stable: first entry per name wins" (prompt_builder).
+                if (existing.fromLibrary && !skill.fromLibrary) {
+                    byName[skill.name] = skill
+                }
                 if (skill.name !in duplicates) duplicates += skill.name
                 continue
             }
@@ -202,12 +221,28 @@ class SkillManager(private val skillsRoot: File) {
         )
     }
 
-    /** Saare SKILL.md — recursive, chhupa folder nahi, sort order pakka. */
+    /**
+     * Saare SKILL.md — recursive, chhupa folder nahi, sort order pakka.
+     * Asal `_build_skills_manifest` (prompt_builder) wala niyam: excluded
+     * dirs (`.git`, `node_modules`, ...) me nahi jhakte, aur kisi skill
+     * root ke andar ke support dirs (`references`, `templates`, `assets`,
+     * `scripts`) me pada SKILL.md alag skill NAHI hota (jaise Rin ki
+     * `app-builder/templates/SKILL.md` — woh `app-builder` ka template
+     * hai, apni skill nahi).
+     */
     private fun collectSkillFiles(): List<File> {
         if (!skillsRoot.isDirectory) return emptyList()
         val found = ArrayList<File>()
         skillsRoot.walkTopDown()
-            .onEnter { dir -> !dir.name.startsWith(".") && found.size < MAX_SKILL_FILES }
+            .onEnter { dir ->
+                if (found.size >= MAX_SKILL_FILES) return@onEnter false
+                if (dir.name.startsWith(".")) return@onEnter false
+                if (dir != skillsRoot && dir.name in EXCLUDED_SKILL_DIRS) return@onEnter false
+                if (dir != skillsRoot && dir.name in SKILL_SUPPORT_DIRS &&
+                    File(dir.parentFile, SKILL_FILE).isFile
+                ) return@onEnter false
+                true
+            }
             .forEach { file ->
                 if (found.size >= MAX_SKILL_FILES) return@forEach
                 if (file.isFile && file.name == SKILL_FILE) found += file
@@ -234,8 +269,9 @@ class SkillManager(private val skillsRoot: File) {
         }
         // Category: frontmatter pehle; warna root ke neeche pehla hissa
         // (Hermes layout `apple/apple-notes/SKILL.md` → "apple"). Rin
-        // layout (`<naam>/SKILL.md` — seedha root ke neeche) me koi
-        // samooha nahi hota, isliye waha "general".
+        // layout (`rin/<naam>/SKILL.md`) me pehla hissa "rin" hota hai —
+        // library skills ki category wahi hai. Seedha root ke neeche
+        // (`<naam>/SKILL.md`) koi samooha nahi hota, isliye "general".
         val segments = relative.split('/')
         val category = fm.category
             ?: if (segments.size >= 3) segments[0] else DEFAULT_CATEGORY
@@ -251,7 +287,8 @@ class SkillManager(private val skillsRoot: File) {
             prerequisiteCommands = fm.prerequisiteCommands,
             disableModelInvocation = fm.disableModelInvocation,
             path = file.absolutePath,
-            relativePath = relative
+            relativePath = relative,
+            fromLibrary = segments.firstOrNull() == LIBRARY_SUBDIR
         )
     }
 
@@ -300,6 +337,23 @@ class SkillManager(private val skillsRoot: File) {
     companion object {
         /** App ke filesDir ke andar skills folder ka naam. */
         const val DIR_NAME = "skills"
+
+        /** Rin library ka subdir — `skills/rin/<naam>/SKILL.md`
+         * (AssetSkillSeeder yahi seed karta hai). */
+        const val LIBRARY_SUBDIR = "rin"
+
+        /** Scanner se bahar wale dir naam (asal `EXCLUDED_SKILL_DIRS`,
+         * agent/skill_utils.py — `SkillCuratorBackup` me bhi wahi set hai). */
+        private val EXCLUDED_SKILL_DIRS: Set<String> = setOf(
+            ".git", ".github", ".hub", ".archive", ".curator_backups", ".locks",
+            ".venv", "venv", "node_modules", "site-packages", "__pycache__",
+            ".tox", ".nox", ".pytest_cache", ".mypy_cache", ".ruff_cache"
+        )
+
+        /** Skill root ke andar ke support dir (asal `SKILL_SUPPORT_DIRS`).
+         * Inke andar pada SKILL.md alag skill nahi hota. */
+        private val SKILL_SUPPORT_DIRS: Set<String> =
+            setOf("references", "templates", "assets", "scripts")
 
         /** Ek SKILL.md file ka naam (agentskills.io standard). */
         const val SKILL_FILE = "SKILL.md"

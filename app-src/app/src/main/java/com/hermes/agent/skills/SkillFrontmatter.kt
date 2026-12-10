@@ -18,8 +18,10 @@ package com.hermes.agent.skills
  * ke) — yeh parser woh bhi padh leta hai, aur `disable-model-invocation`
  * (Rin me 3,786 files par hai) ko bhi parse karta hai. Asal Hermes ke
  * prompt_builder me is flag par koi chhaant NAHI milti — isiliye yeh
- * sirf metadata hai, filter nahi (warna Rin ki lagbhag saari skills
- * bahar ho jati).
+ * INDEX se bahar nahi karti (warna Rin ki lagbhag saari skills bahar
+ * ho jati); sirf prompt catalog (`SkillManager.buildSkillsBlock()`)
+ * Rin ke `SkillStore.catalog()` wale niyam se inhe chhaant-ta hai —
+ * `skill_view` naam se phir bhi load karta hai.
  *
  * Galat/khaali frontmatter par crash nahi — khaali natija milta hai.
  */
