@@ -2316,3 +2316,8 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - §11 commit ho gaya (10 files, 3,793 lines — slash 103-command registry + dispatch, voice mode + wake word, TTS providers + normalize, 9 skins + pets, journey/insights; worker jaanch: harness compile saaf, 88/88 fixture checks).
 - Uska CI run 48438518716 bhi wahi infra fail (2s, runner nahi mila, 0 steps) — kul 16 lagatar dead runs. §11 ke 6 flips bhi CI recovery par atke hain.
 - Chain: §13 MCP (client, server, 67-server catalog) ka worker chal raha hai. Cron ka McpCatalog pehle se hai — worker ko verify karke extend karne ko kaha gaya hai, duplicate nahi.
+
+## 2026-12-10 ~06:20 IST — Duplicate wake word: faisla (delete abhi nahi, merge baad me)
+- Cron 05:33 run ne duplicate flag kiya tha: voice/WakeWord.kt (296 lines, chain worker, §11 commit) vs tools/WakeWord.kt (557 lines, loop, commit 3d9e61a, oracle 13/13). Maine dono jaanche: alag packages hain (voice vs tools) — compile clash NAHI hai, aur koi file abhi dono ko use nahi karti (wiring baaki hai).
+- FAISLA: canonical = **tools/WakeWord.kt** (bada, engine implementations + feed queue, oracle-verified, asal tools/wake_word*.py ki jagah). voice/WakeWord.kt ki unique cheezein (wakeSurfaceEnabled, wakePhrase, resolveCaptureMode) usme fold karke phir voice/WakeWord.kt delete karni hai — HermesApp wiring step me, dobara test ke saath. Abhi delete nahi (bina re-test ke todne ka risk).
+- §11 wake word flip tabhi hoga jab merge + CI green ho.
