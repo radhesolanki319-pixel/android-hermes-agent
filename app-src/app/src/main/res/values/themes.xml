@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Hermes Agent — dark theme (user order 2026-12-10 ~12:12 IST: "Sab dark mode karna").
+  Final APK khulte hi DARK milega: kaala peeche, halka text.
+
+  Parent framework ka Theme.Material hai (kaala/dark) — koi appcompat
+  dependency nahi chahiye, minSdk 26 par chalta hai.
+
+  ⚠️ ABHI LAGAYA NAHI GAYA — manifest me android:theme="@style/HermesDark"
+  tabhi lagega jab ChatActivity ke bulbulo ke rang bhi dark ho jayein
+  (ui/HermesTheme.kt dekho). Akele theme lagane se bulbulo ka halka
+  rang + halka text mil kar padhne layak nahi rahega. Dono badlav ek
+  hi commit me honge (atomic flip), isiliye yeh file pehle se taiyaar
+  rakhi hai.
+-->
+<resources>
+    <style name="HermesDark" parent="@android:style/Theme.Material">
+        <!-- Kaala peeche -->
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+        <!-- Halka text -->
+        <item name="android:textColorPrimary">#E8E8E8</item>
+        <item name="android:textColorSecondary">#9E9E9E</item>
+        <item name="android:textColorHint">#757575</item>
+        <!-- Neela accent (user ke bulbulo jaisa) -->
+        <item name="android:colorAccent">#1E88E5</item>
+    </style>
+</resources>
