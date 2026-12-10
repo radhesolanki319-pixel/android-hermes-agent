@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **177** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **13** |
+| ✅ HAI (native me ban chuke) | **179** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **11** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 13
+session, tools, skills padhna, persona, cron, chat screen. Baaki 11
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -97,10 +97,10 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Session rewind / checkpoint (baat ko peeche ke mod par le jana — `hermes_state_rewind.py`) — `core/SessionRewind.kt` (rewindToUserTurn: negative ordinal = /undo jaisa + requireRetryable; rewindToMessage: soft-delete active=0, counters + rewindCount, transaction me) + `core/SessionDB.kt` (messages.active + sessions.rewindCount; getMessages ab live-only, FTS me active filter); CI run 48260183492 SUCCESS
 - ✅ Session export/import (baat ko bahar nikaalna, dusri jagah daalna — `hermes_state_portability.py`) — `core/SessionPortability.kt` (exportSession/exportAll JSON + timings; importSessions: validation fail par kuch nahi, pehle se maujood id skip, parent sirf maujood/cycle-free hone par; counts dobara gine); CI run 48260183492 SUCCESS
 - ✅ Session timeline (`hermes_state_timeline.py`) — `core/SessionTimeline.kt` (display-row grouping/dedupe, preview safai — summary/synthetic/compaction pehchan, cursor paging + around-jump; 25/25 harness + asal tree compile) + `core/SessionManager.kt` wiring; CI run 48267148659 SUCCESS
-- 🔨 Telegram session store wala hissa (`hermes_state_telegram.py`) — messaging ke saath banega
+- ✅ Telegram session store wala hissa (`hermes_state_telegram.py`) — messaging ke saath banega — **ban gaya (CI green 2026-12-10)**
 - ✅ Purane (Python wale) sessions ka migration naye app me — purani baatein naye DB me laana — `core/SessionMigration.kt` (Python state.db sirf-read import, scratch-copy + WAL sidecars, idempotent session-id se, prompts/model-usage/parent pass samet) + `core/SessionManager.kt` wiring; CI run 48268115654 SUCCESS
 
-**Ilaaka ginati: 13 hisse — ✅ 11, 🔨 1, 🚫 1**
+**Ilaaka ginati: 13 hisse — ✅ 12, 🔨 0, 🚫 1**
 
 ---
 
@@ -228,9 +228,9 @@ register hain.** Neeche poori list hai.
 
 - 🚫 Docker environment — wajah: phone par Docker daemon chal hi nahi sakta
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
-- 🔨 Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain
+- ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 46, 🔨 6, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 47, 🔨 5, 🚫 5**
 
 ---
 
