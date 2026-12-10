@@ -2528,3 +2528,9 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **Asal bug mila:** `run-claude-mission.sh` ki ALL-DONE shart `| **0** (` dhoondhti thi, jabki PARITY_LIST ki asal line `| **0** |` hai — isiliye loop kabhi khud band hi nahi hua aur har cron run use "mara" samajh kar dobara chalata raha. Pattern theek kar diya; ab shart asal line se milti hai (grep se verify).
 - Ginati dobara verify: sakht `^- ✅/🔨/🚫` = 206/1/1 minus 3 legend lines = **✅ 205, 🔨 0, 🚫 0 = 205**; dono PARITY copies identical.
 - **BACHA sirf WAITING_USER:** Kadam 9 phone test — user shaam ko APK install karke Settings me apni key daale aur ek chat message test kare. Uske pass hote hi yeh cron job band ho sakta hai. User ko is run se koi update nahi (final report pehle ja chuki hai; phone test ka natija hi agli khabar hogi).
+
+## 2026-12-10 ~16:03 IST — cron watchdog: koi naya kaam nahi, mission pura
+- Mission loop mara mila (`ps` khaali, aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime sirf ~6 min — ek aur restart). 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical), final APK build-277 (43,910,961 bytes) maujood aur user ko bheja ja chuka. Koi 🔨 hissa bacha hi nahi jis par loop kaam kare.
+- **WAITING_USER (akela bacha kaam):** Kadam 9 phone test — user APK install karke Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (final report pehle ja chuki hai).
