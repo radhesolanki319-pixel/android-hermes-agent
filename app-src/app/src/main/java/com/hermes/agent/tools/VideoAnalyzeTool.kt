@@ -312,10 +312,12 @@ class VideoAnalyzeTool(
 
         /** Download ke liye client (asal download timeout 60s tha; phone
          * network par badi file ke liye 180s call timeout). */
-        val downloadClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS)
-            .callTimeout(180, TimeUnit.SECONDS)
-            .build()
+        val downloadClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(120, TimeUnit.SECONDS)
+                .callTimeout(180, TimeUnit.SECONDS)
+                .build()
+        }
     }
 }

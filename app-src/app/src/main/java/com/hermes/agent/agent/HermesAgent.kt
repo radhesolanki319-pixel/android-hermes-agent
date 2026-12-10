@@ -43,6 +43,7 @@ import com.hermes.agent.tools.ToolSearch
 import com.hermes.agent.tools.ToolSearchTool
 import com.hermes.agent.tools.Toolsets
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -368,7 +369,9 @@ class HermesAgent(
      * model upgrade). Upgrade apne scope me chalti hai taaki turn
      * uska intezaar na kare (asal daemon-thread wala roop).
      */
-    private val titleScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val titleScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> }
+    )
     /**
      * §1 auxiliary layer — side-jobs (title, saar) ki model route.
      * User ne auxiliary model configure kiya ho tabhi woh chalta
@@ -1156,13 +1159,15 @@ class HermesAgent(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: AssertionError) {
+                throw e
+            } catch (e: Throwable) {
                 // §1 error classifier — galti ki kisam + user ko saaf
                 // sandesh (asal provider body chhota karke saath me).
                 if (e is RepetitionLoopException) {
                     lastErrorKind = "repetition_loop"
                     failure = e.message
-                } else {
+                } else if (e is Exception) {
                     val classified = ErrorClassifier.classify(
                         e, resolved.profile.id, resolved.model
                     )
@@ -1172,6 +1177,17 @@ class HermesAgent(
                         classified.userMessage
                     } else {
                         "${classified.userMessage} — $detail"
+                    }
+                } else {
+                    lastErrorKind = e::class.java.simpleName
+                    failure = buildString {
+                        append(e::class.java.name)
+                        e.message?.let { append(": ").append(it.take(160)) }
+                        e.cause?.let { cause ->
+                            append(" (Caused by: ").append(cause::class.java.name)
+                            cause.message?.let { append(": ").append(it.take(120)) }
+                            append(')')
+                        }
                     }
                 }
                 null
@@ -1433,7 +1449,12 @@ class HermesAgent(
             val userTurns = history.count { it.role == "user" }
             if (userTurns in 1..3) {
                 titleScope.launch {
-                    titleGenerator.upgradeTitle(sessionId, request.userText, resolved)
+                    try {
+                        titleGenerator.upgradeTitle(sessionId, request.userText, resolved)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                    }
                 }
             }
         }
@@ -2423,7 +2444,9 @@ class HermesAgent(
             )
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: AssertionError) {
+            throw e
+        } catch (e: Throwable) {
             "galti: auzaar '${call.function.name}' chalte hue fail — ${e.message ?: e::class.simpleName}"
         }
     }

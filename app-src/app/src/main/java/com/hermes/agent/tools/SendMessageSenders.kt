@@ -349,10 +349,12 @@ class OkHttpSendMessageHttp(
     connectTimeoutSec: Long = 30,
     readTimeoutSec: Long = 120
 ) : SendMessageHttp, SendMessageMultipartHttp, SendMessagePutHttp {
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
-        .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
+            .build()
+    }
 
     override fun call(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String> {
         val builder = Request.Builder().url(url)

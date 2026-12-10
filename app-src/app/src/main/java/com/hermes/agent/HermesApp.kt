@@ -946,9 +946,16 @@ class HermesApp : Application() {
      */
     private suspend fun runMessagingTurn(sessionId: String, text: String, platform: String): String? {
         if (text.isBlank()) return null
-        val result = hermesAgent.runConversation(
-            TurnRequest(sessionId = sessionId, userText = text, source = platform)
-        )
+        val result = try {
+            hermesAgent.runConversation(
+                TurnRequest(sessionId = sessionId, userText = text, source = platform)
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.w("HermesApp", "messaging turn fail ($platform): ${e.javaClass.name}: ${e.message}")
+            return null
+        }
         if (result.status == TurnStatus.Failed) return null
         return result.finalMessage?.content?.takeIf { it.isNotBlank() }
     }
@@ -1367,19 +1374,25 @@ class HermesApp : Application() {
             botChatRunner = CronBotChatRunner { profile, message, _ ->
                 val target = profile.trim().lowercase()
                 if (target.isEmpty() || target == activeProfileName.lowercase()) {
-                    val result = hermesAgent.runConversation(
-                        TurnRequest(
-                            sessionId = SessionDB.newSessionId(),
-                            userText = message,
-                            source = "cron"
+                    try {
+                        val result = hermesAgent.runConversation(
+                            TurnRequest(
+                                sessionId = SessionDB.newSessionId(),
+                                userText = message,
+                                source = "cron"
+                            )
                         )
-                    )
-                    result.error
-                        ?: if (result.status == TurnStatus.Failed) {
-                            "bot-chat turn fail hua"
-                        } else {
-                            null
-                        }
+                        result.error
+                            ?: if (result.status == TurnStatus.Failed) {
+                                "bot-chat turn fail hua"
+                            } else {
+                                null
+                            }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        "bot-chat fail: ${e.javaClass.name}: ${e.message ?: ""}"
+                    }
                 } else {
                     "profile '$profile' is process me active nahi hai"
                 }
@@ -1539,8 +1552,11 @@ class HermesApp : Application() {
                         append(error.javaClass.name).append(": ")
                         append(error.message).append('\n')
                         appendCauseChain(error)
-                        error.stackTrace.take(20).forEach { frame ->
-                            append("  at ").append(frame).append('\n')
+                        try {
+                            error.stackTrace.take(20).forEach { frame ->
+                                append("  at ").append(frame).append('\n')
+                            }
+                        } catch (_: Throwable) {
                         }
                     }
                     File(filesDir, "last-crash.txt").writeText(trace)
@@ -1984,8 +2000,11 @@ class HermesApp : Application() {
                     append(error.javaClass.name).append(": ")
                     append(error.message).append('\n')
                     appendCauseChain(error)
-                    error.stackTrace.take(20).forEach { frame ->
-                        append("  at ").append(frame).append('\n')
+                    try {
+                        error.stackTrace.take(20).forEach { frame ->
+                            append("  at ").append(frame).append('\n')
+                        }
+                    } catch (_: Throwable) {
                     }
                 }
                 File(context.filesDir, "startup-error.txt").writeText(text)

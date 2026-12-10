@@ -376,10 +376,12 @@ class ImageGenerateTool(
 
         private val json = Json { ignoreUnknownKeys = true }
 
-        val httpClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(180, TimeUnit.SECONDS)
-            .callTimeout(240, TimeUnit.SECONDS)
-            .build()
+        val httpClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(180, TimeUnit.SECONDS)
+                .callTimeout(240, TimeUnit.SECONDS)
+                .build()
+        }
     }
 }

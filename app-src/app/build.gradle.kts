@@ -24,7 +24,22 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        // Pakki chaabi: har CI build ki signature ek jaisi rahegi,
+        // taaki naya APK purane ke upar bina hataye install ho jaye
+        // aur app ka data (key/settings) bacha rahe.
+        getByName("debug") {
+            storeFile = file("hermes-debug.keystore")
+            storePassword = "hermesagent"
+            keyAlias = "hermes"
+            keyPassword = "hermesagent"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

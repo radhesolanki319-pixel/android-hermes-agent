@@ -577,7 +577,23 @@ fun Application.hermesModule(
          * JSON jawab — §1 + §8 streaming).
          */
         post("/v1/chat/completions") {
-            handleChatCompletions(call, agentProvider())
+            val resolvedAgent = try {
+                agentProvider()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                call.respond(
+                    HttpStatusCode.InternalServerError,
+                    ErrorResponse(
+                        ErrorBody(
+                            message = "Agent taiyaar nahi ho saka: ${e.javaClass.name}: ${e.message ?: ""}",
+                            type = "server_error"
+                        )
+                    )
+                )
+                return@post
+            }
+            handleChatCompletions(call, resolvedAgent)
         }
 
         /**
@@ -887,7 +903,25 @@ fun Application.hermesModule(
                     get("/v1/approvals/sse") {
                         approvalsSseHandlerRef.handleApprovalsSse(call)
                     }
-                    post("/v1/chat/completions") { handleChatCompletions(call, agentProvider()) }
+                    post("/v1/chat/completions") {
+                        val resolvedAgent = try {
+                            agentProvider()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Throwable) {
+                            call.respond(
+                                HttpStatusCode.InternalServerError,
+                                ErrorResponse(
+                                    ErrorBody(
+                                        message = "Agent taiyaar nahi ho saka: ${e.javaClass.name}: ${e.message ?: ""}",
+                                        type = "server_error"
+                                    )
+                                )
+                            )
+                            return@post
+                        }
+                        handleChatCompletions(call, resolvedAgent)
+                    }
                     post("/v1/responses") { responsesHandler.handleCreate(call) }
                     get("/v1/responses/{id}") { responsesHandler.handleGet(call) }
                     delete("/v1/responses/{id}") { responsesHandler.handleDelete(call) }
@@ -1241,7 +1275,7 @@ private suspend fun handleChatCompletions(call: ApplicationCall, agent: HermesAg
                 flush()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 // Beech me fail — client ko SSE error event,
                 // phir [DONE] (status pehle hi 200 ho chuka hai,
                 // isliye JSON error ab nahi bhej sakte).
@@ -1253,13 +1287,28 @@ private suspend fun handleChatCompletions(call: ApplicationCall, agent: HermesAg
         return
     }
 
-    val result = agent.runConversation(
-        TurnRequest(
-            sessionId = sessionId,
-            userText = userText,
-            requestModel = model
+    val result = try {
+        agent.runConversation(
+            TurnRequest(
+                sessionId = sessionId,
+                userText = userText,
+                requestModel = model
+            )
         )
-    )
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        call.respond(
+            HttpStatusCode.BadGateway,
+            ErrorResponse(
+                ErrorBody(
+                    message = "${e.javaClass.name}: ${e.message ?: "turn fail ho gaya"}",
+                    type = "agent_error"
+                )
+            )
+        )
+        return
+    }
     when (result.status) {
         TurnStatus.Failed -> {
             val message = result.error ?: "turn fail ho gaya"

@@ -886,7 +886,22 @@ class ResponsesHandler(
     suspend fun handleCreate(call: ApplicationCall) {
         // Local val me pakdo — member property ka smart cast
         // suspend call ke paar nahi tikta.
-        val agentRef = agentProvider()
+        val agentRef = try {
+            agentProvider()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            call.respond(
+                HttpStatusCode.InternalServerError,
+                ErrorResponse(
+                    ErrorBody(
+                        "agent taiyaar nahi ho saka: ${e.javaClass.name}: ${e.message ?: ""}",
+                        "server_error"
+                    )
+                )
+            )
+            return
+        }
         if (agentRef == null) {
             call.respond(
                 HttpStatusCode.NotImplemented,
@@ -1030,7 +1045,7 @@ class ResponsesHandler(
                     state.persistIncompleteIfNeeded()
                     agentRef.cancelTurn(finalSessionId)
                     throw e
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     state.persistIncompleteIfNeeded()
                     state.agentError = e.message ?: "turn fail ho gaya"
                     runCatching { state.emitCrash(state.agentError ?: "turn fail ho gaya") }
@@ -1072,7 +1087,7 @@ class ResponsesHandler(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             state.agentError = e.message ?: "turn fail ho gaya"
         }
         val done = collected

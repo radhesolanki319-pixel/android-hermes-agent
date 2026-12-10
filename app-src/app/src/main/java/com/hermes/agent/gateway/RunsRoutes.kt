@@ -14,6 +14,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -509,7 +510,9 @@ class RunsHandler(
     }
 
     /** Background runs ki scope — request scope se aazad (run admit ke baad bhi chalta hai). */
-    private val runScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val runScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> }
+    )
 
     private val records = ConcurrentHashMap<String, RunRecord>()
     private val statuses = ConcurrentHashMap<String, JsonObject>()
@@ -912,7 +915,22 @@ class RunsHandler(
         request: RunsRequest,
         instructions: String?
     ) {
-        val agentRef = agentProvider() ?: return
+        val agentRef = try {
+            agentProvider()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            finishRun(
+                record, "failed",
+                buildJsonObject {
+                    put("completed", false)
+                    put("partial", false)
+                    put("interrupted", false)
+                    put("error", "${e.javaClass.name}: ${e.message ?: "agent init fail"}")
+                }
+            )
+            return
+        } ?: return
         val runId = record.runId
         val sessionId = record.sessionId
         // Watcher handler-scope me chalta hai (executeRun ka child
@@ -987,7 +1005,7 @@ class RunsHandler(
                 // /stop ya shutdown — run cancelled (asal CancelledError rasta).
                 finishRunCancelled(record)
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 failure = e.message ?: "turn fail ho gaya"
             }
             if (failure != null) {

@@ -281,11 +281,15 @@ interface McpOAuthFlowStarter {
 class LoopbackMcpOAuthFlowStarter(
     private val tokenStore: McpTokenStore,
     private val prober: McpProber,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    httpClient: OkHttpClient? = null
 ) : McpOAuthFlowStarter {
+
+    private val httpClient: OkHttpClient by lazy {
+        httpClient ?: OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 

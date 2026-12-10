@@ -99,12 +99,18 @@ class ToolRegistry(
 
     fun find(name: String): ToolHandler? = tools[name]
 
-    fun available(): List<ToolHandler> = tools.values.filter { it.isAvailable() }
+    private fun isToolAvailable(handler: ToolHandler): Boolean = try {
+        handler.isAvailable()
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun available(): List<ToolHandler> = tools.values.filter { isToolAvailable(it) }
 
     /** Chune hue toolsets ke uplabdh tools (toolset + check_fn dono). */
     fun availableIn(toolsets: Set<String>): List<ToolHandler> =
         tools.values.filter { handler ->
-            handler.isAvailable() && handler.toolsets.intersect(toolsets).isNotEmpty()
+            handler.toolsets.intersect(toolsets).isNotEmpty() && isToolAvailable(handler)
         }
 
     /**
@@ -153,7 +159,7 @@ class ToolRegistry(
     ): String {
         val handler = tools[name]
             ?: return ToolJson.error("galti: auzaar '$name' nahi mila")
-        if (!handler.isAvailable()) {
+        if (!isToolAvailable(handler)) {
             return ToolJson.error("galti: auzaar '$name' is phone par uplabdh nahi hai")
         }
         // §1 tool request middleware — badle hue args hi aage
@@ -288,7 +294,9 @@ class ToolRegistry(
             handler.execute(executeArgsJson)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: AssertionError) {
+            throw e
+        } catch (e: Throwable) {
             ToolJson.error(
                 "galti: auzaar '$name' chalte hue fail — ${e.message ?: e::class.simpleName}"
             )

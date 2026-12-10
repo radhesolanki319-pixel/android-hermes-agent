@@ -297,7 +297,7 @@ private val DRAFT_CONTRACT_SYSTEM_PROMPT =
  * se nahi badalta (goal text me braces ho sakte hain).
  */
 private fun fillTemplate(template: String, values: Map<String, String>): String {
-    val pattern = Regex("\\{([a-z_]+)}")
+    val pattern = Regex("\\{([a-z_]+)\\}")
     return pattern.replace(template) { match ->
         values[match.groupValues[1]] ?: match.value
     }
@@ -968,7 +968,7 @@ class GoalJudge(
                 if (nl != -1) text = text.substring(nl + 1)
             }
             parseJsonObject(text)?.let { return it }
-            val match = Regex("\\{.*?}", RegexOption.DOT_MATCHES_ALL).find(text) ?: return null
+            val match = Regex("\\{.*?\\}", RegexOption.DOT_MATCHES_ALL).find(text) ?: return null
             return parseJsonObject(match.value)
         }
 

@@ -251,8 +251,8 @@ class CronRunner(
                         source = "cron"
                     )
                 )
-            } catch (e: Exception) {
-                // Cancellation bhi yaha aati hai — use fail mana jata hai,
+            } catch (e: Throwable) {
+                // Cancellation aur Error bhi yaha aati hai — use fail mana jata hai,
                 // par job ka hisaab phir bhi update hota hai.
                 runError = e.message ?: "turn fail: ${e::class.simpleName}"
             }
@@ -298,7 +298,7 @@ class CronRunner(
             // Job ka hisaab — asal mark_job_run jaisa.
             updateJobAfterRun(job, success, errorText, finishNow)
             return success
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Runner ki khud ki gadbad — execution ko failed likho,
             // job ko bhi fail mana jata hai (agle tick par dobara koshish).
             try {

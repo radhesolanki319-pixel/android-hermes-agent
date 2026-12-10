@@ -1497,7 +1497,7 @@ class CodexResponsesClient(
 
         private val SHELL_JSON_LEAK_PATTERN = Regex(
             "(?:^|\\n)\\s*\\{\\s*\"cmd\"\\s*:\\s*\"(?:\\\\.|[^\"\\\\])*\"" +
-                "(?:\\s*,\\s*\"[A-Za-z_][\\w-]*\"\\s*:\\s*(?:\"(?:\\\\.|[^\"\\\\])*\"|true|false|null|-?\\d+(?:\\.\\d+)?))*\\s*}\\s*$"
+                "(?:\\s*,\\s*\"[A-Za-z_][\\w-]*\"\\s*:\\s*(?:\"(?:\\\\.|[^\"\\\\])*\"|true|false|null|-?\\d+(?:\\.\\d+)?))*\\s*\\}\\s*$"
         )
 
         private const val ACTION_VERBS =

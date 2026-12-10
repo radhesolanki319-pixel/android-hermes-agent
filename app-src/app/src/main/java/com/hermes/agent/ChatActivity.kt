@@ -173,22 +173,43 @@ class ChatActivity : Activity(), SlashAgentOps {
     }
 
     // Pichli baar app giri thi toh wajah chat me dikhao —
-    // user screenshot bhej sake. Dikhane ke baad file hata do.
+    // user screenshot bhej sake. Dikhane ke baad dono files hata do.
     private fun showLastCrashIfAny() {
+        val lastCrashFile = File(filesDir, "last-crash.txt")
+        val startupErrorFile = File(filesDir, "startup-error.txt")
         try {
-            val crashFile = File(filesDir, "last-crash.txt").takeIf { it.exists() }
-                ?: File(filesDir, "startup-error.txt")
-            if (!crashFile.exists()) return
-            val trace = crashFile.readText().take(2000)
-            crashFile.delete()
-            if (trace.isNotBlank()) {
+            val traces = listOf(lastCrashFile, startupErrorFile)
+                .filter { it.exists() }
+                .mapNotNull { file ->
+                    val content = try {
+                        file.readText().take(2000).trim()
+                    } catch (_: Throwable) {
+                        ""
+                    } finally {
+                        try {
+                            file.delete()
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    content.takeIf { it.isNotBlank() }
+                }
+            if (traces.isNotEmpty()) {
+                val combined = traces.joinToString("\n\n---\n\n").take(2500)
                 addBubble(
                     "Pichli baar app band ho gayi thi. Wajah yeh likhi mili " +
-                        "(iska screenshot bhej dena):\n\n$trace",
+                        "(iska screenshot bhej dena):\n\n$combined",
                     fromUser = false
                 )
             }
-        } catch (ignored: Exception) {
+        } catch (_: Throwable) {
+            try {
+                lastCrashFile.delete()
+            } catch (_: Throwable) {
+            }
+            try {
+                startupErrorFile.delete()
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -256,7 +277,16 @@ class ChatActivity : Activity(), SlashAgentOps {
         // Provider chuna hi na ho toh turn bekaar hai — pehle saaf
         // line dikhao (ModelSelection bhi yahi kah kar turn rokta,
         // par waha user ka sandesh ghum ho jata; yaha pehle batao).
-        if (app.providerConfigStore.getSelectedProviderId() == null) {
+        val selectedProviderId = try {
+            app.providerConfigStore.getSelectedProviderId()
+        } catch (e: Throwable) {
+            addBubble(text, fromUser = true)
+            input.text.clear()
+            addBubble(formatThrowableMessage("Settings padhne me galti", e), fromUser = false)
+            scrollToBottom()
+            return
+        }
+        if (selectedProviderId == null) {
             addBubble(text, fromUser = true)
             input.text.clear()
             addBubble(KEY_NAHI_LINE, fromUser = false)
@@ -325,15 +355,7 @@ class ChatActivity : Activity(), SlashAgentOps {
                 // ExceptionInInitializerError poori app gira gaya.
                 // Wajah bubble me saaf dikhao, app zinda rakho.
                 if (finalText == null) {
-                    finalText = buildString {
-                        append("Jawab nahi aaya — galti: ")
-                        append(e.javaClass.name)
-                        e.message?.let { append(": ").append(it) }
-                        e.cause?.let { cause ->
-                            append("\nCaused by: ").append(cause.javaClass.name)
-                            cause.message?.let { append(": ").append(it) }
-                        }
-                    }
+                    finalText = formatThrowableMessage("Jawab nahi aaya — galti", e)
                 }
             }
             val replyText = finalText
@@ -360,8 +382,7 @@ class ChatActivity : Activity(), SlashAgentOps {
                 addBubble(result.text, fromUser = false)
             } catch (e: Throwable) {
                 addBubble(
-                    "Command nahi chala — galti: ${e.javaClass.name}" +
-                        (e.message?.let { ": $it" } ?: ""),
+                    formatThrowableMessage("Command nahi chala — galti", e),
                     fromUser = false
                 )
             }
@@ -523,6 +544,20 @@ class ChatActivity : Activity(), SlashAgentOps {
         }
         messagesLayout.addView(bubble, params)
         return bubble
+    }
+
+    private fun formatThrowableMessage(prefix: String, error: Throwable): String = buildString {
+        append(prefix).append(": ")
+        append(error.javaClass.name)
+        error.message?.let { append(": ").append(it) }
+        var cause = error.cause
+        var depth = 0
+        while (cause != null && depth < 5) {
+            append("\nCaused by: ").append(cause.javaClass.name)
+            cause.message?.let { append(": ").append(it) }
+            cause = cause.cause
+            depth++
+        }
     }
 
     private fun scrollToBottom() {

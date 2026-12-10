@@ -95,9 +95,18 @@ private val JS_ONLY: (String) -> Boolean = { path -> JS_EXTS.any { path.endsWith
 private val PY_ONLY: (String) -> Boolean = { path -> PY_EXTS.any { path.endsWith(it) } }
 private val NOT_DOCS: (String) -> Boolean = { path -> DOC_EXTS.none { path.endsWith(it) } }
 
+// Android ICU Pattern already uses Unicode character classes by default
+// and throws IllegalArgumentException for Pattern.UNICODE_CHARACTER_CLASS.
+private val UNICODE_CHAR_CLASS_FLAG: Int = try {
+    Pattern.compile("a", Pattern.UNICODE_CHARACTER_CLASS)
+    Pattern.UNICODE_CHARACTER_CLASS
+} catch (_: Throwable) {
+    0
+}
+
 /** Python `re` jaisa Unicode word/boundary vyavhaar (Java default ASCII hota hai). */
 private fun sgRegex(pattern: String): Pattern =
-    Pattern.compile(pattern, Pattern.UNICODE_CHARACTER_CLASS)
+    Pattern.compile(pattern, UNICODE_CHAR_CLASS_FLAG)
 
 private const val UNSAFE_DESERIALIZATION_REMINDER = """⚠️ Security Warning: Loading pickle data (or equivalents: cPickle, cloudpickle, dill, marshal, shelve, joblib, pandas.read_pickle, numpy with allow_pickle=True) from untrusted sources allows arbitrary code execution.
 
@@ -196,7 +205,8 @@ Additionally, validate user inputs:
 - For numeric values: parse to int/float first"""
 
 /** Asal `SECURITY_PATTERNS` — 25 rules, asal order me. */
-val SECURITY_GUIDANCE_PATTERNS: List<SecurityGuidanceRule> = listOf(
+val SECURITY_GUIDANCE_PATTERNS: List<SecurityGuidanceRule> by lazy {
+    listOf(
     SecurityGuidanceRule(
         "github_actions_workflow", GITHUB_ACTIONS_REMINDER,
         pathCheck = { path -> ".github/workflows/" in path && (path.endsWith(".yml") || path.endsWith(".yaml")) }
@@ -316,7 +326,8 @@ val SECURITY_GUIDANCE_PATTERNS: List<SecurityGuidanceRule> = listOf(
         "pickle_wrapper_load", UNSAFE_DESERIALIZATION_REMINDER,
         regex = sgRegex("""\bjoblib\.load\s*\(|\b(?:pd|pandas)\.read_pickle\s*\(|\.cloudpickle_load\s*\(|\b(?:np|numpy)\.load\s*\([^)\n]{0,200}allow_pickle\s*=\s*True""")
     )
-)
+    )
+}
 
 /** Asal `_MAX_SCAN_BYTES` — isse bada content scan nahi hota. */
 const val SECURITY_GUIDANCE_MAX_SCAN_BYTES: Int = 256 * 1024

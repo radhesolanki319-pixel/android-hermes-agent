@@ -344,7 +344,7 @@ class PluginRegistry {
                 val ctx = PluginContext(toolRegistry, memoryProviders, entry.manifest.name)
                 plugin.register(ctx)
                 entries[key] = entry.copy(loaded = true, error = null)
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 entries[key] = entry.copy(
                     loaded = false,
                     error = e.message ?: e::class.simpleName

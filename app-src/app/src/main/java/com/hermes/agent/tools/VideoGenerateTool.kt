@@ -470,17 +470,21 @@ class VideoGenerateTool(
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Create/poll ke liye client — har call chhoti hai (job id/status). */
-        val apiClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .callTimeout(75, TimeUnit.SECONDS)
-            .build()
+        val apiClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .callTimeout(75, TimeUnit.SECONDS)
+                .build()
+        }
 
         /** Taiyaar video download ke liye client (badi file ho sakti hai). */
-        val downloadClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(300, TimeUnit.SECONDS)
-            .callTimeout(360, TimeUnit.SECONDS)
-            .build()
+        val downloadClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(300, TimeUnit.SECONDS)
+                .callTimeout(360, TimeUnit.SECONDS)
+                .build()
+        }
     }
 }
