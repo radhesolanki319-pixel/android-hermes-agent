@@ -29,7 +29,8 @@ class KanbanRequestReviewTool : ToolHandler {
 
     override fun isAvailable(): Boolean = KanbanToolSupport.contextProvider != null
 
-    override suspend fun execute(args: JsonObject): String {
+    override suspend fun execute(argsJson: String): String {
+        val args = ToolJson.parseArgs(argsJson)
         val ctx = KanbanToolSupport.context(with(ToolJson) { args.string("board") })
             ?: return ToolJson.error(KanbanToolSupport.NOT_WIRED)
         val tid = KanbanToolSupport.resolveTaskId(args, ctx)
