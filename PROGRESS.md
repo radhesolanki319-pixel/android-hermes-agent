@@ -2573,3 +2573,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **18:33 ke baad ki nayi halat:** deep-audit fix commit e5badeb6 (18:42 IST — startup guards Exception→Throwable, startForeground guarded, Room v1→v2 + destructive fallback) ki CI run 48553777328 SUCCESS. Naya APK abhi ~/workspace/hermes-final/ me nahi aaya (aakhri wahi crash-fix2, 18:00 IST) — APK download/bhejna main agent ka kaam hai.
 - **WAITING_USER (akela bacha kaam):** user deep-audit fix wala APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (silence order).
+
+## 2026-12-10 ~19:33 IST — cron watchdog: mission pura, deepfix APK taiyaar, phone test WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~23 min); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi.
+- **19:03 ke baad ki nayi halat:** deep-audit fix wala APK aa gaya — ~/workspace/hermes-final/HermesAgent-deepfix.apk (43,914,293 bytes, 19:16 IST). Koi naya commit nahi (HEAD a165bc13 wahi watchdog entry).
+- **WAITING_USER (akela bacha kaam):** user deepfix APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order; APK bhejna main agent ka kaam hai).
