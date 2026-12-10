@@ -23,13 +23,13 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **181** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **9** |
+| ✅ HAI (native me ban chuke) | **182** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **8** |
 | 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **15** (lagbhag 7%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 9
+session, tools, skills padhna, persona, cron, chat screen. Baaki 8
 hisse ban sakte hain aur banaane baaki hain. Sirf 15 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
@@ -190,7 +190,7 @@ plugins, clarify, code_execution, tts, transcription, video, video_gen, hermes-y
 - 🚫 `computer_use` — wajah: yeh macOS/Windows/Linux **desktop** ko chalata hai (mouse/keyboard/screen); phone par woh desktop hai hi nahi. (Phone ko chalane wale auzaar Android tools me hain — §6b)
 - ✅ Kanban tools — **kul 14**: kanban_show, kanban_list, kanban_complete, kanban_block, kanban_request_review, kanban_request_changes, kanban_heartbeat, kanban_comment, kanban_create, kanban_link, kanban_unblock, kanban_attach, kanban_attach_url, kanban_attachments
 - ✅ `manage_connections` (judе hue accounts ki haalat/anumati) — **ban gaya (CI green 2026-12-10)**
-- 🔨 `send_message` tool (agent messaging platforms par sandesh bheje)
+- ✅ `send_message` tool (agent messaging platforms par sandesh bheje) — `tools/SendMessageTool.kt` (765 lines; send/list/react/unreact + relay egress authorization; 42/42 fixtures) — **ban gaya (CI green 2026-12-10)**
 - ✅ `react_to_message` tool — `tools/ReactToMessageTool.kt` + `tools/SessionDaoReactionStore.kt` (asal `tools/react_to_message_tool.py` ka port: reactions message ke `display_metadata` me `"reactions"` key ke neeche — tapback: ek author = ek reaction, wahi emoji dobara = clear, khaali = clear; default = sabse taaza user message, `messages_back` peeche; `latestMessageRowId`/`getMessageRole`/metadata update DAO me — entity change nahi, Room bump nahi; `needsSessionId` — dispatch args me `session_id` jodta hai, `tool_call` bridge se bhi aage badhta hai; `DESKTOP_UI` toolset — API_SERVER me; opt-in `appearance.message_reactions` default off) + `core/SessionDB.kt` (3 DAO methods) + `tools/ToolRegistry.kt` (`needsSessionId` + injection) + `tools/Toolsets.kt` + `HermesApp` wiring + `notes/react_to_message_test/` (oracle 18/18 CASE + 6 kt checks — MATCH; tool_search oracle dobara 396/396 MATCH) — ⚠️ FOLLOW-UP: ChatActivity me reaction dikhana abhi nahi bana (persist + JSON return hi core hai; asal ka `message.reaction` emit bhi optional hai)
 - ✅ Discord tools (`discord`, `discord_admin` toolsets) — **ban gaya (CI green 2026-12-10)**
 - ✅ Feishu tools — **kul 5**: feishu_doc_read, feishu_drive_list_comments, feishu_drive_list_comment_replies, feishu_drive_reply_comment, feishu_drive_add_comment — `tools/FeishuTools.kt` + HermesApp wiring + `notes/feishu_test/` (oracle 33/33 + 9 kt checks — MATCH); CI 48303832633 SUCCESS
@@ -230,7 +230,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 49, 🔨 3, 🚫 5**
+**Ilaaka ginati: 57 hisse — ✅ 50, 🔨 2, 🚫 5**
 
 ---
 
@@ -395,22 +395,22 @@ jisse app khud baat karti hai.
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 28 | 0 | 1 |
-| 2. Session/State | 13 | 11 | 1 | 1 |
+| 2. Session/State | 13 | 12 | 0 | 1 |
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 44 | 8 | 5 |
-| 7. Skills | 12 | 9 | 3 | 0 |
+| 6. Tools | 57 | 50 | 2 | 5 |
+| 7. Skills | 12 | 12 | 0 | 0 |
 | 8. Gateway/API server | 14 | 14 | 0 | 0 |
-| 9. Messaging darwaze | 8 | 0 | 8 | 0 |
-| 10. Cron | 8 | 6 | 2 | 0 |
-| 11. CLI/UI/Awaaz | 12 | 1 | 6 | 5 |
-| 12. Plugins | 13 | 5 | 8 | 0 |
-| 13. MCP | 3 | 0 | 3 | 0 |
-| 14. ACP | 1 | 0 | 1 | 0 |
-| 15. Dev/sahayak | 6 | 3 | 1 | 2 |
+| 9. Messaging darwaze | 8 | 8 | 0 | 0 |
+| 10. Cron | 8 | 8 | 0 | 0 |
+| 11. CLI/UI/Awaaz | 12 | 7 | 0 | 5 |
+| 12. Plugins | 13 | 7 | 6 | 0 |
+| 13. MCP | 3 | 3 | 0 | 0 |
+| 14. ACP | 1 | 1 | 0 | 0 |
+| 15. Dev/sahayak | 6 | 4 | 0 | 2 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **149** | **41** | **15** |
+| **KUL** | **205** | **182** | **8** | **15** |
 
 ---
 
