@@ -2552,3 +2552,10 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical), final APK build-277 pehle bheja ja chuka. Koi 🔨 hissa bacha hi nahi jis par loop kaam kare.
 - **WAITING_USER (akela bacha kaam):** Kadam 9 phone test — user APK install karke Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
 - User ko is run se koi update nahi (final report pehle ja chuki hai).
+
+## 2026-12-10 ~18:03 IST — cron watchdog: mission pura, crash-fix2 phone test WAITING_USER
+- Dono loop band: mission `ps` khaali (aakhri ROUND START 09:33:49 UTC bina ROUND END, VM uptime ~24 min); 17-loop ALL DONE 2026-12-09 08:57 UTC (by design).
+- **Loop dobara NAHI chalaya:** parity ✅ 205 / 🔨 0 / 🚫 0 = 205 (sakht line-ginati 206/1/1 minus 3 legend; dono PARITY + FINAL_PLAN copies identical). Koi 🔨 hissa bacha nahi.
+- **17:33 ke baad ki nayi halat:** final APK phone par khulte hi crash hua; crash-fix (e86bea95, 17:43 IST) bhi crash hua; crash-fix2 (95f3980d, 17:52 IST — HermesService notification ab HermesApp/apiServer ko nahi chhuta, startForeground sabse pehle) ka APK ~/workspace/hermes-final/HermesAgent-crashfix2.apk (42M, 18:00 IST) taiyaar hai.
+- **WAITING_USER (akela bacha kaam):** user crash-fix2 APK install karke khole, Settings me apni key daale aur ek chat message test kare. Pass hote hi yeh cron job band ho sakta hai.
+- User ko is run se koi update nahi (silence order; crash-fix2 bhejna main agent ka kaam hai).
