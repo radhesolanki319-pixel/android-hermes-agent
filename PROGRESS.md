@@ -2400,3 +2400,11 @@ Yeh file `own-app-lab/PROGRESS.md` (asal) aur `project-repo/PROGRESS.md`
 - **computer_use flip ABHI NAHI:** line 190 abhi 🚫 hi hai — uske code commit f0d62ac5 ki CI run 48473582962 abhi in_progress hai. Green hote hi flip hoga (→189). Isko flip karne wala wahi actor hoga ya agla run — is run ne haath nahi lagaya.
 - Meri pehli PROGRESS entry (~10:05) ki "Ginati: 187/5/13" wali line bhi isi wajah se purani ho gayi — sahi ginati yahi hai: **188/5/12**.
 - Workers A/B abhi bhi verification me hain (video-gen/browser-providers/dashboard-auth); unke results aane par flip centrally hoga.
+
+## 2026-12-10 ~10:40 IST — 2 flips: §12 Dashboard auth + §2 Gateway routing — GINATI 192
+- **Worker B report aaya — §12 Dashboard auth FLIP READY:** `plugins/DashboardAuth.kt` (1433 lines — basic scrypt, nous PKCE+RS256 JWT, OIDC self-hosted, fail-closed drain), oracle **44/44 MATCH**, kotlinc compile saaf, commit c9852d93. CI run **48476445159 SUCCESS** (head c9852d93) — khud `gh run view` se verify karke line 347 🔨 → ✅ ki.
+- **§2 Gateway routing flip bhi kiya (CI green verify karke):** a2c70dce (`core/GatewayStateStore.kt`, 963 lines — asal 4 tables verbatim DDL, 60s heartbeat + stale prune, turn lease TTL 300s) oracle 66/66 MATCH + 29/29 checks, CI run **48476321429 SUCCESS** — line 97 🚫 → ✅ ki. (Iska flip author ne abhi tak nahi kiya tha; chain rule ke hisaab se CI green par central flip sahi hai.)
+- **Parallel flips beech me:** computer_use (ef2d9a4e, CI 48473582962 green) aur Docker environment (7abeb148, CI 48474861540 green) — dono 🚫 → ✅ ho chuke the. Unke baad §6 footer (52/2/3) aur bada table (52/1/4) galat reh gaye the — line-ginati se milaye: §6 footer **54/1/2**, table §6 row **54/1/2**.
+- **Ginati: ✅ 192, 🔨 4, 🚫 9 = 205.** Header, saare section footers, bada footer table aur prose ("Baaki 4 hisse", "Sirf 9 hisse") — sab line-ginati se mile hue. Baaki 🔨 4: browser tools (18), video-gen (4), browser providers (3), Kanban (core slice done). Baaki 🚫 9: project/desktop_ui, setup/tour/tip, CLI REPL, TUI, TUI gateway, web dashboard, desktop app, dev/eval, Termux adapter.
+- Worker A (video-gen + browser providers) abhi bhi verification me hai — uske report par uske flips honge. 200 tak sirf 8 aur chahiye (4 🔨 + 4 🚫 Android roop).
+- User ko koi update nahi (silence order — sirf 205 par aakhri report).

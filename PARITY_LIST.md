@@ -23,22 +23,22 @@ line me) — waha asli ginati line me likhi hai.
 | | Ginati |
 |---|---|
 | **Kul hisse (poora Hermes)** | **205** |
-| ✅ HAI (native me ban chuke) | **190** |
-| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **5** |
-| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **10** (lagbhag 5%) |
+| ✅ HAI (native me ban chuke) | **192** |
+| 🔨 NAHI — BANEGA (ban sakte hain, baaki hain) | **4** |
+| 🚫 NAHI CHAL SAKTA (pakki wajah ke saath) | **9** (lagbhag 4%) |
 
 **Seedhi baat:** abhi native app me Hermes ka jad/core wala hissa +
 Android ke saare 15 tools ban chuke hain — agent loop, memory,
-session, tools, skills padhna, persona, cron, chat screen. Baaki 5
-hisse ban sakte hain aur banaane baaki hain. Sirf 12 hisse aise hain
+session, tools, skills padhna, persona, cron, chat screen. Baaki 4
+hisse ban sakte hain aur banaane baaki hain. Sirf 9 hisse aise hain
 jo asal me phone par chal hi nahi sakte (desktop/terminal/Python
 wale roop) — unki wajah neeche har line me likhi hai. (Pehle 17
-the; provider discovery, plugin loader, pm, android_display aur
-Codex app-server ke Android roop ban gaye hain — §5, §12, §15,
-§11, §1.)
+the; provider discovery, plugin loader, pm, android_display,
+Codex app-server, computer_use, Docker aur Gateway routing ke
+Android roop ban gaye hain — §5, §12, §15, §11, §1, §6, §2.)
 
 **Sabse bade khaali ilaake (jaha sabse zyada kaam baaki hai):**
-1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 52 ban chuke hain (browser tools ke 18 baaki hain).
+1. **Tools** — asal Hermes me ~90+ tools hain; native me §6 ke 57 hisso me se 54 ban chuke hain (browser tools ke 18 baaki hain).
 2. **Messaging darwaze** — Telegram/WhatsApp/Discord samet 28 adapters ban gaye (CI green 2026-12-10); ab unki app ke andar wiring (HermesApp) baaki hai.
 3. **Agent loop ki gehri suvidhayein** — Codex app-server transport ban gaya (CI green 2026-12-10); gehri wiring ki jaanch baaki hai.
 4. **Providers** — §5 ke 9 hisse pure hain (lagbhag 32 profile darj); video-gen/browser provider plugins abhi 🔨 me hain.
@@ -94,14 +94,14 @@ Asal: 277 Python files sirf `agent/` folder me, upar se root ki
 - ✅ Session ka naam badalna (rename/title) — `core/SessionManager.kt`
 - ✅ Tokens ka usage hisaab — `core/SessionDB.kt`
 - ✅ `session_model_usage` aur `state_meta` jaisi alag tables (model-ke-hisaab se kharcha) — `core/SessionModelUsage.kt` (dono tables + totals/task-usage POJO) + `core/SessionDB.kt` (upsert asal `_MODEL_USAGE_UPSERT_SQL` jaisa; state_meta get/put/list) + `core/SessionManager.kt` (record/get/total/aux delegates) + `agent/HermesAgent.kt` finalize me har turn ka record (task khaali = main loop, fail-open); CI run 48260183492 SUCCESS
-- 🚫 Gateway routing / heartbeats / session leases wali tables — wajah: yeh kai-process wale gateway ke liye hain; app ek hi process hai, inka kaam hi nahi banta
+- ✅ Gateway routing / heartbeats / session leases wali tables — wajah: yeh kai-process wale gateway ke liye hain; app ek hi process hai — **Android roop ban gaya (CI green 2026-12-10):** `core/GatewayStateStore.kt` (963 lines — asal 4 tables verbatim DDL, routing index, 60s heartbeat + stale prune, compression-lineage turn lease TTL 300s, dead-PID sakht niyam) + oracle 66/66 MATCH + 29/29 checks; CI run 48476321429 SUCCESS
 - ✅ Session rewind / checkpoint (baat ko peeche ke mod par le jana — `hermes_state_rewind.py`) — `core/SessionRewind.kt` (rewindToUserTurn: negative ordinal = /undo jaisa + requireRetryable; rewindToMessage: soft-delete active=0, counters + rewindCount, transaction me) + `core/SessionDB.kt` (messages.active + sessions.rewindCount; getMessages ab live-only, FTS me active filter); CI run 48260183492 SUCCESS
 - ✅ Session export/import (baat ko bahar nikaalna, dusri jagah daalna — `hermes_state_portability.py`) — `core/SessionPortability.kt` (exportSession/exportAll JSON + timings; importSessions: validation fail par kuch nahi, pehle se maujood id skip, parent sirf maujood/cycle-free hone par; counts dobara gine); CI run 48260183492 SUCCESS
 - ✅ Session timeline (`hermes_state_timeline.py`) — `core/SessionTimeline.kt` (display-row grouping/dedupe, preview safai — summary/synthetic/compaction pehchan, cursor paging + around-jump; 25/25 harness + asal tree compile) + `core/SessionManager.kt` wiring; CI run 48267148659 SUCCESS
 - ✅ Telegram session store wala hissa (`hermes_state_telegram.py`) — messaging ke saath banega — **ban gaya (CI green 2026-12-10)**
 - ✅ Purane (Python wale) sessions ka migration naye app me — purani baatein naye DB me laana — `core/SessionMigration.kt` (Python state.db sirf-read import, scratch-copy + WAL sidecars, idempotent session-id se, prompts/model-usage/parent pass samet) + `core/SessionManager.kt` wiring; CI run 48268115654 SUCCESS
 
-**Ilaaka ginati: 13 hisse — ✅ 12, 🔨 0, 🚫 1**
+**Ilaaka ginati: 13 hisse — ✅ 13, 🔨 0, 🚫 0**
 
 ---
 
@@ -231,7 +231,7 @@ register hain.** Neeche poori list hai.
 - ✅ SSH environment (dusri machine par terminal) — SSH client Kotlin me ban sakta hai — **ban gaya (CI green 2026-12-10)**
 - ✅ Cloud sandbox environments (Modal, Daytona, Vercel, Singularity) — cloud API se ban sakte hain — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 57 hisse — ✅ 52, 🔨 2, 🚫 3**
+**Ilaaka ginati: 57 hisse — ✅ 54, 🔨 1, 🚫 2**
 
 ---
 
@@ -344,10 +344,10 @@ jisse app khud baat karti hai.
 - ✅ Observability — Langfuse (`plugins/observability/langfuse`) — **ban gaya (CI green 2026-12-10)**
 - ✅ Disk-cleanup plugin (storage saaf karna) — `tools/DiskCleanupTool.kt`: status (cacheDir/filesDir/external-files ka hisaab, andar ke bade folders ki soochi, StatFs se phone ki kul/khaali jagah) + cleanup (sirf app ke APNE cache/temp folders — cacheDir, externalCacheDir, terminal-output, agent tmp/temp; user ki files/sessions/memory ko haath NAHI; `dry_run` preview bhi); manifest `plugins/PluginRegistry.kt` ke bundled manifests me darj. Hook-based auto-track wala hissa §1 hooks ke saath baaki hai
 - ✅ Security-guidance plugin (suraksha hidayatein) — `plugins/SecurityGuidance.kt` (asal `plugins/security-guidance/` ka port — 25 rules + reminders verbatim, pre_tool_call block + transform_tool_result warn, env flags DISABLE/BLOCK, 256 KB cap; Android roop: warning block JSON field `security_guidance` me — asal string-append `fileMutationResultLanded` ka strict-parse tod deta) + FileTools (write_file/patch) aur SkillManageTool me wiring + HermesApp shared init + bundled manifest + `notes/security_guidance_test/` (oracle 68/68 CASE MATCH + 10 kt checks — MATCH); CI 48320298233 SUCCESS
-- 🔨 Dashboard auth plugins (basic, nous, self-hosted, drain)
+- ✅ Dashboard auth plugins (basic, nous, self-hosted, drain) — `plugins/DashboardAuth.kt` (1433 lines — scrypt basic auth, PKCE + RS256 JWT nous, OIDC self-hosted, fail-closed drain) + `notes/dashboard_auth_test/` (oracle 44/44 MATCH — asal Python ke khilaf); CI run 48476445159 SUCCESS
 - ✅ Context engine plugin (`plugins/context_engine/`) — **ban gaya (CI green 2026-12-10)**
 
-**Ilaaka ginati: 13 hisse — ✅ 9, 🔨 4, 🚫 0**
+**Ilaaka ginati: 13 hisse — ✅ 10, 🔨 3, 🚫 0**
 
 ---
 
@@ -396,22 +396,22 @@ jisse app khud baat karti hai.
 | Ilaaka | Kul | ✅ HAI | 🔨 BANEGA | 🚫 NAHI CHAL SAKTA |
 |---|---|---|---|---|
 | 1. Agent loop | 29 | 29 | 0 | 0 |
-| 2. Session/State | 13 | 12 | 0 | 1 |
+| 2. Session/State | 13 | 13 | 0 | 0 |
 | 3. Memory | 11 | 11 | 0 | 0 |
 | 4. Persona/Config | 7 | 7 | 0 | 0 |
 | 5. Providers | 9 | 9 | 0 | 0 |
-| 6. Tools | 57 | 52 | 1 | 4 |
+| 6. Tools | 57 | 54 | 1 | 2 |
 | 7. Skills | 12 | 12 | 0 | 0 |
 | 8. Gateway/API server | 14 | 14 | 0 | 0 |
 | 9. Messaging darwaze | 8 | 8 | 0 | 0 |
 | 10. Cron | 8 | 8 | 0 | 0 |
 | 11. CLI/UI/Awaaz | 12 | 7 | 0 | 5 |
-| 12. Plugins | 13 | 9 | 4 | 0 |
+| 12. Plugins | 13 | 10 | 3 | 0 |
 | 13. MCP | 3 | 3 | 0 | 0 |
 | 14. ACP | 1 | 1 | 0 | 0 |
 | 15. Dev/sahayak | 6 | 5 | 0 | 1 |
 | 16. Machine pehchan | 2 | 1 | 0 | 1 |
-| **KUL** | **205** | **188** | **5** | **12** |
+| **KUL** | **205** | **192** | **4** | **9** |
 
 ---
 
