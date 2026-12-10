@@ -129,6 +129,24 @@ object Toolsets {
     const val PROJECT = "project"
 
     /**
+     * Setup wale auzaar (`setup_choose` — PARITY_LIST §6;
+     * asal toolset naam bhi `setup` hai). Asal me yeh toolset
+     * sirf setup profile ke sessions ko milta hai (setup profile
+     * ki `platform_toolsets.cli` soochi: setup, start_chat,
+     * connections, no_mcp) — isliye API_SERVER / ALL me NAHI hai;
+     * wiring setup session ke liye alag se chunti hai.
+     */
+    const val SETUP = "setup"
+
+    /**
+     * Handoff wala auzaar (`start_chat` — PARITY_LIST §6;
+     * asal toolset naam bhi `start_chat` hai). Setup toolset
+     * wali hi haalat: sirf setup session ke liye, isliye
+     * API_SERVER / ALL me NAHI hai.
+     */
+    const val START_CHAT = "start_chat"
+
+    /**
      * API server (port 8642) se aane wale turns ko kya dikhe —
      * gateway note ke `_get_platform_tools(user_config, "api_server")`
      * ka Kotlin roop. Abhi saare band toolsets; BAAD ME yaha se
